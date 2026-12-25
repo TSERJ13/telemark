@@ -21,6 +21,7 @@ const tournament = require('./core/tournament');
 const printouts  = require('./core/printouts');
 const { exportCompetition } = require('./core/backup');
 const studio = require('./core/studio');
+const registration = require('./core/registration');
 const { UserError } = require('./core/errors');
 const { createSupabase } = require('./sync/supabaseClient');
 const { pushResults }    = require('./sync/push');
@@ -904,6 +905,7 @@ async function createServer(rootDb, opts = {}) {
     const id = +req.params.entryId;
     const drawn = await db.prepare('SELECT 1 FROM heat_entry WHERE entry_id=? LIMIT 1').get(id);
     if (drawn) throw new UserError('This couple is already in a draw. Mark it as withdrawn instead.', 409);
+    await db.prepare('DELETE FROM registration WHERE entry_id=?').run(id); // what the dancer wrote goes too
     await db.prepare('DELETE FROM entry WHERE id=?').run(id);
     broadcast(db, 'entries:updated', {});
     res.json({ ok: true });
@@ -1942,7 +1944,17 @@ async function createServer(rootDb, opts = {}) {
     res.status(201).json(created);
   }));
 
+  /** After the last day registration closes by itself; the numbers are given then. */
+  async function closeIfOver(db) {
+    const over = (c) => c?.registration_open && !registration.isOpen(c);
+    if (!over(await getActiveCompetition(db))) return;
+    await db.lockTx(`numbers:${db.competitionId}`, async () => {
+      if (over(await getActiveCompetition(db))) await registration.close(db);
+    });
+  }
+
   app.get('/api/studio', organizer, wrap(async (req, res, db) => {
+    await closeIfOver(db);
     const comp = await getActiveCompetition(db);
     res.json(comp ? await studio.state(db, comp, { isOnline, panelOf }) : null);
   }));
@@ -1959,6 +1971,52 @@ async function createServer(rootDb, opts = {}) {
     const created = await db.lockTx(`numbers:${db.competitionId}`, () => studio.addCategory(db, req.body));
     broadcast(db, 'categories:updated', {});
     res.status(201).json(created);
+  }));
+
+  app.put('/api/studio/categories/:catId', organizer, wrap(async (req, res, db) => {
+    await studio.updateCategory(db, +req.params.catId, req.body);
+    broadcast(db, 'categories:updated', {});
+    res.json({ ok: true });
+  }));
+
+  app.put('/api/studio/registration', organizer, wrap(async (req, res, db) => {
+    await requireCompetition(db);
+    await db.tx(() => registration.saveSettings(db, req.body));
+    res.json({ ok: true });
+  }));
+
+  app.post('/api/studio/registration/open', organizer, wrap(async (req, res, db) => {
+    await requireCompetition(db);
+    await db.lockTx(`numbers:${db.competitionId}`, () => registration.open(db));
+    res.json({ ok: true });
+  }));
+
+  app.post('/api/studio/registration/close', organizer, wrap(async (req, res, db) => {
+    await requireCompetition(db);
+    await db.lockTx(`numbers:${db.competitionId}`, () => registration.close(db));
+    broadcast(db, 'entries:updated', {});
+    res.json({ ok: true });
+  }));
+
+  app.get('/api/studio/registration/qr', organizer, wrap(async (req, res, db) => {
+    const comp = await requireCompetition(db);
+    res.json({ src: await printouts.registrationQr(`${originOf(req)}/r/${comp.public_slug}${['ka', 'ru'].includes(req.query.lang) ? `?lang=${req.query.lang}` : ''}`) });
+  }));
+
+  // ── The page dancers open from the link ──
+  app.get('/r/:slug', (req, res) => res.redirect(
+    `/register.html?t=${encodeURIComponent(req.params.slug)}${['ka', 'ru'].includes(req.query.lang) ? `&lang=${req.query.lang}` : ''}`));
+
+  app.get('/api/register/:slug', anyone, wrap(async (req, res) => {
+    res.json(await registration.publicPage(rootDb, req.params.slug));
+  }));
+
+  app.post('/api/register/:slug', anyone, wrap(async (req, res) => {
+    // a coach may enter a whole studio from one place, so the limit is wide
+    await security.countAttempt(rootDb, 'registration', [{ key: `ip:${req.ip}`, max: 150 }]);
+    const done = await registration.submit(rootDb, req.params.slug, req.body);
+    broadcast(rootDb.forCompetition(done.competitionId), 'entries:updated', {});
+    res.status(201).json({ ok: true, categories: done.categories });
   }));
 
   app.post('/api/studio/categories/:catId/dancers', organizer, wrap(async (req, res, db) => {
@@ -1992,7 +2050,10 @@ async function createServer(rootDb, opts = {}) {
 
   app.post('/api/studio/categories/:catId/start', organizer, wrap(async (req, res, db) => {
     const catId = +req.params.catId;
+    await closeIfOver(db);
+    if ((await requireCompetition(db)).registration_open) throw new UserError('error_rg_still_open', 409);
     res.json(await startAndOpen(db, async () => {
+      await db.lockTx(`numbers:${db.competitionId}`, () => registration.assignNumbers(db));
       const { n } = await db.prepare("SELECT COUNT(*) n FROM entry WHERE category_id=? AND status<>'withdrawn'").get(catId);
       await db.prepare('UPDATE category SET finals_count=? WHERE id=?').run(studio.finalists(n), catId);
       return startFirstRound(db, catId);

@@ -1,0 +1,238 @@
+'use strict';
+
+/**
+ * Registration by link: the organizer chooses what the form asks, dancers fill
+ * it in, and each one lands in the chosen categories. Start numbers are given
+ * when registration closes. Messages are keys, translated by the pages.
+ */
+
+const { audit } = require('../db');
+const { UserError } = require('./errors');
+const tournament = require('./tournament');
+
+const MAX_PER_CATEGORY = 200;
+// `person`: asked of each dancer; the others are asked once per form
+const FIELDS = {
+  birth_year: { person: true, max: 4 },
+  licence:    { person: true, max: 40 },
+  studio:     { max: 120 },
+  coach:      { max: 120 },
+  class:      { max: 40 },
+  country:    { max: 60 },
+  city:       { max: 60 },
+  phone:      { max: 40 },
+  email:      { max: 200 },
+  note:       { max: 500 },
+};
+const DEFAULT_FIELDS = { birth_year: 'required', studio: 'required' };
+
+const line = (v, max) => tournament.text(String(v ?? '').replace(/\s+/g, ' '), max);
+const hasAgeLimit = (c) => c.min_age > 0 || c.max_age < 99;
+
+/** Keep known fields that are asked: { studio: 'required', email: 'optional' }. */
+function cleanFields(input) {
+  const out = {};
+  for (const key of Object.keys(FIELDS)) {
+    if (['optional', 'required'].includes(input?.[key])) out[key] = input[key];
+  }
+  return out;
+}
+
+/** Fields of the form as dancers see it: an age limit always needs the birth year. */
+const askedFields = (comp, categories) => ({
+  ...comp.registration_fields,
+  ...(categories.some(hasAgeLimit) ? { birth_year: 'required' } : {}),
+});
+
+const isOpen = (comp) => comp.registration_open
+  && !(comp.registration_deadline && new Date(comp.registration_deadline) <= new Date());
+
+/** The last day dancers can register, as the organizer typed it. */
+async function deadlineDay(db, id) {
+  const row = await db.prepare(
+    `SELECT to_char((registration_deadline AT TIME ZONE timezone) - interval '1 day', 'YYYY-MM-DD') AS day
+     FROM competition WHERE id=?`).get(id);
+  return row?.day || null;
+}
+
+async function saveSettings(db, body) {
+  const set = (sql, v) => db.prepare(`UPDATE competition SET ${sql} WHERE id=?`).run(v, db.competitionId);
+  if (body.fields !== undefined) await set('registration_fields=?::jsonb', JSON.stringify(cleanFields(body.fields)));
+  if (body.list_public !== undefined) await set('registration_list_public=?', !!body.list_public);
+  if (body.deadline !== undefined) { // until the end of that day, where the tournament is
+    await set('registration_deadline=((?::date + 1)::timestamp AT TIME ZONE timezone)', tournament.dateOrNull(body.deadline));
+  }
+}
+
+/**
+ * Give numbers to everyone who has none. Whoever dances in several categories
+ * keeps one number in all of them.
+ */
+async function assignNumbers(db) {
+  const rows = await db.prepare(
+    `SELECT e.id, e.category_id, e.start_number, e.name1, e.name2, e.studio_name,
+            (SELECT r.details->'people' FROM registration r WHERE r.entry_id=e.id LIMIT 1) AS people
+     FROM entry e JOIN category c ON c.id=e.category_id
+     WHERE e.competition_id=? AND e.status<>'withdrawn' ORDER BY c.category_order, c.id, e.id`
+  ).all(db.competitionId);
+  let { last } = await db.prepare('SELECT COALESCE(MAX(start_number),0) AS last FROM entry WHERE competition_id=?').get(db.competitionId);
+  const who = (e) => JSON.stringify([e.name1, e.name2, e.studio_name].map((s) => String(s ?? '').toLowerCase())
+    .concat((e.people || []).map((p) => p.birth_year ?? '')));
+  const numbers = new Map();
+  const taken = new Set();
+  const keep = (e, n) => { taken.add(`${e.category_id}:${n}`); if (!numbers.has(who(e))) numbers.set(who(e), n); };
+  rows.filter((e) => e.start_number).forEach((e) => keep(e, e.start_number));
+  for (const e of rows.filter((x) => !x.start_number)) {
+    const same = numbers.get(who(e));
+    const n = same && !taken.has(`${e.category_id}:${same}`) ? same : ++last;
+    keep(e, n);
+    await db.prepare('UPDATE entry SET start_number=? WHERE id=?').run(n, e.id);
+  }
+}
+
+/** Call inside the `numbers` lock, so nobody registers while numbers are given. */
+async function close(db) {
+  await db.prepare('UPDATE competition SET registration_open=false WHERE id=?').run(db.competitionId);
+  await assignNumbers(db);
+  await audit(db, 'organizer', 'registration.close', null);
+}
+
+async function open(db) {
+  const { n } = await db.prepare('SELECT COUNT(*) n FROM category WHERE competition_id=?').get(db.competitionId);
+  if (!n) throw new UserError('error_rg_no_category');
+  const { passed } = await db.prepare('SELECT registration_deadline <= now() AS passed FROM competition WHERE id=?').get(db.competitionId);
+  if (passed) throw new UserError('error_rg_deadline');
+  await db.prepare('UPDATE competition SET registration_open=true, registration_opened_at=COALESCE(registration_opened_at, now()) WHERE id=?')
+    .run(db.competitionId);
+  await audit(db, 'organizer', 'registration.open', null);
+}
+
+/* ---- the dancer's side ------------------------------------------------ */
+
+async function findBySlug(rootDb, slug) {
+  const comp = await rootDb.prepare('SELECT * FROM competition WHERE public_slug=? AND registration_opened_at IS NOT NULL').get(String(slug));
+  if (!comp) throw new UserError('error_rg_not_found', 404);
+  return comp;
+}
+
+const categoriesOf = (db, id) => db.prepare(
+  `SELECT c.id, c.name, c.dances, c.participants, c.min_age, c.max_age,
+          EXISTS (SELECT 1 FROM round r WHERE r.category_id=c.id) AS started
+   FROM category c WHERE c.competition_id=? ORDER BY c.category_order, c.id`).all(id);
+
+const yearOf = (comp) => Number(String(comp.event_date || '').slice(0, 4)) || new Date().getFullYear();
+
+/** What the public page shows. Birth years and contacts never leave the organizer. */
+async function publicPage(rootDb, slug) {
+  const comp = await findBySlug(rootDb, slug);
+  const categories = await categoriesOf(rootDb, comp.id);
+  const entries = await rootDb.prepare(
+    `SELECT category_id, name1, name2, studio_name FROM entry WHERE competition_id=? AND status<>'withdrawn' ORDER BY lower(name1), id`).all(comp.id);
+  return {
+    name: comp.name, event_date: comp.event_date, location: comp.location, year: yearOf(comp),
+    open: isOpen(comp), deadline: await deadlineDay(rootDb, comp.id),
+    fields: askedFields(comp, categories),
+    categories: categories.map((c) => {
+      const list = entries.filter((e) => e.category_id === c.id);
+      return {
+        id: c.id, name: c.name, dances: tournament.dancesOf(c), participants: c.participants,
+        min_age: c.min_age, max_age: c.max_age, started: c.started, count: list.length,
+        ...(comp.registration_list_public ? { dancers: list.map((e) => ({ name1: e.name1, name2: e.name2, studio: e.studio_name })) } : {}),
+      };
+    }),
+  };
+}
+
+function readPerson(p, fields, year) {
+  const first = line(p?.first, 50);
+  const last = line(p?.last, 50);
+  if (!first || !last) throw new UserError('error_rg_name');
+  const out = { first, last };
+  if (fields.birth_year) {
+    const raw = String(p.birth_year ?? '').trim();
+    if (raw) {
+      const n = Number(raw);
+      if (!/^\d{4}$/.test(raw) || n < year - 110 || n > year) throw new UserError('error_rg_birth_year');
+      out.birth_year = n;
+    } else if (fields.birth_year === 'required') throw new UserError('error_rg_birth_year');
+  }
+  if (fields.licence) {
+    out.licence = line(p.licence, FIELDS.licence.max);
+    if (!out.licence && fields.licence === 'required') throw new UserError('error_rg_required');
+  }
+  return out;
+}
+
+/** One form -> an entry in every chosen category, or nothing at all. */
+function submit(rootDb, slug, body) {
+  return rootDb.tx(async () => {
+    const { id } = await findBySlug(rootDb, slug);
+    const db = rootDb.forCompetition(id);
+    return db.lockTx(`numbers:${id}`, async () => {
+      const comp = await findBySlug(rootDb, slug); // as it is now that nobody else can change it
+      if (!isOpen(comp)) throw new UserError('error_rg_closed', 409);
+      const categories = await categoriesOf(db, id);
+      const fields = askedFields(comp, categories);
+      const year = yearOf(comp);
+
+      const input = Array.isArray(body.people) ? body.people : [];
+      if (input.length < 1 || input.length > 2) throw new UserError('error_rg_name');
+      const people = input.map((p) => readPerson(p, fields, year));
+      const answers = {};
+      for (const [key, spec] of Object.entries(FIELDS)) {
+        if (spec.person || !fields[key]) continue;
+        answers[key] = line(body[key], spec.max);
+        if (!answers[key] && fields[key] === 'required') throw new UserError('error_rg_required');
+      }
+      if (answers.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(answers.email)) throw new UserError('st_bad_email');
+      if (body.consent !== true) throw new UserError('error_rg_consent');
+
+      const chosen = [...new Set((Array.isArray(body.categoryIds) ? body.categoryIds : []).map(Number))]
+        .map((cid) => categories.find((c) => c.id === cid));
+      if (!chosen.length || chosen.includes(undefined)) throw new UserError('error_rg_category');
+      const type = people.length === 2 ? 'couple' : 'solo';
+      // in a couple the older dancer decides
+      const age = people.every((p) => p.birth_year) ? year - Math.min(...people.map((p) => p.birth_year)) : null;
+      const [name1, name2 = null] = people.map((p) => `${p.first} ${p.last}`);
+      for (const c of chosen) {
+        if (c.started) throw new UserError('error_rg_started', 409);
+        if (c.participants && c.participants !== type) throw new UserError('error_rg_type');
+        if (hasAgeLimit(c) && (age === null || age < c.min_age || age > c.max_age)) throw new UserError('error_rg_age');
+        const { n, twice } = await db.prepare(
+          `SELECT COUNT(*) n, COUNT(*) FILTER (WHERE lower(e.name1)=lower(?) AND lower(COALESCE(e.name2,''))=lower(?)
+             AND COALESCE(e.studio_name,'')=?) twice
+           FROM entry e WHERE e.category_id=? AND e.status<>'withdrawn'`).get(name1, name2 || '', answers.studio || '', c.id);
+        if (twice) throw new UserError('error_rg_twice', 409);
+        if (n >= MAX_PER_CATEGORY) throw new UserError('error_rg_full', 409);
+      }
+
+      const { studio = null, phone = null, email = null, note = null, ...rest } = answers;
+      for (const c of chosen) {
+        const entry = await db.prepare(
+          `INSERT INTO entry (competition_id, category_id, name1, name2, studio_name, status) VALUES (?,?,?,?,?,'active') RETURNING id`
+        ).run(id, c.id, name1, name2, studio);
+        await db.prepare(
+          `INSERT INTO registration (competition_id, category_id, entry_id, name1, name2, studio_name, contact_phone,
+             contact_email, note, details, status, consent_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?::jsonb,'approved',now())`
+        ).run(id, c.id, entry.id, name1, name2, studio, phone, email, note, JSON.stringify({ people, ...rest }));
+      }
+      return { competitionId: id, categories: chosen.map((c) => c.name) };
+    });
+  });
+}
+
+/** Everything a dancer wrote, by entry; for the organizer only. */
+async function answersByEntry(db) {
+  const rows = await db.prepare(
+    'SELECT entry_id, studio_name, contact_phone, contact_email, note, details FROM registration WHERE competition_id=? AND entry_id IS NOT NULL'
+  ).all(db.competitionId);
+  return new Map(rows.map((r) => [r.entry_id, {
+    ...r.details, studio: r.studio_name, phone: r.contact_phone, email: r.contact_email, note: r.note,
+  }]));
+}
+
+module.exports = {
+  FIELDS, DEFAULT_FIELDS, cleanFields, askedFields, isOpen, deadlineDay, saveSettings,
+  assignNumbers, open, close, publicPage, submit, answersByEntry,
+};

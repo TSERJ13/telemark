@@ -102,7 +102,7 @@ test('one category at a time; new dancers continue the numbers', async () => {
 
 test('a mistake in the form creates nothing', async () => {
   const before = (await ok(org.get('/api/competitions'))).length;
-  for (const category of [{ name: 'X', dances: [], dancers: 'A' }, { name: 'X', dances: ['W'], dancers: '' }, { name: '', dances: ['W'], dancers: 'A' }]) {
+  for (const category of [{ name: 'X', dances: [], dancers: 'A' }, { name: 'X', dances: ['W'], participants: 'couple', dancers: 'Alone' }, { name: '', dances: ['W'], dancers: 'A' }]) {
     assert.strictEqual((await org.post('/api/studio/tournaments', { name: 'Bad', judges: [], category })).status, 400);
   }
   assert.strictEqual((await ok(org.get('/api/competitions'))).length, before);

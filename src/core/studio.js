@@ -10,6 +10,7 @@ const { roundLabel } = require('../db');
 const { UserError } = require('./errors');
 const tournament = require('./tournament');
 const officials = require('./officials');
+const registration = require('./registration');
 
 const MAX_DANCERS = 200;
 const MAX_JUDGES = 15;
@@ -37,7 +38,7 @@ async function addJudges(db, names) {
   }
 }
 
-/** Add dancers with the next free numbers of the tournament. */
+/** Add dancers by hand. They get numbers at once, unless registration is still open. */
 async function addDancers(db, catId, value) {
   const list = lines(value);
   if (!list.length) throw new UserError('Add at least one dancer');
@@ -46,23 +47,39 @@ async function addDancers(db, catId, value) {
   }
   const { n } = await db.prepare('SELECT COUNT(*) n FROM entry WHERE category_id=?').get(catId);
   if (n + list.length > MAX_DANCERS) throw new UserError(`No more than ${MAX_DANCERS} dancers in a category`);
-  let { last } = await db.prepare('SELECT COALESCE(MAX(start_number),0) AS last FROM entry WHERE competition_id=?').get(db.competitionId);
+  const { participants } = await db.prepare('SELECT participants FROM category WHERE id=?').get(catId);
   for (const line of list) {
     const { name1, name2 } = parseDancer(line);
+    if (participants === 'couple' && !name2) throw new UserError('error_need_partner');
+    if (participants === 'solo' && name2) throw new UserError('error_solo_only');
     await db.prepare(
-      `INSERT INTO entry (competition_id, category_id, name1, name2, start_number, added_manually, status)
-       VALUES (?,?,?,?,?,1,'active')`
-    ).run(db.competitionId, catId, name1, name2, ++last);
+      `INSERT INTO entry (competition_id, category_id, name1, name2, added_manually, status)
+       VALUES (?,?,?,?,1,'active')`
+    ).run(db.competitionId, catId, name1, name2);
   }
+  const { registration_open } = await db.prepare('SELECT registration_open FROM competition WHERE id=?').get(db.competitionId);
+  if (!registration_open) await registration.assignNumbers(db); // otherwise when it closes
 }
 
 async function addCategory(db, body = {}) {
   const { id } = await tournament.createCategory(db, {
     name: body.name, dances: body.dances, judging_system: body.judging_system,
+    participants: body.participants, min_age: body.min_age, max_age: body.max_age,
   });
   await db.prepare('UPDATE category SET chairman_confirmed=1 WHERE id=?').run(id);
-  await addDancers(db, id, body.dancers);
+  if (lines(body.dancers).length) await addDancers(db, id, body.dancers);
   return { id };
+}
+
+/** Change a category that has not started; what the page does not send stays. */
+async function updateCategory(db, id, body = {}) {
+  if (await db.prepare('SELECT 1 FROM round WHERE category_id=? LIMIT 1').get(id)) {
+    throw new UserError('This category has already started', 409);
+  }
+  const old = await db.prepare('SELECT * FROM category WHERE id=?').get(id);
+  const kept = {};
+  for (const key of ['name', 'dances', 'judging_system', 'participants', 'min_age', 'max_age']) if (body[key] !== undefined) kept[key] = body[key];
+  await tournament.updateCategory(db, id, { ...old, ...kept });
 }
 
 /** Everything or nothing: a mistake in the form leaves no half-made tournament. */
@@ -73,7 +90,8 @@ function createTournament(db, organizerId, body) {
     });
     await db.prepare('UPDATE competition SET studio_mode=true WHERE id=?').run(created.id);
     const own = db.forCompetition(created.id);
-    await addCategory(own, body.category);
+    await registration.saveSettings(own, body.registration || {});
+    if (body.category) await addCategory(own, body.category);
     await addJudges(own, body.judges);
     return created;
   });
@@ -84,10 +102,12 @@ async function state(db, comp, { isOnline, panelOf }) {
   const all = (sql) => db.prepare(sql).all(comp.id);
   const judges = await all(
     "SELECT id, full_name, judge_letter, pin FROM official WHERE competition_id=? AND role='judge' ORDER BY judge_letter NULLS LAST, id");
+  const chairmen = await all("SELECT id, full_name, pin FROM official WHERE competition_id=? AND role='chairman' ORDER BY id");
+  const answers = await registration.answersByEntry(db);
   const categories = await all(
-    `SELECT id, name, dances, judging_system, status FROM category WHERE competition_id=? ORDER BY category_order, id`);
+    `SELECT id, name, dances, judging_system, status, participants, min_age, max_age FROM category WHERE competition_id=? ORDER BY category_order, id`);
   const entries = await all(
-    `SELECT id, category_id, start_number, name1, name2 FROM entry
+    `SELECT id, category_id, start_number, name1, name2, studio_name FROM entry
      WHERE competition_id=? AND status<>'withdrawn' ORDER BY start_number NULLS LAST, id`);
   const rounds = await all(
     `SELECT r.id, r.category_id, r.kind, r.status, r.recall_count, r.active_judges_limit
@@ -95,7 +115,7 @@ async function state(db, comp, { isOnline, panelOf }) {
 
   for (const c of categories) {
     c.dances = tournament.dancesOf(c);
-    c.dancers = entries.filter((e) => e.category_id === c.id).map(({ id, start_number, name1, name2 }) => ({ id, start_number, name1, name2 }));
+    c.dancers = entries.filter((e) => e.category_id === c.id).map(({ category_id, ...e }) => ({ ...e, answers: answers.get(e.id) || null }));
     c.rounds = rounds.filter((r) => r.category_id === c.id).map((r) => ({ id: r.id, kind: r.kind, label: roundLabel(r.kind), status: r.status }));
     const last = rounds.filter((r) => r.category_id === c.id).at(-1);
     if (!last || last.status === 'closed') continue;
@@ -113,12 +133,19 @@ async function state(db, comp, { isOnline, panelOf }) {
   }
   return {
     competition: {
-      id: comp.id, name: comp.name, event_date: comp.event_date, studio_mode: comp.studio_mode,
+      id: comp.id, name: comp.name, event_date: comp.event_date, location: comp.location, studio_mode: comp.studio_mode,
       results_public: comp.results_public, public_slug: comp.public_slug,
     },
+    registration: {
+      open: registration.isOpen(comp), opened: !!comp.registration_opened_at,
+      deadline: await registration.deadlineDay(db, comp.id),
+      fields: comp.registration_fields, asked: registration.askedFields(comp, categories),
+      list_public: comp.registration_list_public,
+    },
+    chairmen: chairmen.map((c) => ({ id: c.id, name: c.full_name, passcode: c.pin, online: isOnline(c.id) })),
     judges: judges.map((j) => ({ id: j.id, name: j.full_name, letter: j.judge_letter, online: isOnline(j.id), passcode: j.pin })),
     categories,
   };
 }
 
-module.exports = { finalists, parseDancer, addJudges, addDancers, addCategory, createTournament, state };
+module.exports = { finalists, parseDancer, addJudges, addDancers, addCategory, updateCategory, createTournament, state };

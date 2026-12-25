@@ -28,11 +28,17 @@ are described in `.env.example`.
 
 ## A studio tournament (the simple way)
 
-1. The organizer registers on `/` and fills in one form: name, category, dances, dancers, judges.
-2. Each judge gets one 6-digit code such as `482 915`, to type in the app (`/judge`) or to open from a link or QR code.
-3. On `/studio.html` every category has one button for its next step: start, count, next round, results.
+The page `/studio.html` has four steps. A tournament is created with its name, date and the questions of the registration form.
+
+1. **Categories**: solo, couples or both, ages, dances. Dancers can also be added here by hand.
+2. **Registration**: open it and share the link (`/r/...`). Dancers fill in `/register.html`; the organizer chooses what it
+   asks (`src/core/registration.js`). Closing it, by hand or after the last day, gives everyone a number; a dancer in
+   several categories keeps one number.
+3. **Judges**: each judge and the chairman gets a 6-digit code such as `482 915`, to type in the app (`/judge`) or open from a link or QR code.
+4. **Competition**: every category has one button for its next step: start, count, next round, results.
    Judges only mark and confirm; there is no signing, and they stay signed in between rounds.
-4. The system is chosen per category: `skating` (places), `js3.0` (points) or `grading` (festival).
+
+The system is chosen per category: `skating` (places), `js3.0` (points) or `grading` (festival).
 
 One category runs at a time. `/scrutineer.html` ("Advanced mode") opens the same tournament with every setting.
 
@@ -67,6 +73,7 @@ src/db.js            Postgres / embedded Postgres, transactions, audit
 src/core/
   tournament.js      tournaments and categories
   studio.js          the simple mode
+  registration.js    the form dancers fill in
   security.js        accounts, sessions, PINs, lock
   skating.js         rules 1-11 (final, multi-dance, recall)
   numbering.js       start numbers

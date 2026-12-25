@@ -16,6 +16,7 @@ const TABLES = {
   category: 'competition_id=?',
   official: 'competition_id=?',
   entry: 'competition_id=?',
+  registration: 'competition_id=?',
   category_judge: BY_CATEGORY,
   round: BY_CATEGORY,
   round_dance: BY_ROUND,

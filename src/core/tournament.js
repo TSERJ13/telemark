@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const { audit, ROUND_LADDER } = require('../db');
 const { UserError } = require('./errors');
 
+const PARTICIPANTS = ['solo', 'couple'];
 const JUDGING_SYSTEMS = ['skating', 'js3.0', 'grading', 'criteria'];
 const DANCES = ['W', 'T', 'VW', 'F', 'Q', 'SB', 'CC', 'RU', 'PD', 'JI'];
 // dancesport.ge uses some other codes for the same dances
@@ -101,6 +102,10 @@ function categoryFields(b) {
     max_age: integer(b.max_age, { min: 0, max: 120, name: 'Maximum age', fallback: 99 }),
   };
   if (f.min_age > f.max_age) throw new UserError('Minimum age is above the maximum');
+  if (b.participants !== undefined) { // pages that do not know this field leave it as it is
+    if (b.participants && !PARTICIPANTS.includes(b.participants)) throw new UserError('Unknown kind of participants');
+    f.participants = b.participants || null;
+  }
   return f;
 }
 
@@ -124,6 +129,6 @@ async function updateCategory(db, catId, body) {
 const isRoundKind = (kind) => ROUND_LADDER.some((s) => s.kind === kind);
 
 module.exports = {
-  JOIN_CODE_LENGTH, JUDGING_SYSTEMS, parseDances, dancesOf, integer, finalsCount, text, isRoundKind,
+  JOIN_CODE_LENGTH, JUDGING_SYSTEMS, parseDances, dancesOf, integer, finalsCount, text, isRoundKind, dateOrNull,
   createCompetition, updateCompetition, createCategory, updateCategory,
 };

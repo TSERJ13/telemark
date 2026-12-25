@@ -1,0 +1,157 @@
+/**
+ * The page dancers open from the organizer's link. The server says what to ask
+ * and checks everything again; this page only helps to fill it in.
+ */
+(() => {
+  'use strict';
+  const main = document.getElementById('main');
+  const h = escapeHtml;
+  const link = new URLSearchParams(location.search);
+  const url = `/api/register/${encodeURIComponent(link.get('t') || '')}`;
+  if (['en', 'ka', 'ru'].includes(link.get('lang')) && !localStorage.getItem('tm_lang')) setLanguage(link.get('lang'));
+
+  const SHARED = ['studio', 'coach', 'class', 'country', 'city', 'phone', 'email', 'note'];
+  const ATTRS = {
+    birth_year: 'inputmode="numeric" maxlength="4"', licence: 'maxlength="40"', class: 'maxlength="40"', studio: 'maxlength="120"', coach: 'maxlength="120"',
+    country: 'maxlength="60"', city: 'maxlength="60"', note: 'maxlength="500"',
+    phone: 'maxlength="40" inputmode="tel" autocomplete="tel"', email: 'maxlength="200" inputmode="email" autocomplete="email" autocapitalize="off"',
+  };
+  let page = null;
+  let problem = null;
+  let done = null; // what was just sent, for the thank-you screen
+
+  async function call(method, body) {
+    const res = await fetch(url, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) })
+      .catch(() => { throw new Error('st_offline_msg'); });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(res.status === 429 ? 'st_too_many' : data?.error || 'st_offline_msg');
+    return data;
+  }
+
+  const field = (key, name = key) => (page.fields[key] ? `
+    <label class="field"><span>${h(t(`rg_${key}`))}${page.fields[key] === 'optional' ? ` <small class="inline">${h(t('rg_optional'))}</small>` : ''}</span>
+      <input type="text" name="${name}" ${ATTRS[key]} ${page.fields[key] === 'required' ? 'required' : ''} /></label>` : '');
+  const person = (n, title) => `<fieldset data-person="${n}"><legend>${h(title)}</legend><div class="pair">
+    <label class="field"><span>${h(t('rg_first'))}</span><input type="text" name="first${n}" maxlength="50" autocomplete="off" required /></label>
+    <label class="field"><span>${h(t('rg_last'))}</span><input type="text" name="last${n}" maxlength="50" autocomplete="off" required /></label>
+    ${field('birth_year', `birth_year${n}`)}${field('licence', `licence${n}`)}</div></fieldset>`;
+  const categoryNote = (c) => [c.dances.map(danceName).join(', '), agesText(c)].filter(Boolean).join('. ');
+
+  function heading() {
+    return `<h1>${h(page.name)}</h1><p class="muted">${h([dayText(page.event_date), page.location].filter(Boolean).join(', '))}</p>`;
+  }
+  function board() {
+    const lists = page.categories.filter((c) => c.dancers?.length);
+    return lists.length ? `<section class="card"><h2>${h(t('st_reg_people'))}</h2>
+      ${lists.map((c) => `<h3 class="small">${h(c.name)}</h3><ul class="list">${c.dancers.map((d) => `<li><span>${h([d.name1, d.name2].filter(Boolean).join(' & '))}</span>
+        <span class="muted">${h(d.studio || '')}</span></li>`).join('')}</ul>`).join('')}</section>` : '';
+  }
+
+  function render() {
+    document.title = page ? `${page.name} · ${t('rg_title')}` : 'Telemark';
+    if (problem) { main.innerHTML = `<p style="font-size:20px">${h(t(problem))}</p>`; return; }
+    if (!page) return;
+    if (done) {
+      main.innerHTML = `${heading()}<section class="card" role="status"><h2>${h(t('rg_done'))}</h2>
+        <p style="font-size:20px;margin-top:12px"><b>${h(done.names)}</b></p>
+        <ul class="list">${done.categories.map((c) => `<li>${h(c)}</li>`).join('')}</ul>
+        <p class="muted" style="margin-top:12px">${h(t('rg_done_hint'))}</p>
+        ${page.open ? `<button class="btn main big" style="margin-top:20px" id="another">${h(t('rg_another'))}</button>` : ''}</section>${board()}`;
+      const again = document.getElementById('another');
+      if (again) again.onclick = () => { const keep = done.shared; done = null; render(); fill(keep); window.scrollTo(0, 0); };
+      return;
+    }
+    if (!page.open) { main.innerHTML = `${heading()}<section class="card"><h2>${h(t('error_rg_closed'))}</h2></section>${board()}`; return; }
+
+    const free = page.categories.filter((c) => !c.started);
+    const kinds = [['solo', 'rg_solo'], ['couple', 'rg_couple']].filter(([k]) => free.some((c) => !c.participants || c.participants === k));
+    main.innerHTML = `${heading()}${page.deadline ? `<p class="state now" style="margin-top:8px">${h(tf('rg_until', { day: dayText(page.deadline) }))}</p>` : ''}
+      <form class="card" novalidate>
+        <fieldset ${kinds.length > 1 ? '' : 'hidden'}><legend>${h(t('rg_kind'))}</legend><div class="chips">${kinds.map(([k, label], i) => `
+          <label class="chip"><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'} /><span>${h(t(label))}</span></label>`).join('')}</div></fieldset>
+        <div id="people"></div>
+        <div class="pair" style="margin-top:20px">${SHARED.map((k) => field(k)).join('')}</div>
+        <fieldset><legend>${h(t('rg_categories'))}</legend><p class="muted">${h(t('rg_categories_hint'))}</p><div id="categories"></div></fieldset>
+        <label class="switch" style="margin-top:28px"><input type="checkbox" name="consent" /><span>${h(t('rg_consent'))}</span></label>
+        <p class="error" role="alert"></p>
+        <button type="submit" class="btn main big" style="margin-top:20px">${h(t('rg_submit'))}</button>
+      </form>${board()}`;
+    const form = main.querySelector('form');
+    const kind = () => form.elements.kind.value;
+
+    function people() {
+      const typed = Object.fromEntries(new FormData(form));
+      form.querySelector('#people').innerHTML = kind() === 'couple'
+        ? person(1, tf('rg_dancer_n', { n: 1 })) + person(2, tf('rg_dancer_n', { n: 2 })) : person(1, t('rg_dancer'));
+      fill(typed);
+    }
+    /** Categories of this kind; ones the age does not fit cannot be ticked. */
+    function categories() {
+      const ticked = new Set([...form.querySelectorAll('[name=category]:checked')].map((x) => x.value));
+      const years = [...form.querySelectorAll('[name^=birth_year]')].map((x) => x.value.trim());
+      const age = years.length && years.every((y) => /^\d{4}$/.test(y)) ? page.year - Math.min(...years) : null;
+      const list = free.filter((c) => !c.participants || c.participants === kind());
+      form.querySelector('#categories').innerHTML = list.map((c) => {
+        const wrong = age !== null && (age < c.min_age || age > c.max_age) && (c.min_age > 0 || c.max_age < 99);
+        return `<label class="option ${wrong ? 'off' : ''}"><input type="checkbox" name="category" value="${c.id}" ${wrong ? 'disabled' : ticked.has(String(c.id)) ? 'checked' : ''} />
+          <b>${h(c.name)}</b><span class="muted">${h(wrong ? `${t('error_rg_age')}: ${agesText(c)}` : categoryNote(c))}</span></label>`;
+      }).join('') || `<p class="muted" style="margin-top:8px">${h(t('rg_no_categories'))}</p>`;
+    }
+    people();
+    categories();
+    form.addEventListener('change', (e) => { if (e.target.name === 'kind') { people(); categories(); } });
+    form.addEventListener('input', (e) => { if (e.target.name.startsWith('birth_year')) categories(); });
+    form.onsubmit = (e) => { e.preventDefault(); send(form); };
+  }
+
+  /** Put typed values back into the form. */
+  function fill(values) {
+    const form = main.querySelector('form');
+    for (const el of form?.elements || []) {
+      if (el.name && el.type === 'text' && values[el.name] !== undefined) el.value = values[el.name];
+    }
+  }
+
+  async function send(form) {
+    const error = form.querySelector('.error');
+    const button = form.querySelector('[type=submit]');
+    const f = Object.fromEntries(new FormData(form));
+    error.textContent = '';
+    form.querySelectorAll('[aria-invalid]').forEach((x) => x.removeAttribute('aria-invalid'));
+    const empty = [...form.querySelectorAll('input[required]')].filter((x) => !x.value.trim());
+    if (empty.length) {
+      empty.forEach((x) => x.setAttribute('aria-invalid', 'true'));
+      error.textContent = t('error_rg_required');
+      empty[0].focus();
+      return;
+    }
+    const people = [1, 2].filter((n) => f[`first${n}`] !== undefined)
+      .map((n) => ({ first: f[`first${n}`], last: f[`last${n}`], birth_year: f[`birth_year${n}`], licence: f[`licence${n}`] }));
+    const shared = Object.fromEntries(SHARED.filter((k) => f[k] !== undefined && k !== 'note').map((k) => [k, f[k]]));
+    button.disabled = true;
+    try {
+      const r = await call('POST', { ...shared, note: f.note, people, consent: f.consent === 'on', categoryIds: new FormData(form).getAll('category').map(Number) });
+      done = { names: people.map((p) => `${p.first.trim()} ${p.last.trim()}`).join(' & '), categories: r.categories, shared };
+      page = await call('GET').catch(() => page);
+      render();
+      window.scrollTo(0, 0);
+    } catch (e) {
+      error.textContent = t(e.message);
+      button.disabled = false;
+    }
+  }
+
+  window.addEventListener('languageChanged', () => {
+    const form = main.querySelector('form');
+    const typed = form && new FormData(form);
+    render();
+    if (!typed || !main.querySelector('form')) return;
+    const now = main.querySelector('form');
+    const kind = now.querySelector(`[name=kind][value="${typed.get('kind')}"]`);
+    if (kind && !kind.checked) { kind.checked = true; kind.dispatchEvent(new Event('change', { bubbles: true })); }
+    fill(Object.fromEntries(typed));
+    now.querySelector('[name^=birth_year]')?.dispatchEvent(new Event('input', { bubbles: true }));
+    for (const el of now.elements) if (el.type === 'checkbox' && !el.disabled) el.checked = typed.getAll(el.name).includes(el.value);
+  });
+  call('GET').then((p) => { page = p; }, (e) => { problem = e.message; }).then(render);
+})();

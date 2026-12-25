@@ -117,3 +117,43 @@ dialog .judge-code { display: block; width: 100%; padding: 22px 8px; font-size: 
   .doors { grid-template-columns: 1fr 1fr; gap: 88px; align-items: center; }
   .doors h1 { font-size: 48px; }
 }
+
+/* The four steps of a tournament, in order */
+.steps-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 24px; }
+.steps-nav button { font: inherit; color: var(--ink); text-align: left; background: none; border: 0; border-top: 4px solid var(--line); padding: 10px 4px 10px 0; min-height: 64px; cursor: pointer; min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; }
+.steps-nav b { display: block; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.steps-nav span { display: block; font-size: 14px; color: var(--muted); margin-top: 2px; }
+.steps-nav button:hover { border-top-color: var(--edge); }
+.steps-nav [aria-current] { border-top-color: #fff; }
+.steps-nav button:not([aria-current]) b { font-weight: 500; }
+@media (max-width: 560px) { .steps-nav { gap: 6px; } .steps-nav b { font-size: 14px; hyphens: auto; } .steps-nav span { font-size: 12px; } }
+
+/* One question of the registration form: no / optional / required */
+.ask { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ask > span { font-weight: 600; min-width: 160px; flex: 1; }
+.ask small { display: block; font-weight: 400; color: var(--muted); font-size: 14px; }
+.ask .chips { margin: 0; gap: 0; }
+.ask .chip span { border-radius: 0; margin-left: -1px; padding: 0 12px; font-size: 15px; }
+.ask .chip:first-child span { border-radius: 8px 0 0 8px; }
+.ask .chip:last-child span { border-radius: 0 8px 8px 0; }
+.ask .chip input:checked + span { background: var(--paper); border-color: var(--paper); color: var(--on-light); }
+.ask .chip input:disabled { cursor: default; }
+.ask .chip input:disabled:not(:checked) + span { opacity: .45; }
+
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px 20px; }
+.pair > .field + .field { margin-top: 0; }
+fieldset > .pair { margin-top: 12px; }
+.link-box { display: block; background: var(--paper); color: var(--on-light); font-weight: 600; font-size: 18px; border-radius: 4px; padding: 16px; margin-top: 12px; overflow-wrap: anywhere; user-select: all; }
+.sub { display: block; color: var(--muted); font-size: 15px; font-weight: 400; overflow-wrap: anywhere; }
+h3.small { font-size: 20px; margin-top: 24px; }
+.wrap-actions { flex-wrap: wrap; }
+.wrap-actions .btn { flex: 1 1 150px; }
+
+.register { max-width: 720px; }
+.register fieldset + div, .register #people > fieldset { margin-top: 24px; }
+.register legend { font-size: 20px; }
+.register #people + .pair + fieldset { margin-top: 32px; }
+.option.off { opacity: .65; }
+.option.off input { cursor: default; }
+input[aria-invalid] { border: 2px solid var(--danger); }
+small.inline { display: inline; margin-left: 6px; }

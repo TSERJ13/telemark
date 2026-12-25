@@ -33,6 +33,7 @@ const dateTime = (d) => new Date(d).toISOString().slice(0, 16).replace('T', ' ')
  */
 const loginQr = (origin, code, lang) =>
   QRCode.toDataURL(`${origin}/judge.html#code=${code}${['en', 'ka', 'ru'].includes(lang) ? `&lang=${lang}` : ''}`, { margin: 1, width: 200 });
+const registrationQr = (url) => QRCode.toDataURL(url, { margin: 1, width: 600 });
 const showCode = (code) => (code ? `${code.slice(0, 3)} ${code.slice(3)}` : '------');
 
 async function comp(db) { return (await getActiveCompetition(db)) || {}; }
@@ -966,5 +967,5 @@ module.exports = {
   checksumReport, resultsSkating, resultsQualification,
   officialsList, missingList, droppedOutList,
   judgesPinSheet, judgesSessionSheet, resultsAllRounds,
-  judgesSummaryList, judgesSlips, loginQr,
+  judgesSummaryList, judgesSlips, loginQr, registrationQr,
 };
