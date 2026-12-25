@@ -3,7 +3,6 @@
 const { DatabaseSync } = require('node:sqlite');
 const fs   = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
 
 const SCHEMA_PATH = path.join(__dirname, '..', 'db', 'schema.sql');
 
@@ -99,13 +98,6 @@ function openDb(file = ':memory:', opts = {}) {
     if (!alreadyHas) {
       const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
       db.exec(sql);
-      // Insert default scrutineer user
-      const salt = crypto.randomBytes(16).toString('hex');
-      const hash = crypto.pbkdf2Sync('@Kjkszpj13', salt, 120000, 32, 'sha256').toString('hex');
-      try {
-        db.prepare("INSERT OR IGNORE INTO scrutineer_user (email, password_hash, password_salt, has_license) VALUES (?, ?, ?, ?)")
-          .run('dancesportgeo@gmail.com', hash, salt, 1);
-      } catch (_) {}
     } else {
       // ── migrations ──────────────────────────────────────────────────
       const colNames = (tbl) => db.prepare(`PRAGMA table_info(${tbl})`).all().map(c => c.name);
@@ -167,10 +159,6 @@ function openDb(file = ':memory:', opts = {}) {
           has_license   INTEGER NOT NULL DEFAULT 0,
           created_at    TEXT DEFAULT (datetime('now'))
         )`);
-        const salt = crypto.randomBytes(16).toString('hex');
-        const hash = crypto.pbkdf2Sync('@Kjkszpj13', salt, 120000, 32, 'sha256').toString('hex');
-        db.prepare("INSERT OR IGNORE INTO scrutineer_user (email,password_hash,password_salt,has_license) VALUES(?,?,?,?)")
-          .run('dancesportgeo@gmail.com', hash, salt, 1);
       }
 
       // sync_state columns

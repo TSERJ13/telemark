@@ -10,7 +10,6 @@
 const express = require('express');
 const http    = require('http');
 const path    = require('path');
-const crypto  = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const J         = require('./core/judging');
@@ -104,6 +103,7 @@ function computeOutliers(db, roundDanceId) {
 
 function createServer(db, opts = {}) {
   const app = express();
+  if (process.env.RENDER) app.set('trust proxy', 1); // real client IP for the login limit
   app.use(express.json());
   app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
@@ -797,31 +797,27 @@ function createServer(db, opts = {}) {
   // SCRUTINEER AUTH
   // ══════════════════════════════════════════════════════════════════════════
 
+  // The only account comes from ADMIN_EMAIL / ADMIN_PASSWORD, never from code.
+  security.syncAdminAccount(db, opts.admin || {
+    email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD,
+  });
+  const loginThrottle = security.createThrottle();
+
   app.post('/api/auth/login', wrap((req, res) => {
     let { email, password } = req.body;
     if (!email || !password) return res.status(400).json({ error: 'Email and password required' });
     email    = String(email).trim().toLowerCase();
     password = String(password).trim();
-    let user = db.prepare('SELECT * FROM scrutineer_user WHERE email=?').get(email);
-    if (!user && email === 'dancesportgeo@gmail.com') {
-      const salt = crypto.randomBytes(16).toString('hex');
-      const hash = crypto.pbkdf2Sync('@Kjkszpj13', salt, 120000, 32, 'sha256').toString('hex');
-      db.prepare('INSERT OR IGNORE INTO scrutineer_user (email,password_hash,password_salt,has_license) VALUES(?,?,?,?)').run(email, hash, salt, 1);
-      user = db.prepare('SELECT * FROM scrutineer_user WHERE email=?').get(email);
+    const throttleKey = req.ip || 'unknown';
+    if (!loginThrottle.allowed(throttleKey)) return res.status(429).json({ error: 'Too many attempts. Try again later.' });
+    const user = security.verifyLogin(db, email, password);
+    if (!user) {
+      loginThrottle.fail(throttleKey);
+      return res.status(401).json({ error: 'Invalid email or password' });
     }
-    if (!user) return res.status(401).json({ error: 'Invalid email or password' });
-    const got = crypto.pbkdf2Sync(password, user.password_salt, 120000, 32, 'sha256').toString('hex');
-    if (got !== user.password_hash) return res.status(401).json({ error: 'Invalid email or password' });
+    loginThrottle.clear(throttleKey);
     if (!user.has_license) return res.status(403).json({ error: 'No active Scrutineer License.' });
     res.json({ ok: true, token: sessions.issue(), email: user.email });
-  }));
-
-  app.all('/api/auth/reset', wrap((req, res) => {
-    db.exec("DELETE FROM scrutineer_user WHERE email='dancesportgeo@gmail.com'");
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = crypto.pbkdf2Sync('@Kjkszpj13', salt, 120000, 32, 'sha256').toString('hex');
-    db.prepare('INSERT INTO scrutineer_user (email,password_hash,password_salt,has_license) VALUES(?,?,?,?)').run('dancesportgeo@gmail.com', hash, salt, 1);
-    res.json({ ok: true, message: 'Password reset to @Kjkszpj13' });
   }));
 
   // ══════════════════════════════════════════════════════════════════════════

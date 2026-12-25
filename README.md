@@ -14,6 +14,9 @@ npm test                  # 31 tests
 - Scrutineer:  `http://localhost:4000/scrutineer.html`
 - Judges:      `http://<server-ip>:4000/judge.html`
 
+Login: set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (10+ characters) before starting.
+There is no built-in account; without them login is disabled. See `.env.example`.
+
 Config via env: `PORT`, `DB`, `BACKUP_DIR`, `SEED`, `SUPABASE_URL`,
 `SUPABASE_KEY`, `WDSF_URL`, `WDSF_KEY`.
 
