@@ -11,29 +11,27 @@
 @font-face { font-family: 'Back Number'; font-weight: 800; font-display: swap; src: url(/fonts/number-800.woff2) format('woff2'); }
 
 :root {
-  --night: #101b3b;          /* the tailcoat: headers, judge's screen */
-  --paper: #ffffff;          /* the number pinned on it */
-  --rose: #d9155a;           /* a judge's mark, and first place */
-  --bg: #eaeef5; --surface: #ffffff; --surface2: #f5f7fb; --surface-hover: #f0f3f9; --surface-active: #e1e7f2;
-  --ink: #101b3b; --text: #101b3b; --muted: #56617f; --line: #cdd5e5; --border: #cdd5e5;
-  --accent: #2446b8; --primary: #2446b8; --blue: #2446b8;
-  --accent-glow: #e6ebfa; --glow: #e6ebfa; --primary-glow: #e6ebfa; --blue-bg: #e6ebfa;
-  --ok: #0b7a4e; --success: #0b7a4e; --ok-bg: #e0f3ea; --success-bg: #e0f3ea;
-  --warn: #8d5a00; --gold: #8d5a00; --warn-bg: #fbf0d9; --gold-bg: #fbf0d9;
-  --danger: #b3261e; --danger-bg: #fbe7e5; --sidebar: #ffffff;
+  --night: #101b3b;          /* the tailcoat: every page */
+  --paper: #ffffff;          /* the number pinned on it, and the main button */
+  --rose: #d9155a;           /* a judge's mark */
+  --rose-text: #ff85ae;      /* the same rose, readable as text on the night */
+  --on-light: #101b3b;       /* text on paper and on light colours */
+  color-scheme: dark;
+  --bg: #101b3b; --surface: #1b2950; --surface2: #18244a; --surface-hover: #233360; --surface-active: #2b3c6e;
+  --ink: #ffffff; --text: #ffffff; --muted: #b7c2de; --line: #3a4a7a; --border: #3a4a7a; --edge: #6b7bb0;
+  --accent: #9db4ff; --primary: #9db4ff; --blue: #9db4ff;
+  --accent-glow: rgba(157, 180, 255, .16); --glow: rgba(157, 180, 255, .16); --primary-glow: rgba(157, 180, 255, .16); --blue-bg: rgba(157, 180, 255, .16);
+  --ok: #5fdca6; --success: #5fdca6; --ok-bg: rgba(95, 220, 166, .14); --success-bg: rgba(95, 220, 166, .14);
+  --warn: #ffd27a; --gold: #ffd27a; --warn-bg: rgba(255, 210, 122, .14); --gold-bg: rgba(255, 210, 122, .14);
+  --danger: #ffa49d; --danger-bg: rgba(255, 164, 157, .14); --sidebar: #101b3b;
   --font: 'FiraGO', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --num: var(--font); --mono: var(--font);
   --bib: 'Back Number', 'Arial Narrow', var(--font);
 }
-/* Everything on the dark header takes light colours */
-header, .on-night {
-  --ink: #ffffff; --text: #ffffff; --muted: #b7c2de; --line: rgba(255, 255, 255, .24); --border: rgba(255, 255, 255, .24);
-  --surface: #1c2a54; --surface2: #1c2a54; --surface-active: #2a3a6b; --accent: #9db4ff; --primary: #9db4ff; --ok: #5fdca6; --danger: #ffa49d; --warn: #ffd27a;
-  --ok-bg: rgba(95, 220, 166, .14); --danger-bg: rgba(255, 164, 157, .14); --warn-bg: rgba(255, 210, 122, .14); --accent-glow: rgba(157, 180, 255, .16); --glow: rgba(157, 180, 255, .16);
-  color: var(--ink);
-}
 body { font-variant-numeric: tabular-nums; }
 button, input, select, textarea { font-family: inherit; }
+input[type=checkbox] { appearance: none; min-width: 20px; min-height: 20px; border: 2px solid var(--edge); border-radius: 5px; cursor: pointer; vertical-align: middle; }
+input[type=checkbox]:checked { background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8.5 3.2 3.2L13 5' fill='none' stroke='%23101b3b' stroke-width='2.4'/%3E%3C/svg%3E") center/16px no-repeat; border-color: var(--paper); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* A dancer's back number: white paper, four pins */
@@ -47,8 +45,8 @@ button, input, select, textarea { font-family: inherit; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
-/* The passcode, typed onto a back number */
-.passcode-paper { width: 100%; height: 112px; border: 0; padding: 0 12px; margin: 0 0 14px; font-size: 56px; letter-spacing: .03em; text-transform: uppercase !important; }
+/* The judge's code, typed onto a back number */
+.passcode-paper { width: 100%; height: 112px; border: 0; padding: 0 12px; margin: 0 0 14px; font-size: 56px; letter-spacing: .06em; }
 .passcode-paper::placeholder { color: #a3aec7; opacity: 1; }
 .passcode-paper:focus-visible { outline: 4px solid var(--rose); outline-offset: 3px; }
 @media (max-width: 380px) { .passcode-paper { font-size: 48px; } }

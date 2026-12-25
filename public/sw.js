@@ -1,4 +1,4 @@
-const CACHE_NAME = 'telemark-v5';
+const CACHE_NAME = 'telemark-v6';
 const ASSETS = [
   '/',
   '/judge.html',

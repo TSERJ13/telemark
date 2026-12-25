@@ -74,7 +74,7 @@
     .live-badge {
       background: var(--danger-bg);
       color: var(--danger);
-      border: 1px solid rgba(179, 38, 30, 0.2);
+      border: 1px solid rgba(255, 164, 157, 0.2);
       font-size:13px;
       font-weight: 700;
       
@@ -95,9 +95,9 @@
     }
 
     @keyframes pulse-glow {
-      0% { opacity: 0.7; box-shadow: 0 0 0 0 rgba(179, 38, 30, 0.2); }
-      50% { opacity: 1; box-shadow: 0 0 0 6px rgba(179, 38, 30, 0); }
-      100% { opacity: 0.7; box-shadow: 0 0 0 0 rgba(179, 38, 30, 0); }
+      0% { opacity: 0.7; box-shadow: 0 0 0 0 rgba(255, 164, 157, 0.2); }
+      50% { opacity: 1; box-shadow: 0 0 0 6px rgba(255, 164, 157, 0); }
+      100% { opacity: 0.7; box-shadow: 0 0 0 0 rgba(255, 164, 157, 0); }
     }
 
     .comp-name {
@@ -152,14 +152,14 @@
 
     .cat-item:hover {
       background: var(--surface-hover);
-      border-color: rgba(16, 27, 59, 0.15);
+      border-color: rgba(255, 255, 255, 0.15);
       transform: translateY(-1px);
     }
 
     .cat-item.active {
       border-color: var(--primary);
       background: var(--primary-glow);
-      box-shadow: 0 4px 20px rgba(16, 27, 59, 0.05);
+      box-shadow: 0 4px 20px rgba(6, 11, 28, .35);
     }
 
     .cat-title {
@@ -271,12 +271,12 @@
       border: 1px solid var(--border);
       border-radius: 16px;
       overflow: hidden;
-      box-shadow: 0 8px 32px rgba(16, 27, 59, 0.14);
+      box-shadow: 0 8px 32px rgba(6, 11, 28, .35);
     }
 
     .round-header {
       padding: 20px 24px;
-      background: rgba(16, 27, 59, 0.02);
+      background: rgba(255, 255, 255, 0.02);
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
@@ -306,7 +306,7 @@
     .round-badge.final {
       background: var(--gold-bg);
       color: var(--gold);
-      border: 1px solid rgba(141, 90, 0, 0.2);
+      border: 1px solid rgba(255, 210, 122, 0.2);
     }
 
     .round-progress {
@@ -317,7 +317,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      background: rgba(179, 38, 30, 0.02);
+      background: rgba(255, 164, 157, 0.02);
     }
 
     .results-table-container {
@@ -342,7 +342,7 @@
       
       letter-spacing: 0.05em;
       color: var(--muted);
-      background: rgba(16, 27, 59, 0.01);
+      background: rgba(255, 255, 255, 0.01);
     }
 
     tr:last-child td {
@@ -358,9 +358,7 @@
       text-align: center;
     }
 
-    tr:nth-child(1) .td-place { color: var(--rose); font-size: 24px; }
-    tr:nth-child(2) .td-place { color: var(--text); }
-    tr:nth-child(3) .td-place { color: var(--text); }
+    tr:nth-child(1) .td-place { color: var(--rose-text); }
 
     .td-number {
       font-family: var(--mono);
@@ -397,11 +395,11 @@
     .status-pill.recalled {
       background: var(--success-bg);
       color: var(--success);
-      border: 1px solid rgba(11, 122, 78, 0.2);
+      border: 1px solid rgba(95, 220, 166, 0.2);
     }
 
     .status-pill.out {
-      background: rgba(16, 27, 59, 0.03);
+      background: rgba(255, 255, 255, 0.03);
       color: var(--muted);
       border: 1px solid var(--border);
     }
@@ -409,7 +407,7 @@
     .borderline-alert {
       background: var(--gold-bg);
       color: var(--gold);
-      border-top: 1px solid rgba(141, 90, 0, 0.2);
+      border-top: 1px solid rgba(255, 210, 122, 0.2);
       padding: 16px 24px;
       font-size: 14px;
       display: flex;
@@ -417,6 +415,37 @@
       gap: 10px;
     }
 
+    /* Lines and white numbers, as on the judge's screen */
+    aside { background: none; }
+    aside h3 { font-size: 15px; letter-spacing: 0; }
+    .cat-list { gap: 0; }
+    .cat-item { background: none; border-width: 1px 0 0; border-radius: 0; padding: 16px 12px; }
+    .cat-item:hover { transform: none; border-color: var(--border); }
+    .cat-item.active { background: var(--surface-active); border-color: var(--border); box-shadow: none; }
+    .cat-title { font-size: 18px; }
+    .cat-status-badge, .cat-status-badge.completed, .cat-status-badge.running { background: none; padding: 0; letter-spacing: 0; }
+    .cat-header { border: 0; margin-bottom: 8px; padding: 0; }
+    .cat-header h2 { font-size: 36px; line-height: 1.25; }
+    .round-card { background: none; border: 0; border-radius: 0; box-shadow: none; }
+    .round-header { background: none; padding: 20px 0; }
+    .round-header h3 { font-size: 24px; }
+    .round-badge { background: none !important; padding: 0; letter-spacing: 0; color: var(--muted); }
+    .round-progress { background: none; padding: 16px 0; font-size: 16px; }
+    th { background: none; letter-spacing: 0; padding: 12px; }
+    td { padding: 12px; }
+    .td-place { font-size: 28px; color: var(--ink); }
+    .td-number span { display: inline-block; min-width: 60px; padding: 8px; font-size: 32px; }
+    .td-couple { font-size: 18px; }
+    .borderline-alert { padding: 16px 0; background: none; border: 0; }
+    @media (max-width: 480px) {
+      header { padding: 12px 16px; }
+      main { padding: 24px 16px; }
+      th, td { padding: 10px 6px; }
+      .td-couple { font-size: 16px; }
+      .td-place { font-size: 20px; width: auto; }
+      .td-number, .td-crosses { width: auto; }
+      th { width: auto !important; }
+    }
     @media (max-width: 900px) {
       .layout {
         grid-template-columns: 1fr;
@@ -626,14 +655,14 @@
         card.innerHTML = `
           <div class="round-header">
             <h3>${escapeHtml(roundName(r.kind))}</h3>
-            <span class="round-badge" style="background: rgba(16, 27, 59, 0.05);">${t(isClosed ? 'st_finished' : 'st_judging')}</span>
+            <span class="round-badge" style="background: rgba(255, 255, 255, 0.05);">${t(isClosed ? 'st_finished' : 'st_judging')}</span>
           </div>
-          ${isClosed ? `<div style="display:flex;gap:6px;padding:10px 24px;flex-wrap:wrap;border-bottom:1px solid var(--border);align-items:center">
+          ${isClosed ? `<div style="display:flex;gap:6px;padding:12px 0;flex-wrap:wrap;border-bottom:1px solid var(--border);align-items:center">
             <span style="font-size:13px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:5px;margin-right:4px">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
               ${t('rs_reports')}
             </span>
-            <a href="/print/results/${r.id}${printQuery}" target="_blank" style="font-size:13px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--success-bg);color:var(--success);border:1px solid rgba(11, 122, 78, 0.25);font-weight:600;display:inline-flex;align-items:center;gap:4px">
+            <a href="/print/results/${r.id}${printQuery}" target="_blank" style="font-size:13px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--success-bg);color:var(--success);border:1px solid rgba(95, 220, 166, 0.25);font-weight:600;display:inline-flex;align-items:center;gap:4px">
               ${t('rs_protocol')}
             </a>
             ${!isFinal && r.kind !== 'grading' ? `<a href="/print/dropped/${r.id}${printQuery}" target="_blank" style="font-size:13px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">${t('rs_dropped')}</a>` : ''}
@@ -674,7 +703,7 @@
                     ${res.rows.map(x => `
                       <tr>
                         <td class="td-place">${gradeLabel(x.grade)}</td>
-                        <td class="td-number">${x.number}</td>
+                        <td class="td-number"><span class="bib-paper">${x.number}</span></td>
                         <td class="td-couple">${escapeHtml(name(x))}</td>
                         <td class="td-crosses">${x.grade_average != null ? x.grade_average.toFixed(2) : '—'}</td>
                       </tr>
@@ -698,7 +727,7 @@
                     ${rowsWithLabel.map(x => `
                       <tr>
                         <td class="td-place">${x.placeLabel}</td>
-                        <td class="td-number">${x.number}</td>
+                        <td class="td-number"><span class="bib-paper">${x.number}</span></td>
                         <td class="td-couple">${escapeHtml(name(x))}</td>
                       </tr>
                     `).join('')}
@@ -729,8 +758,8 @@
                   <tbody>
                     ${rankedRows.map(x => `
                       <tr>
-                        <td class="td-place" style="font-size:16px;color:var(--muted)">${x.rankLabel}</td>
-                        <td class="td-number">${x.number}</td>
+                        <td class="td-place" style="font-size:20px;color:var(--muted)">${x.rankLabel}</td>
+                        <td class="td-number"><span class="bib-paper">${x.number}</span></td>
                         <td class="td-couple">${escapeHtml(name(x))}</td>
                         <td class="td-crosses">${x.crosses}</td>
                       </tr>

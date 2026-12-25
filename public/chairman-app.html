@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" href="/logo_telemark.png"/>
 <style>
     *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;overflow-x:hidden}
+  body{font-family:var(--font);background:var(--bg);color:var(--ink);min-height:100vh;overflow-x:hidden}
 
   /* ── HEADER ── */
   header{position:sticky;top:0;z-index:50;background:var(--night);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:10px 16px;gap:12px}
@@ -25,8 +25,8 @@
   /* ── DROPDOWN ── */
   .dropdown { position: relative; display: inline-block; margin-right: 12px; }
   .dropbtn { background: transparent; border: none; color: var(--ink); font-size: 24px; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; border-radius: 8px; transition: background 0.2s; }
-  .dropbtn:hover { background: rgba(16, 27, 59, 0.1); }
-  .dropdown-content { display: none; position: absolute; right: 0; top: 40px; background-color: var(--surface2); min-width: 160px; box-shadow: 0px 8px 16px 0px rgba(16, 27, 59, 0.17); z-index: 100; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
+  .dropbtn:hover { background: rgba(255, 255, 255, 0.1); }
+  .dropdown-content { display: none; position: absolute; right: 0; top: 40px; background-color: var(--surface2); min-width: 160px; box-shadow: 0px 8px 16px 0px rgba(6, 11, 28, .35); z-index: 100; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
   .dropdown-content a { color: var(--ink); padding: 14px 16px; text-decoration: none; display: block; font-size: 14px; font-weight: 600; border-bottom: 1px solid var(--line); }
   .dropdown-content a:last-child { border-bottom: none; }
   .dropdown-content a:hover { background-color: var(--surface-hover); }
@@ -44,9 +44,9 @@
   .judge-chip{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;transition:border-color .3s}
   .judge-chip.online{border-color:var(--ok)}
   .judge-chip.offline{opacity:.55}
-  .judge-letter{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:var(--num);font-size:13px;font-weight:800;background:var(--accent);color:#fff;flex-shrink:0}
-  .judge-chip.online .judge-letter{background:var(--ok);color:#fff}
-  .judge-chip.offline .judge-letter{background:rgba(16, 27, 59, 0.08)}
+  .judge-letter{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:var(--num);font-size:13px;font-weight:800;background:var(--paper);color:var(--on-light);flex-shrink:0}
+  .judge-chip.online .judge-letter{background:var(--ok);color:var(--on-light)}
+  .judge-chip.offline .judge-letter{background:rgba(255, 255, 255, 0.08)}
   .judge-info{min-width:0}
   .judge-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
   .judge-status{font-size:13px;color:var(--muted)}
@@ -67,10 +67,10 @@
   .judge-row-list{display:flex;flex-direction:column;gap:6px}
   .judge-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--surface2);border:1px solid var(--line)}
   .judge-row .badge{font-family:var(--num);font-size:13px;font-weight:800;padding:3px 8px;border-radius:6px;min-width:28px;text-align:center}
-  .badge-stay{background:rgba(11, 122, 78, 0.15);color:var(--ok);border:1px solid rgba(11, 122, 78, 0.3)}
-  .badge-new{background:rgba(36, 70, 184, 0.2);color:var(--accent);border:1px solid rgba(36, 70, 184, 0.35)}
+  .badge-stay{background:rgba(95, 220, 166, 0.15);color:var(--ok);border:1px solid rgba(95, 220, 166, 0.3)}
+  .badge-new{background:rgba(157, 180, 255, 0.2);color:var(--accent);border:1px solid rgba(157, 180, 255, 0.35)}
   .section-lbl{font-size:13px;font-weight:700;letter-spacing:.07em;color:var(--muted);margin:10px 0 6px}
-  .call-out-box{background:rgba(141, 90, 0, 0.08);border:1px solid rgba(141, 90, 0, 0.25);border-radius:12px;padding:12px 14px;margin-top:10px}
+  .call-out-box{background:rgba(255, 210, 122, 0.08);border:1px solid rgba(255, 210, 122, 0.25);border-radius:12px;padding:12px 14px;margin-top:10px}
   .call-out-title{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--warn);margin-bottom:6px}
   .call-out-letters{font-size:24px;font-weight:800;font-family:var(--num);color:var(--gold);letter-spacing:4px}
 
@@ -81,22 +81,22 @@
   .waiting p{font-size:14px;color:var(--muted)}
 
   /* ── SETTINGS MODAL ── */
-  .modal-overlay{display:none;position:fixed;inset:0;z-index:200;background:rgba(16, 27, 59, 0.75);align-items:center;justify-content:center}
+  .modal-overlay{display:none;position:fixed;inset:0;z-index:200;background:rgba(6, 11, 28, .72);align-items:center;justify-content:center}
   .modal-overlay.open{display:flex}
   .modal{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px;width:340px;max-width:92vw;display:flex;flex-direction:column;gap:16px}
   .modal h2{font-size:17px;font-weight:700}
   .modal label{font-size:13px;color:var(--muted);font-weight:600;display:block;margin-bottom:6px}
-  .modal input{width:100%;background:rgba(16, 27, 59, 0.05);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:12px 14px;font-size:14px;outline:none;font-family:inherit}
+  .modal input{width:100%;background:rgba(255, 255, 255, 0.05);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:12px 14px;font-size:14px;outline:none;font-family:inherit}
   .modal input:focus{border-color:var(--accent)}
   .modal-footer{display:flex;justify-content:flex-end;gap:10px}
   .btn{padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;border:none}
   .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
-  .btn-primary{background:var(--accent);color:#fff;box-shadow:0 4px 12px var(--accent-glow)}
+  .btn-primary{background:var(--paper);color:var(--on-light);box-shadow:0 4px 12px var(--accent-glow)}
 
   /* ── LOGIN ── */
   #loginScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px}
   .login-card{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:center;gap:20px}
-  .pin-display{width:100%;height:52px;background:rgba(16, 27, 59, 0.07);border:1px solid rgba(16, 27, 59, 0.1);border-radius:12px;font-family:var(--num);font-size:28px;font-weight:800;text-align:center;letter-spacing:14px;color:var(--ink);caret-color:transparent;outline:none}
+  .pin-display{width:100%;height:52px;background:rgba(255, 255, 255, 0.07);border:1px solid rgba(255, 255, 255, 0.1);border-radius:12px;font-family:var(--num);font-size:28px;font-weight:800;text-align:center;letter-spacing:14px;color:var(--ink);caret-color:transparent;outline:none}
   .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
   .numpad-btn{height:58px;border-radius:14px;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-size:20px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .15s,transform .1s;active:scale(.96)}
   .numpad-btn:active{transform:scale(.94);background:var(--surface2)}
@@ -110,13 +110,14 @@
   .logout-btn{position:fixed;bottom:14px;right:14px;background:var(--surface);border:1px solid var(--line);color:var(--muted);border-radius:50px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;z-index:10}
 </style>
 <script src="/session.js" data-roles="chairman"></script>
+<link rel="stylesheet" href="/pro.css" />
 </head>
 <body>
 
 <!-- Login Screen -->
 <div id="loginScreen">
   <div class="login-card">
-    <img src="/logo_telemark.png" alt="Telemark" style="width:88px;height:88px;object-fit:contain;filter:drop-shadow(0 4px 20px rgba(36, 70, 184, 0.4))"/>
+    <img src="/logo_telemark.png" alt="Telemark" style="width:88px;height:88px;object-fit:contain;filter:drop-shadow(0 4px 20px rgba(157, 180, 255, 0.4))"/>
     <div>
       <div class="login-title">Chairman Dashboard</div>
       <div class="login-sub" style="margin-top:4px">Enter PIN</div>

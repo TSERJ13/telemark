@@ -31,8 +31,9 @@ const dateTime = (d) => new Date(d).toISOString().slice(0, 16).replace('T', ' ')
  * Login QR for a judge, drawn here so PINs never reach an outside service. The
  * code and PIN sit after "#", which browsers do not send to servers or logs.
  */
-const loginQr = (origin, c, pin, lang) =>
-  QRCode.toDataURL(`${origin}/judge.html#code=${encodeURIComponent(c.join_code)}&pin=${encodeURIComponent(pin)}${['en', 'ka', 'ru'].includes(lang) ? `&lang=${lang}` : ''}`, { margin: 1, width: 200 });
+const loginQr = (origin, code, lang) =>
+  QRCode.toDataURL(`${origin}/judge.html#code=${code}${['en', 'ka', 'ru'].includes(lang) ? `&lang=${lang}` : ''}`, { margin: 1, width: 200 });
+const showCode = (code) => (code ? `${code.slice(0, 3)} ${code.slice(3)}` : '------');
 
 async function comp(db) { return (await getActiveCompetition(db)) || {}; }
 
@@ -684,7 +685,7 @@ async function judgesPinSheet(db, sessionNumber, origin) {
 
   const sessionLabel = sessionNumber != null ? `Session ${sessionNumber}` : 'All Sessions';
   const cards = (await Promise.all(filteredJudges.map(async j => {
-    const qrSrc = await loginQr(origin, c, j.pin);
+    const qrSrc = await loginQr(origin, j.pin);
 
     return `
     <div class="pin-card" style="min-width:140px; padding:10px 12px">
@@ -692,7 +693,7 @@ async function judgesPinSheet(db, sessionNumber, origin) {
       <div class="pname" style="min-height:36px; display:flex; align-items:center; justify-content:center">${esc(j.full_name)}</div>
       <div style="font-size:22px;font-weight:900;font-family:monospace;letter-spacing:.15em;
                   margin:4px 0;border:2px dashed #ccc;padding:2px 6px;border-radius:4px">
-        ${esc(j.pin||'????')}
+        ${showCode(j.pin)}
       </div>
       <div style="display:flex; justify-content:center; margin-top:6px">
         <img src="${qrSrc}" width="80" height="80" style="border:1px solid #eee; padding:2px; border-radius:4px" alt="Login QR" />
@@ -706,23 +707,22 @@ async function judgesPinSheet(db, sessionNumber, origin) {
     <td class="n">${esc(j.judge_letter||'CH')}</td>
     <td><b>${esc(j.full_name)}</b></td>
     <td>${esc(j.studio_name||'')}</td>
-    <td class="c" style="font-family:monospace;font-size:16px;font-weight:900;letter-spacing:.15em">${esc(j.pin||'????')}</td>
+    <td class="c" style="font-family:monospace;font-size:16px;font-weight:900;letter-spacing:.15em">${showCode(j.pin)}</td>
   </tr>`).join('');
 
   const body = `
-<h2>Judge PINs — ${sessionLabel}</h2>
-<p style="font-size:16px">Tournament code: <b style="font-family:monospace;letter-spacing:.1em">${esc(c.join_code)}</b></p>
+<h2>Judge codes — ${sessionLabel}</h2>
 <p class="muted" style="margin-bottom:16px">⚠ CONFIDENTIAL — distribute individually in sealed envelopes</p>
 <div style="margin-bottom:24px">${cards}</div>
 <hr style="border:1px solid #eee;margin:20px 0">
-<h2>PIN Table (for scrutineer reference)</h2>
-<table><thead><tr><th class="n">#</th><th>Full Name</th><th>Studio</th><th class="c">PIN</th></tr></thead>
+<h2>Codes (for scrutineer reference)</h2>
+<table><thead><tr><th class="n">#</th><th>Full Name</th><th>Studio</th><th class="c">Code</th></tr></thead>
 <tbody>${tableRows}</tbody></table>
 <div class="sign">
   <div class="line">Scrutineer (keep sealed)</div>
   <div class="line">Chairman (keep sealed)</div>
 </div>`;
-  return page(`Judge PINs — ${sessionLabel}`, c, body);
+  return page(`Judge codes — ${sessionLabel}`, c, body);
 }
 
 /* ─── NEW: Judges by session (categories they judge) ─────────────────── */
@@ -852,7 +852,7 @@ async function judgesSummaryList(db) {
       <td class="n"><b>${esc(j.judge_letter || '')}</b></td>
       <td><b>${esc(j.full_name)}</b></td>
       <td>${esc(j.studio_name || '—')}</td>
-      <td class="c" style="font-family:monospace;font-size:14px;font-weight:900;letter-spacing:.1em">${esc(j.pin || '----')}</td>
+      <td class="c" style="font-family:monospace;font-size:14px;font-weight:900;letter-spacing:.1em">${showCode(j.pin)}</td>
       <td>${cats.length ? cats.map(cat => `<span class="pill pill-ok" style="margin:2px">${esc(cat)}</span>`).join(' ') : '<span class="pill pill-muted">კატეგორიები არ არის / No categories</span>'}</td>
     </tr>`;
   }))).join('');
@@ -901,7 +901,7 @@ async function judgesSlips(db, origin) {
        WHERE cj.official_id=? ORDER BY c.category_order, c.name`
     ).all(j.id)).map(r => r.name);
 
-    const qrSrc = await loginQr(origin, c, j.pin);
+    const qrSrc = await loginQr(origin, j.pin);
 
     const catList = cats.map(cat => `<li>${esc(cat)}</li>`).join('');
 
@@ -926,16 +926,12 @@ async function judgesSlips(db, origin) {
           </div>
 
           <div style="margin-bottom: 16px;">
-            <span style="font-size:10px; text-transform:uppercase; color:#666; font-weight:700; display:block;">ტაბლეტის PIN კოდი / Secure Tablet PIN</span>
+            <span style="font-size:10px; text-transform:uppercase; color:#666; font-weight:700; display:block;">მსაჯის კოდი / Judge code</span>
             <div style="font-size:28px; font-weight:900; font-family:monospace; letter-spacing:0.1em; background:#f5f5f5; border:1px solid #ccc; padding:6px 16px; border-radius:6px; display:inline-block; margin-top:4px;">
-              ${esc(j.pin || '----')}
+              ${showCode(j.pin)}
             </div>
           </div>
 
-          <div style="margin-bottom: 16px;">
-            <span style="font-size:10px; text-transform:uppercase; color:#666; font-weight:700; display:block;">ტურნირის კოდი / Tournament code</span>
-            <strong style="font-size:18px; font-family:monospace; letter-spacing:.1em;">${esc(c.join_code)}</strong>
-          </div>
         </div>
 
         <div style="text-align:center;">
@@ -945,8 +941,8 @@ async function judgesSlips(db, origin) {
       </div>
 
       <div style="background:#fff3cd; border:1px solid #ffeeba; color:#856404; padding:12px 16px; border-radius:8px; font-size:11px; margin-bottom: 24px; line-height:1.5;">
-        <strong>ინსტრუქცია:</strong> გახსენით <strong>${esc(origin)}/judge.html</strong> თქვენს ტაბლეტში ან ტელეფონში, შეიყვანეთ ტურნირის კოდი და თქვენი 4-ნიშნა PIN. ან უბრალოდ დაასკანირეთ ზემოთ მოცემული QR კოდი ავტომატურად შესასვლელად.<br>
-        <strong>Instructions:</strong> Open <strong>${esc(origin)}/judge.html</strong> on your tablet or phone, enter the tournament code and your 4-digit PIN, or scan the QR code to login.
+        <strong>ინსტრუქცია:</strong> გახსენით <strong>${esc(origin)}/judge.html</strong> თქვენს ტაბლეტში ან ტელეფონში, შეიყვანეთ თქვენი 6-ნიშნა კოდი. ან უბრალოდ დაასკანირეთ ზემოთ მოცემული QR კოდი ავტომატურად შესასვლელად.<br>
+        <strong>Instructions:</strong> Open <strong>${esc(origin)}/judge.html</strong> on your tablet or phone, enter your 6-digit code, or scan the QR code to login.
       </div>
 
       <div style="border:1px solid #e0e0e0; border-radius:12px; padding:20px; background:#fafafa;">

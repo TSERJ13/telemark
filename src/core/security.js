@@ -6,7 +6,7 @@
  * Three kinds of session, each tied to what it may touch:
  *   organizer  an account; works on the tournament it has open
  *   chairman   one tournament, entered with join code + chairman PIN
- *   judge      one judge of one tournament, entered with join code + PIN
+ *   judge      one judge of one tournament, entered with a 6-digit code
  *
  * Only a hash of each session token is stored.
  */

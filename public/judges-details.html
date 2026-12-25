@@ -21,12 +21,12 @@ h1{font-size:22px;font-weight:800;margin-bottom:4px}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
 .btn{padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .btn:hover{border-color:var(--accent)}
-.btn.primary{background:var(--accent);color:#fff;border:none}
+.btn.primary{background:var(--paper);color:var(--on-light);border:none}
 .wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:14px;min-width:900px}
 th{text-align:left;color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.04em;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
-tr:hover td{background:rgba(16, 27, 59, 0.02)}
+tr:hover td{background:rgba(255, 255, 255, 0.02)}
 .idx{color:var(--muted);font-family:var(--num);width:34px}
 .letter{font-family:var(--num);font-weight:700;color:var(--accent);width:30px;text-align:center}
 input[type=text],input[type=email],select{width:100%;min-width:90px;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-family:inherit;font-size:13px}
@@ -39,10 +39,11 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);cursor:po
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--accent);color:var(--ink);padding:12px 20px;border-radius:12px;font-weight:600;z-index:200;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 .hint{color:var(--muted);font-size:13px;margin-top:12px;line-height:1.5}
-.dirty td{background:rgba(141, 90, 0, 0.06)}
+.dirty td{background:rgba(255, 210, 122, 0.06)}
 </style>
 <script src="/session.js" data-roles="organizer chairman"></script>
 <script>if (!TMSession.token()) location.replace('/');</script>
+<link rel="stylesheet" href="/pro.css" />
 </head>
 <body>
 <header>

@@ -15,7 +15,7 @@ const translations = {
     'delete': 'Delete',
     'save': 'Save',
     'saved': 'Saved',
-    'tournament_code_hint': 'Judges and the chairman enter it with their PIN',
+    'tournament_code_hint': 'The chairman enters it with the PIN',
     'chairman_pin': 'Chairman PIN',
     'chairman_pin_hint': 'For signing in to the chairman page',
     'chairman_pin_rule': 'New PIN (4–8 digits)',
@@ -113,7 +113,7 @@ const translations = {
 
     // Judges Management
     'judge_management': 'Judge Management',
-    'add_judges_msg': 'Add judges and manage their PINs',
+    'add_judges_msg': 'Add judges and manage their codes',
     'categories': 'Categories',
     'select_cat_msg': 'Select a category to assign a judging panel',
     'no_judges': 'No judges available',
@@ -172,7 +172,7 @@ const translations = {
     'delete': 'წაშლა',
     'save': 'შენახვა',
     'saved': 'შენახულია',
-    'tournament_code_hint': 'მსაჯებს ეს კოდი PIN-თან ერთად შეჰყავთ',
+    'tournament_code_hint': 'მთავარ მსაჯს ეს კოდი PIN-თან ერთად შეჰყავს',
     'chairman_pin': 'მთავარი მსაჯის PIN',
     'chairman_pin_hint': 'მთავარი მსაჯის გვერდზე შესასვლელად',
     'chairman_pin_rule': 'ახალი PIN (4–8 ციფრი)',
@@ -270,7 +270,7 @@ const translations = {
 
     // Judges Management
     'judge_management': 'მსაჯების მართვა',
-    'add_judges_msg': 'დაამატეთ მსაჯები და მართეთ მათი პინები',
+    'add_judges_msg': 'დაამატეთ მსაჯები და მართეთ მათი კოდები',
     'categories': 'კატეგორიები',
     'select_cat_msg': 'აირჩიეთ კატეგორია მსაჯთა პანელის დასანიშნად',
     'no_judges': 'მსაჯები არ არის',
@@ -329,7 +329,7 @@ const translations = {
     'delete': 'Удалить',
     'save': 'Сохранить',
     'saved': 'Сохранено',
-    'tournament_code_hint': 'Судьи вводят его вместе с PIN-кодом',
+    'tournament_code_hint': 'Главный судья вводит его вместе с PIN-кодом',
     'chairman_pin': 'PIN главного судьи',
     'chairman_pin_hint': 'Для входа на страницу главного судьи',
     'chairman_pin_rule': 'Новый PIN (4–8 цифр)',
@@ -426,7 +426,7 @@ const translations = {
 
     // Judges Management
     'judge_management': 'Управление судьями',
-    'add_judges_msg': 'Добавляйте судей и управляйте их PIN-кодами',
+    'add_judges_msg': 'Добавляйте судей и управляйте их кодами',
     'categories': 'Категории',
     'select_cat_msg': 'Выберите категорию для назначения панели судей',
     'no_judges': 'Нет судей',
@@ -606,7 +606,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (slot) {
     switcher.style.position = 'absolute';
     switcher.style.bottom = 'auto';
-    switcher.style.top = switcher.style.right = '0';
+    switcher.style.top = '9px';
+    switcher.style.right = '0';
     switcher.style.flexDirection = 'column';
     slot.style.cssText = 'position:relative;width:54px;height:54px;flex:none';
     slot.appendChild(switcher);

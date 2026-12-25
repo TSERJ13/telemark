@@ -1,6 +1,6 @@
 'use strict';
 
-/** Judge letters (A, B, C...) and tablet PINs. */
+/** Judge letters (A, B, C...) and sign-in codes (column `pin`). */
 
 const crypto = require('node:crypto');
 const { UserError } = require('./errors');
@@ -23,14 +23,13 @@ const resequenceLetters = (db) => db.prepare(
    WHERE o.id = s.id`
 ).run(db.competitionId);
 
-/** A 4-digit PIN nobody else in this tournament has. */
+/** A 6-digit sign-in code no official of any tournament has. */
 async function freePin(db) {
-  const rows = await db.prepare('SELECT pin FROM official WHERE competition_id=? AND pin IS NOT NULL').all(db.competitionId);
-  const used = new Set(rows.map((r) => r.pin));
-  if (used.size > 5000) throw new UserError('Too many officials in this tournament');
-  let pin;
-  do { pin = String(crypto.randomInt(1000, 10000)); } while (used.has(pin));
-  return pin;
+  for (let i = 0; i < 50; i++) {
+    const pin = String(crypto.randomInt(100000, 1000000));
+    if (!(await db.prepare('SELECT 1 FROM official WHERE pin=?').get(pin))) return pin;
+  }
+  throw new UserError('No free judge code, try again', 503);
 }
 
 /** Imported officials arrive without a PIN; give them one. */

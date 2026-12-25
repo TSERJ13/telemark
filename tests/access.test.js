@@ -33,7 +33,7 @@ before(async () => {
 });
 after(() => srv.close());
 
-const judgeLogin = (t, i = 0) => srv.call('POST', '/api/judges/login', { code: t.comp.join_code, pin: t.judges[i].pin });
+const judgeLogin = (t, i = 0) => srv.call('POST', '/api/judges/login', { code: t.judges[i].pin });
 
 const PUBLIC = new Set([
   'get /api/competition', 'post /api/auth/register', 'post /api/auth/login', 'post /api/judges/login', 'post /api/chairman/login',
@@ -96,11 +96,14 @@ test("another organizer's tournament is out of reach", async () => {
   assert.strictEqual((await evil.get('/api/competitions')).body.length, 1);
 });
 
-test('login: code + PIN; a PIN from another tournament does not work', async () => {
+test('login: one 6-digit code leads to their own tournament', async () => {
   assert.strictEqual((await judgeLogin(a)).status, 200);
-  const cross = await srv.call('POST', '/api/judges/login', { code: b.comp.join_code, pin: '0000' });
-  assert.strictEqual(cross.status, 401);
-  assert.strictEqual((await srv.call('POST', '/api/judges/login', { pin: a.judges[0].pin })).status, 400);
+  const { body } = await judgeLogin(b);
+  assert.strictEqual(body.id, b.judges[0].id);
+  assert.strictEqual(body.competition, 'Cup of b@example.com');
+  for (const code of ['000000', a.judges[0].pin.slice(0, 5), '', null, a.comp.join_code]) {
+    assert.strictEqual((await srv.call('POST', '/api/judges/login', { code })).status, 401);
+  }
 });
 
 test('a judge marks as themselves only, and only couples on the floor', async () => {
@@ -134,13 +137,13 @@ test('officials: role change frees the letter, clears assignments and ends the s
   const { org, catId, judges: [one, two] } = b;
   const token = (await judgeLogin(b)).body.token;
   await org.put(`/api/categories/${catId}/judges`, { judgeIds: [one.id, two.id] });
-  const upd = (body) => org.post(`/api/judges/${one.id}/update`, { full_name: 'Boss', role: 'chairman', pin: '9999', ...body });
-  assert.strictEqual((await upd({ pin: two.pin })).status, 409);
+  const upd = (body) => org.post(`/api/judges/${one.id}/update`, { full_name: 'Boss', role: 'chairman', ...body });
   assert.strictEqual((await upd({})).status, 200);
   let list = (await org.get('/api/judges/assignments')).body;
   assert.deepStrictEqual(list.map((j) => [j.id, j.judge_letter, j.categories.length]).sort((x, y) => x[0] - y[0]), [[one.id, null, 0], [two.id, 'A', 1]]);
   assert.strictEqual((await as(srv, token).get('/api/me')).status, 401);
-  await upd({ role: 'judge', full_name: 'Judge One', pin: one.pin });
+  await upd({ role: 'judge', full_name: 'Judge One', new_code: true });
+  assert.strictEqual((await judgeLogin(b)).status, 401);
   list = (await org.get('/api/judges')).body;
   assert.strictEqual(list.find((j) => j.id === one.id).judge_letter, 'A');
   assert.strictEqual(list.find((j) => j.id === two.id).judge_letter, 'B');
@@ -193,7 +196,7 @@ test('the print cookie opens print pages but is ignored by the API', async () =>
   const headers = { cookie: cookie.split(';')[0] };
   const page = await srv.call('GET', '/print/pins', null, null, headers);
   assert.strictEqual(page.status, 200);
-  assert.ok(page.body.includes(a.comp.join_code));
+  assert.ok(page.body.includes(a.judges[0].pin.slice(3)));
   assert.strictEqual((await srv.call('GET', '/api/judges', null, null, headers)).status, 401);
 });
 

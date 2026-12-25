@@ -5,8 +5,8 @@ const assert = require('node:assert');
 const { emptyDb, startServer, as, organizer } = require('./helpers');
 const { parseDancer } = require('../src/core/studio');
 
-let srv, org;
-before(async () => { srv = await startServer(await emptyDb()); org = await organizer(srv); });
+let db, srv, org;
+before(async () => { db = await emptyDb(); srv = await startServer(db); org = await organizer(srv); });
 after(() => srv.close());
 
 const names = (n) => Array.from({ length: n }, (_, i) => `Dancer ${String(i + 1).padStart(2, '0')}`);
@@ -19,7 +19,7 @@ const create = (dancers, extra = {}, judges = ['Ana', 'Beka', 'Gio']) => ok(org.
 /** Every judge signs in with the passcode and marks the whole round. */
 async function judgeRound(s) {
   for (const j of s.judges) {
-    const me = await ok(srv.call('POST', '/api/judges/login', { passcode: j.passcode }));
+    const me = await ok(srv.call('POST', '/api/judges/login', { code: j.passcode }));
     const judge = as(srv, me.token);
     const round = await ok(judge.get(`/api/judge/${me.id}/active-round`));
     assert.strictEqual(round.studioMode, true);
@@ -111,11 +111,22 @@ test('a mistake in the form creates nothing', async () => {
 test('a judge can sign in before anything has started', async () => {
   await create(names(2), {}, ['Ana']);
   const [j] = (await state()).judges;
-  const typed = `${j.passcode.slice(0, 6)}-${j.passcode.slice(6)}`.toLowerCase();
-  const me = await ok(srv.call('POST', '/api/judges/login', { passcode: typed }));
+  const typed = `${j.passcode.slice(0, 3)} ${j.passcode.slice(3)}`;
+  const me = await ok(srv.call('POST', '/api/judges/login', { code: typed }));
   const round = await ok(as(srv, me.token).get(`/api/judge/${me.id}/active-round`));
   assert.strictEqual(round.activeRoundId, null);
-  assert.strictEqual((await srv.call('POST', '/api/judges/login', { passcode: j.passcode.slice(0, 9) })).status, 401);
+  assert.strictEqual((await srv.call('POST', '/api/judges/login', { code: j.passcode.slice(0, 5) })).status, 401);
+});
+
+test('codes stop working a while after the tournament', async () => {
+  await create(names(2), {}, ['Ana']);
+  const { judges: [j], competition } = await state();
+  assert.match(j.passcode, /^\d{6}$/);
+  const login = () => srv.call('POST', '/api/judges/login', { code: j.passcode });
+  await db.prepare("UPDATE competition SET event_date=current_date - 5, created_at=now() - interval '9 days' WHERE id=?").run(competition.id);
+  assert.strictEqual((await login()).body.error, 'error_passcode_expired');
+  await db.prepare('UPDATE competition SET event_date=current_date WHERE id=?').run(competition.id);
+  assert.strictEqual((await login()).status, 200);
 });
 
 test('results are public only after the organizer shares them', async () => {

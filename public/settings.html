@@ -38,17 +38,17 @@ main{max-width:780px;margin:0 auto;padding:28px 20px}
 /* toggle switch */
 .toggle{position:relative;width:48px;height:26px;flex-shrink:0}
 .toggle input{opacity:0;width:0;height:0}
-.toggle-track{position:absolute;inset:0;border-radius:13px;background:rgba(16, 27, 59, 0.1);
+.toggle-track{position:absolute;inset:0;border-radius:13px;background:rgba(255, 255, 255, 0.1);
               border:1px solid var(--line);cursor:pointer;transition:.25s}
 .toggle input:checked+.toggle-track{background:var(--ok);border-color:var(--ok)}
 .toggle-track::after{content:'';position:absolute;width:20px;height:20px;
                      border-radius:50%;background:#fff;top:2px;left:2px;
-                     transition:.25s;box-shadow:0 1px 4px rgba(16, 27, 59, 0.14)}
+                     transition:.25s;box-shadow:0 1px 4px rgba(6, 11, 28, .35)}
 .toggle input:checked+.toggle-track::after{left:24px}
 
 /* inputs */
 input[type=text],input[type=number],input[type=url],input[type=password]{
-  background:rgba(16, 27, 59, 0.05);border:1px solid var(--line);color:var(--ink);
+  background:rgba(255, 255, 255, 0.05);border:1px solid var(--line);color:var(--ink);
   padding:9px 13px;border-radius:9px;font-size:13.5px;font-family:inherit;width:100%}
 input:focus{outline:none;border-color:var(--accent)}
 input.mono{font-family:var(--num);letter-spacing:.05em}
@@ -57,7 +57,7 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
 .mode-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
 .mode-card{border:2px solid var(--line);border-radius:12px;padding:14px 16px;
            cursor:pointer;transition:.2s;position:relative}
-.mode-card:hover{border-color:rgba(16, 27, 59, 0.2)}
+.mode-card:hover{border-color:rgba(255, 255, 255, 0.2)}
 .mode-card.selected{border-color:var(--accent);background:var(--glow)}
 .mode-card .mc-icon{font-size:26px;margin-bottom:6px}
 .mode-card .mc-title{font-weight:700;font-size:14px}
@@ -68,20 +68,20 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
 
 /* network info */
 .net-row{display:flex;align-items:center;justify-content:space-between;
-         padding:8px 12px;background:rgba(16, 27, 59, 0.03);border-radius:8px;
+         padding:8px 12px;background:rgba(255, 255, 255, 0.03);border-radius:8px;
          margin-bottom:6px;font-size:13px}
 .net-row .addr{font-family:var(--num);font-size:13px;color:var(--accent)}
 .net-row .copy-btn{background:transparent;border:1px solid var(--line);color:var(--muted);
                    font-size:13px;padding:3px 9px;border-radius:6px;cursor:pointer;
                    font-family:inherit}
-.net-row .copy-btn:hover{color:var(--ink);border-color:rgba(16, 27, 59, 0.25)}
+.net-row .copy-btn:hover{color:var(--ink);border-color:rgba(255, 255, 255, 0.25)}
 
 /* buttons */
 .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:10px;
      font-weight:600;font-size:13px;cursor:pointer;border:none;transition:.2s;
      font-family:inherit}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.btn-primary{background:var(--accent);color:#fff}
+.btn-primary{background:var(--paper);color:var(--on-light)}
 .btn-primary:hover:not(:disabled){filter:brightness(1.1)}
 .btn-ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok)}
 .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
@@ -93,7 +93,7 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
        padding:4px 10px;border-radius:20px;border:1px solid}
 .badge-ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
 .badge-warn{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
-.badge-muted{background:rgba(16, 27, 59, 0.05);border-color:var(--line);color:var(--muted)}
+.badge-muted{background:rgba(255, 255, 255, 0.05);border-color:var(--line);color:var(--muted)}
 .badge-danger{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
 .dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
 
@@ -117,6 +117,7 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
 </style>
 <script src="/session.js" data-roles="organizer chairman"></script>
 <script>if (!TMSession.token()) location.replace('/');</script>
+<link rel="stylesheet" href="/pro.css" />
 </head>
 <body>
 <header>
@@ -182,7 +183,7 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
       <strong>Language</strong>
       <span>Interface language (UI only — data stays in original language)</span>
     </div>
-    <select id="lang-select" style="background:rgba(16, 27, 59, 0.05);border:1px solid var(--line);
+    <select id="lang-select" style="background:rgba(255, 255, 255, 0.05);border:1px solid var(--line);
             color:var(--ink);padding:8px 12px;border-radius:8px;font-family:inherit;font-size:13px">
       <option value="en">English</option>
       <option value="ka">ქართული</option>

@@ -34,7 +34,7 @@ header{display:flex;align-items:center;gap:14px;padding:10px 20px;
 .top-nav {
   display: flex;
   gap: 6px;
-  background: rgba(16, 27, 59, 0.09);
+  background: rgba(255, 255, 255, 0.09);
   padding: 4px;
   border-radius: 10px;
   border: 1px solid var(--line);
@@ -56,13 +56,13 @@ header{display:flex;align-items:center;gap:14px;padding:10px 20px;
 }
 .nav-btn:hover {
   color: var(--ink);
-  background: rgba(16, 27, 59, 0.03);
+  background: rgba(255, 255, 255, 0.03);
 }
 .nav-btn.active {
   color: #fff;
   background: var(--glow);
-  border: 1px solid rgba(36, 70, 184, 0.25);
-  box-shadow: 0 0 12px rgba(36, 70, 184, 0.1);
+  border: 1px solid rgba(157, 180, 255, 0.25);
+  box-shadow: 0 0 12px rgba(157, 180, 255, 0.1);
 }
 
 /* ── main layout ── */
@@ -89,10 +89,10 @@ main{padding:20px;max-width:1100px;margin:0 auto}
 .cat-row{display:flex;align-items:center;gap:10px;padding:12px 14px;
          border-bottom:1px solid var(--line);transition:.15s;flex-wrap:wrap}
 .cat-row:last-child{border-bottom:none}
-.cat-row:hover{background:rgba(16, 27, 59, 0.02)}
+.cat-row:hover{background:rgba(255, 255, 255, 0.02)}
 .cat-row.confirmed{border-left:3px solid var(--ok)}
-.bib{width:38px;height:38px;border-radius:8px;background:rgba(36, 70, 184, 0.12);
-     border:1px solid rgba(36, 70, 184, 0.25);display:flex;align-items:center;justify-content:center;
+.bib{width:38px;height:38px;border-radius:8px;background:rgba(157, 180, 255, 0.12);
+     border:1px solid rgba(157, 180, 255, 0.25);display:flex;align-items:center;justify-content:center;
      font-family:var(--num);font-weight:700;font-size:13px;color:var(--accent);flex-shrink:0}
 .cat-name{font-weight:600;font-size:14px;flex:1;min-width:160px}
 .cat-meta{font-size:13px;color:var(--muted)}
@@ -107,14 +107,14 @@ select:focus{outline:none;border-color:var(--accent)}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:9px;
      font-weight:600;font-size:13px;cursor:pointer;border:none;transition:.2s;font-family:inherit}
 .btn:disabled{opacity:.4;cursor:not-allowed}
-.btn-primary{background:var(--accent);color:#fff}
-.btn-primary:hover:not(:disabled){background:#1b3796}
+.btn-primary{background:var(--paper);color:var(--on-light)}
+.btn-primary:hover:not(:disabled){background:#dfe6fb}
 .btn-ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok)}
-.btn-ok:hover:not(:disabled){background:rgba(11, 122, 78, 0.2)}
+.btn-ok:hover:not(:disabled){background:rgba(95, 220, 166, 0.2)}
 .btn-danger{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger)}
-.btn-danger:hover:not(:disabled){background:rgba(179, 38, 30, 0.2)}
+.btn-danger:hover:not(:disabled){background:rgba(255, 164, 157, 0.2)}
 .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
-.btn-ghost:hover:not(:disabled){color:var(--ink);border-color:rgba(16, 27, 59, 0.2)}
+.btn-ghost:hover:not(:disabled){color:var(--ink);border-color:rgba(255, 255, 255, 0.2)}
 .btn-blue{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue)}
 
 /* ── live monitor ── */
@@ -125,11 +125,11 @@ select:focus{outline:none;border-color:var(--accent)}
 .judge-letter{font-size:24px;font-weight:800;font-family:var(--num);color:var(--accent)}
 .judge-name{font-size:13px;color:var(--muted);margin-top:2px}
 .judge-dev{font-size:13px;font-weight:700;color:var(--danger);margin-top:4px}
-@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(179, 38, 30, 0.3)}50%{box-shadow:0 0 0 6px rgba(179, 38, 30, 0)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255, 164, 157, 0.3)}50%{box-shadow:0 0 0 6px rgba(255, 164, 157, 0)}}
 
 /* ── live marks table ── */
 .marks-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
-.marks-table th{background:rgba(16, 27, 59, 0.05);padding:6px 10px;text-align:left;
+.marks-table th{background:rgba(255, 255, 255, 0.05);padding:6px 10px;text-align:left;
                 font-size:13px;color:var(--muted);letter-spacing:.05em}
 .marks-table td{padding:7px 10px;border-bottom:1px solid var(--line);
                 font-family:var(--num);text-align:center}
@@ -138,27 +138,27 @@ select:focus{outline:none;border-color:var(--accent)}
 .mark-lo{color:var(--danger);font-weight:700}
 
 /* ── auth overlay ── */
-#auth-overlay{position:fixed;inset:0;background:rgba(16, 27, 59, 0.6);
+#auth-overlay{position:fixed;inset:0;background:rgba(6, 11, 28, .72);
               display:flex;align-items:center;justify-content:center;z-index:999;}
 .auth-card{background:var(--surface2);border:1px solid var(--line);border-radius:20px;
-           padding:36px;width:360px;box-shadow:0 24px 64px rgba(16, 27, 59, 0.17)}
+           padding:36px;width:360px;box-shadow:0 24px 64px rgba(6, 11, 28, .35)}
 .auth-title{font-size:22px;font-weight:800;margin-bottom:6px}
 .auth-sub{font-size:13px;color:var(--muted);margin-bottom:24px}
-input[type=password],input[type=text]{width:100%;background:rgba(16, 27, 59, 0.05);
+input[type=password],input[type=text]{width:100%;background:rgba(255, 255, 255, 0.05);
   border:1px solid var(--line);color:var(--ink);padding:12px 14px;border-radius:10px;
   font-size:15px;font-family:var(--num);letter-spacing:.15em;margin-bottom:12px}
 input:focus{outline:none;border-color:var(--accent)}
 .err{color:var(--danger);font-size:13px;margin-bottom:10px;min-height:18px}
 
 /* ── PIN numpad ── */
-.pin-display{width:100%;height:52px;background:rgba(16, 27, 59, 0.07);border:1px solid rgba(16, 27, 59, 0.1);border-radius:12px;font-family:var(--num);font-size:28px;font-weight:800;text-align:center;letter-spacing:14px;color:var(--ink);caret-color:transparent;outline:none}
+.pin-display{width:100%;height:52px;background:rgba(255, 255, 255, 0.07);border:1px solid rgba(255, 255, 255, 0.1);border-radius:12px;font-family:var(--num);font-size:28px;font-weight:800;text-align:center;letter-spacing:14px;color:var(--ink);caret-color:transparent;outline:none}
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;margin-bottom:16px}
 .numpad-btn{height:58px;border-radius:14px;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-size:20px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .15s,transform .1s}
 .numpad-btn:active{transform:scale(.94);background:var(--surface2)}
 
 /* ── DASHBOARD (app) ── */
 .card{background:var(--surface2);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:16px}
-.card-header{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(16, 27, 59, 0.03)}
+.card-header{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(255, 255, 255, 0.03)}
 .card-icon{font-size:16px}
 .card-title{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
 .card-body{padding:14px 16px}
@@ -167,9 +167,9 @@ input:focus{outline:none;border-color:var(--accent)}
 .judge-chip{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .judge-chip.online{border-color:var(--ok)}
 .judge-chip.offline{opacity:.55}
-.judge-chip .judge-letter{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:var(--num);font-size:13px;font-weight:800;background:var(--accent);color:#fff;flex-shrink:0}
-.judge-chip.online .judge-letter{background:var(--ok);color:#fff}
-.judge-chip.offline .judge-letter{background:rgba(16, 27, 59, 0.08)}
+.judge-chip .judge-letter{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:var(--num);font-size:13px;font-weight:800;background:var(--paper);color:var(--on-light);flex-shrink:0}
+.judge-chip.online .judge-letter{background:var(--ok);color:var(--on-light)}
+.judge-chip.offline .judge-letter{background:rgba(255, 255, 255, 0.08)}
 .judge-chip .judge-info{min-width:0}
 .judge-chip .judge-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .judge-chip .judge-status{font-size:13px;color:var(--muted)}
@@ -187,10 +187,10 @@ input:focus{outline:none;border-color:var(--accent)}
 .judge-row-list{display:flex;flex-direction:column;gap:6px}
 .judge-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
 .judge-row .badge{font-family:var(--num);font-size:13px;font-weight:800;padding:3px 8px;border-radius:6px;min-width:28px;text-align:center}
-.badge-stay{background:rgba(11, 122, 78, 0.15);color:var(--ok);border:1px solid rgba(11, 122, 78, 0.3)}
-.badge-new{background:rgba(36, 70, 184, 0.2);color:var(--accent);border:1px solid rgba(36, 70, 184, 0.35)}
+.badge-stay{background:rgba(95, 220, 166, 0.15);color:var(--ok);border:1px solid rgba(95, 220, 166, 0.3)}
+.badge-new{background:rgba(157, 180, 255, 0.2);color:var(--accent);border:1px solid rgba(157, 180, 255, 0.35)}
 .section-lbl{font-size:13px;font-weight:700;letter-spacing:.07em;color:var(--muted);margin:10px 0 6px}
-.call-out-box{background:rgba(141, 90, 0, 0.08);border:1px solid rgba(141, 90, 0, 0.25);border-radius:12px;padding:12px 14px;margin-top:10px}
+.call-out-box{background:rgba(255, 210, 122, 0.08);border:1px solid rgba(255, 210, 122, 0.25);border-radius:12px;padding:12px 14px;margin-top:10px}
 .call-out-title{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--warn);margin-bottom:6px}
 .call-out-letters{font-size:24px;font-weight:800;font-family:var(--num);color:var(--gold);letter-spacing:4px}
 .waiting{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;gap:12px;text-align:center}
@@ -211,15 +211,16 @@ input:focus{outline:none;border-color:var(--accent)}
 .empty{text-align:center;color:var(--muted);padding:32px;font-size:14px}
 
 /* ── progress bar ── */
-.prog-bar{height:4px;border-radius:2px;background:rgba(16, 27, 59, 0.08);margin-top:6px;overflow:hidden}
+.prog-bar{height:4px;border-radius:2px;background:rgba(255, 255, 255, 0.08);margin-top:6px;overflow:hidden}
 .prog-fill{height:100%;border-radius:2px;background:var(--ok);transition:.4s}
 
 /* modal */
-.modal-bg{position:fixed;inset:0;background:rgba(16, 27, 59, 0.70);z-index:500;display:flex;align-items:center;justify-content:center;}
+.modal-bg{position:fixed;inset:0;background:rgba(6, 11, 28, .72);z-index:500;display:flex;align-items:center;justify-content:center;}
 .modal{background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:24px;width:460px;max-height:80vh;overflow-y:auto}
 .modal h3{font-size:16px;font-weight:700;margin-bottom:14px}
 </style>
 <script src="/session.js" data-roles="chairman organizer"></script>
+<link rel="stylesheet" href="/pro.css" />
 </head>
 <body>
 
@@ -643,13 +644,13 @@ async function renderJudges(){
 
     const getCatColor = (name) => {
       const n = name.toLowerCase();
-      if (n.includes('juvenile') || n.includes('ბავშვ')) return { bg: 'rgba(11, 122, 78, 0.15)', border: '#4caf50', text: '#0b7a4e' };
-      if (n.includes('junior') || n.includes('იუნიორ')) return { bg: 'rgba(141, 90, 0, 0.12)', border: '#fbc02d', text: '#7a5600' };
-      if (n.includes('youth') || n.includes('ახალგაზრდ')) return { bg: 'rgba(141, 90, 0, 0.12)', border: '#f57c00', text: '#a04a00' };
-      if (n.includes('under 21') || n.includes('21-მდე') || n.includes('u21') || n.includes('u-21')) return { bg: 'rgba(179, 38, 30, 0.12)', border: '#e53935', text: '#b3261e' };
-      if (n.includes('adult') || n.includes('დიდებ') || n.includes('seniors') || n.includes('senior') || n.includes('სენიორ')) return { bg: 'rgba(36, 70, 184, 0.15)', border: '#1e88e5', text: '#1b5fae' };
-      if (n.includes('pro-am') || n.includes('proam') || n.includes('პრო-ამ')) return { bg: 'rgba(156, 39, 176, 0.12)', border: '#8e24aa', text: '#7b1f96' };
-      return { bg: 'rgba(16, 27, 59, 0.03)', border: 'var(--line)', text: 'var(--ink)' };
+      if (n.includes('juvenile') || n.includes('ბავშვ')) return { bg: 'rgba(95, 220, 166, 0.15)', border: '#4caf50', text: '#5fdca6' };
+      if (n.includes('junior') || n.includes('იუნიორ')) return { bg: 'rgba(255, 210, 122, 0.12)', border: '#fbc02d', text: '#ffd27a' };
+      if (n.includes('youth') || n.includes('ახალგაზრდ')) return { bg: 'rgba(255, 210, 122, 0.12)', border: '#f57c00', text: '#ffb27a' };
+      if (n.includes('under 21') || n.includes('21-მდე') || n.includes('u21') || n.includes('u-21')) return { bg: 'rgba(255, 164, 157, 0.12)', border: '#e53935', text: '#ffa49d' };
+      if (n.includes('adult') || n.includes('დიდებ') || n.includes('seniors') || n.includes('senior') || n.includes('სენიორ')) return { bg: 'rgba(157, 180, 255, 0.15)', border: '#1e88e5', text: '#8ec5ff' };
+      if (n.includes('pro-am') || n.includes('proam') || n.includes('პრო-ამ')) return { bg: 'rgba(226, 160, 240, 0.12)', border: '#8e24aa', text: '#e2a0f0' };
+      return { bg: 'rgba(255, 255, 255, 0.03)', border: 'var(--line)', text: 'var(--ink)' };
     };
 
     let headersHtml = activeJudges.map(j => `
@@ -667,7 +668,7 @@ async function renderJudges(){
       let cellsHtml = activeJudges.map(j => {
         const isAssigned = assignedIds.includes(j.id);
         return `
-          <td style="text-align:center; padding:8px; border:1px solid var(--line); background:${isAssigned ? 'rgba(36, 70, 184, 0.05)' : 'transparent'}">
+          <td style="text-align:center; padding:8px; border:1px solid var(--line); background:${isAssigned ? 'rgba(157, 180, 255, 0.05)' : 'transparent'}">
             <input type="checkbox" ${isAssigned ? 'checked' : ''} 
               onchange="toggleChairmanGridAssignment(${c.id}, ${j.id}, this)" 
               style="width:20px; height:20px; cursor:pointer; accent-color:var(--accent);" />
@@ -676,8 +677,8 @@ async function renderJudges(){
       }).join('');
 
       return `
-        <tr style="border-bottom:1px solid var(--line); transition: background 0.15s;" onmouseover="this.style.background='rgba(16, 27, 59, 0.02)'" onmouseout="this.style.background=''">
-          <td style="padding:12px 16px; text-align:left; font-weight:600; border:1px solid var(--line); position:sticky; left:0; background:${color.bg}; border-left:4px solid ${color.border}; z-index:5; box-shadow: 2px 0 5px rgba(16, 27, 59, 0.10);">
+        <tr style="border-bottom:1px solid var(--line); transition: background 0.15s;" onmouseover="this.style.background='rgba(255, 255, 255, 0.02)'" onmouseout="this.style.background=''">
+          <td style="padding:12px 16px; text-align:left; font-weight:600; border:1px solid var(--line); position:sticky; left:0; background:${color.bg}; border-left:4px solid ${color.border}; z-index:5; box-shadow: 2px 0 5px rgba(6, 11, 28, .35);">
             <div style="font-size:13.5px; color:${color.text}; font-weight:700">${esc(c.name)}</div>
             <div style="font-size:13px; color:var(--muted); font-weight:500; margin-top:2px;">${c.entry_count} couples</div>
           </td>
@@ -696,13 +697,13 @@ async function renderJudges(){
           <input type="text" id="chJudgeStudio" placeholder="Studio (Optional)"
             onkeydown="if(event.key==='Enter')addJudgeChairman()"
             style="flex:1; min-width:180px; padding:9px 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface2); color:var(--ink); font-size:14px;" />
-          <button class="btn" id="chJudgeAddBtn" onclick="addJudgeChairman()" style="padding:9px 16px; font-weight:700; white-space:nowrap; background:var(--accent); color:#fff; border:none; border-radius:10px; cursor:pointer;">+ Add Adjudicator</button>
+          <button class="btn" id="chJudgeAddBtn" onclick="addJudgeChairman()" style="padding:9px 16px; font-weight:700; white-space:nowrap; background:var(--paper);color:var(--on-light); border:none; border-radius:10px; cursor:pointer;">+ Add Adjudicator</button>
         </div>
-        <div style="width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:12px; background:rgba(16, 27, 59, 0.07); margin-top:8px;">
+        <div style="width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:12px; background:rgba(255, 255, 255, 0.07); margin-top:8px;">
           <table style="width:100%; border-collapse:collapse; font-size:13px;">
             <thead>
               <tr style="background:var(--surface2);">
-                <th style="text-align:left; padding:16px; border:1px solid var(--line); position:sticky; left:0; background:var(--surface2); z-index:6; min-width:200px; box-shadow: 2px 0 5px rgba(16, 27, 59, 0.10);">კატეგორია / Category</th>
+                <th style="text-align:left; padding:16px; border:1px solid var(--line); position:sticky; left:0; background:var(--surface2); z-index:6; min-width:200px; box-shadow: 2px 0 5px rgba(6, 11, 28, .35);">კატეგორია / Category</th>
                 ${headersHtml}
               </tr>
             </thead>
@@ -716,7 +717,7 @@ async function renderJudges(){
         <a href="/judges.html" target="_blank" class="btn btn-ghost" style="border-color:var(--accent);color:var(--accent)">⚖ Manage Judges</a>
         <a href="/print/judges-summary" target="_blank" class="btn btn-ghost">📋 Print Summary</a>
         <a href="/print/judges-slips" target="_blank" class="btn btn-ghost">✂️ Print Slips</a>
-        <a href="/print/pins" target="_blank" class="btn btn-ghost"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print All PINs</a>
+        <a href="/print/pins" target="_blank" class="btn btn-ghost"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print all codes</a>
       </div>
     `;
     el.innerHTML = html;
@@ -734,7 +735,7 @@ async function toggleChairmanGridAssignment(catId, judgeId, cb) {
     // Highlight cells dynamically
     const cell = cb.closest('td');
     if (cell) {
-      cell.style.background = cb.checked ? 'rgba(36, 70, 184, 0.05)' : 'transparent';
+      cell.style.background = cb.checked ? 'rgba(157, 180, 255, 0.05)' : 'transparent';
     }
     toast('Assignment updated');
   } catch (err) {
@@ -877,7 +878,7 @@ async function renderPrint(){
         <a href="/print/missing" target="_blank" class="btn btn-ghost">Missing / Excused</a>
         <a href="/print/judges-summary" target="_blank" class="btn btn-ghost">📋 Adjudicators Summary (ერთად)</a>
         <a href="/print/judges-slips" target="_blank" class="btn btn-ghost">✂️ Adjudicators Slips (ცალ-ცალკე)</a>
-        ${sessions.map(s=>`<a href="/print/pins/${s}" target="_blank" class="btn btn-blue" style="display:inline-flex;align-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>Judge PINs · Session ${s}</a>`).join('')}
+        ${sessions.map(s=>`<a href="/print/pins/${s}" target="_blank" class="btn btn-blue" style="display:inline-flex;align-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>Judge codes · Session ${s}</a>`).join('')}
         ${sessions.map(s=>`<a href="/print/judges-session/${s}" target="_blank" class="btn btn-ghost" style="display:inline-flex;align-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Judges · Session ${s}</a>`).join('')}
       </div>
     </div>`;

@@ -49,7 +49,7 @@
   .top-nav {
     display: flex;
     gap: 6px;
-    background: rgba(16, 27, 59, 0.09);
+    background: rgba(255, 255, 255, 0.09);
     padding: 4px;
     border-radius: 10px;
     border: 1px solid var(--line);
@@ -71,16 +71,16 @@
   }
   .nav-btn:hover {
     color: var(--ink);
-    background: rgba(16, 27, 59, 0.03);
+    background: rgba(255, 255, 255, 0.03);
   }
   .nav-btn.active {
     color: #fff;
     background: var(--accent-glow);
-    border: 1px solid rgba(36, 70, 184, 0.25);
-    box-shadow: 0 0 12px rgba(36, 70, 184, 0.1);
+    border: 1px solid rgba(157, 180, 255, 0.25);
+    box-shadow: 0 0 12px rgba(157, 180, 255, 0.1);
   }
 
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: #444; transition: background 0.3s; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #6b7bb0; transition: background 0.3s; }
   .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
   
   .wrap { display: grid; grid-template-columns: 320px 1fr; gap: 0; min-height: calc(100vh - 61px); }
@@ -145,9 +145,9 @@
     font-weight: 600;
     transition: all 0.2s ease;
   }
-  .cat>button:hover { background: var(--surface2); border-color: rgba(16, 27, 59, 0.12); }
+  .cat>button:hover { background: var(--surface2); border-color: rgba(255, 255, 255, 0.12); }
   .cat>button.active { border-color: var(--accent); background: var(--accent-glow); }
-  .cat .meta { color: var(--muted); font-size:13px; font-weight: 500; background: rgba(16, 27, 59, 0.07); padding: 2px 6px; border-radius: 6px; }
+  .cat .meta { color: var(--muted); font-size:13px; font-weight: 500; background: rgba(255, 255, 255, 0.07); padding: 2px 6px; border-radius: 6px; }
   
   main { padding: 32px; overflow-y: auto; max-height: calc(100vh - 61px); }
   h2 { margin: 0 0 6px; font-size: 24px; font-weight: 700; }
@@ -161,7 +161,7 @@
     border-radius: 16px;
     overflow: hidden;
     margin-bottom: 20px;
-    box-shadow: 0 8px 32px rgba(16, 27, 59, 0.14);
+    box-shadow: 0 8px 32px rgba(6, 11, 28, .35);
   }
   .round-header {
     display: flex;
@@ -172,21 +172,21 @@
     user-select: none;
     transition: background 0.15s;
   }
-  .round-header:hover { background: rgba(16, 27, 59, 0.02); }
+  .round-header:hover { background: rgba(255, 255, 255, 0.02); }
   .round-header h3 { margin: 0; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 12px; }
   .round-body { padding: 0 20px 20px; }
   .round-collapse-icon { color: var(--muted); transition: transform 0.2s; flex-shrink: 0; }
   .round-collapsed .round-collapse-icon { transform: rotate(-90deg); }
   .round-collapsed .round-body { display: none; }
-  .pill { font-size:13px;  letter-spacing: .05em; padding: 4px 10px; border-radius: 20px; background: rgba(16, 27, 59, 0.05); color: var(--muted); font-weight: 700; border: 1px solid transparent; }
-  .pill.final { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(141, 90, 0, 0.2); }
-  .pill.active { background: var(--accent-glow); color: var(--accent); border: 1px solid rgba(36, 70, 184, 0.2); }
+  .pill { font-size:13px;  letter-spacing: .05em; padding: 4px 10px; border-radius: 20px; background: rgba(255, 255, 255, 0.05); color: var(--muted); font-weight: 700; border: 1px solid transparent; }
+  .pill.final { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(255, 210, 122, 0.2); }
+  .pill.active { background: var(--accent-glow); color: var(--accent); border: 1px solid rgba(157, 180, 255, 0.2); }
   
   .dances { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
   .dbtn {
     padding: 10px 16px;
-    border: 1px solid rgba(179, 38, 30, 0.2);
-    background: rgba(179, 38, 30, 0.04);
+    border: 1px solid rgba(255, 164, 157, 0.2);
+    background: rgba(255, 164, 157, 0.04);
     color: var(--muted);
     border-radius: 12px;
     cursor: pointer;
@@ -197,42 +197,42 @@
     gap: 8px;
     transition: all 0.2s ease;
   }
-  .dbtn:hover { border-color: rgba(179, 38, 30, 0.5); background: rgba(179, 38, 30, 0.08); }
+  .dbtn:hover { border-color: rgba(255, 164, 157, 0.5); background: rgba(255, 164, 157, 0.08); }
   .dbtn.live {
     border-color: var(--ok);
     background: var(--ok-bg);
     color: var(--ok);
-    box-shadow: 0 0 12px rgba(11, 122, 78, 0.2);
+    box-shadow: 0 0 12px rgba(95, 220, 166, 0.2);
   }
-  .dbtn.live:hover { background: rgba(11, 122, 78, 0.15); }
+  .dbtn.live:hover { background: rgba(95, 220, 166, 0.15); }
 
   table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 16px; }
   th, td { text-align: center; padding: 10px 8px; border-top: 1px solid var(--line); }
   th { color: var(--muted); font-weight: 600; font-size:13px;  letter-spacing: 0.05em; border: none; padding-bottom: 8px; }
   td.l, th.l { text-align: left; }
-  .chk { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(16, 27, 59, 0.03); color: var(--muted); font-size: 13px; font-weight: bold; }
+  .chk { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.03); color: var(--muted); font-size: 13px; font-weight: bold; }
   .chk.done { background: var(--ok-bg); color: var(--ok); }
   .actions { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
   
   .btn { padding: 12px 20px; border-radius: 12px; border: none; font-weight: 700; font-size: 14px; cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; }
   .btn:hover:not(:disabled) { transform: translateY(-1px); }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .btn.primary { background: var(--accent); color: #fff; box-shadow: 0 4px 12px var(--accent-glow); }
-  .btn.primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(36, 70, 184, 0.35); }
+  .btn.primary { background:var(--paper);color:var(--on-light); box-shadow: 0 4px 12px var(--accent-glow); }
+  .btn.primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(157, 180, 255, 0.35); }
   .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); }
-  .btn.ghost:hover { background: rgba(16, 27, 59, 0.05); }
-  .btn.danger { background: var(--danger-bg); border: 1px solid rgba(179, 38, 30, 0.3); color: var(--danger); }
-  .btn.danger:hover:not(:disabled) { background: rgba(179, 38, 30, 0.2); }
+  .btn.ghost:hover { background: rgba(255, 255, 255, 0.05); }
+  .btn.danger { background: var(--danger-bg); border: 1px solid rgba(255, 164, 157, 0.3); color: var(--danger); }
+  .btn.danger:hover:not(:disabled) { background: rgba(255, 164, 157, 0.2); }
   
   .bib { font-family: var(--num); font-weight: 700; color: var(--accent); }
   .place { font-family: var(--num); font-weight: 700; font-size: 18px; color: var(--warn); }
   .recalled { color: var(--ok); font-weight: 600; }
   .out { color: var(--muted); }
-  .redance { background: var(--warn-bg); color: var(--warn); padding: 12px 16px; border-radius: 12px; margin-top: 16px; font-size: 14px; font-weight: 500; border: 1px solid rgba(141, 90, 0, 0.2); }
+  .redance { background: var(--warn-bg); color: var(--warn); padding: 12px 16px; border-radius: 12px; margin-top: 16px; font-size: 14px; font-weight: 500; border: 1px solid rgba(255, 210, 122, 0.2); }
   .empty { color: var(--muted); text-align: center; padding: 16vh 0; font-size: 16px; }
 
   /* Print utilities */
-  .print-btn { color: var(--accent) !important; border-color: rgba(36, 70, 184, 0.25) !important; }
+  .print-btn { color: var(--accent) !important; border-color: rgba(157, 180, 255, 0.25) !important; }
   .print-btn:hover { background: var(--accent-glow) !important; }
 
   /* Reopen and grid styling */
@@ -266,10 +266,10 @@
   .reopen-cell-btn.done {
     background: var(--ok-bg);
     color: var(--ok);
-    border-color: rgba(11, 122, 78, 0.2);
+    border-color: rgba(95, 220, 166, 0.2);
   }
   .reopen-cell-btn.pending {
-    background: rgba(16, 27, 59, 0.03);
+    background: rgba(255, 255, 255, 0.03);
     color: var(--muted);
     cursor: not-allowed;
   }
@@ -279,7 +279,7 @@
     flex: 1;
     min-width: 260px;
     max-width: 340px;
-    background: rgba(16, 27, 59, 0.02);
+    background: rgba(255, 255, 255, 0.02);
     border: 1px solid var(--line);
     border-radius: 16px;
     padding: 16px;
@@ -311,7 +311,7 @@
     transition: all 0.2s;
   }
   .couple-card:hover {
-    border-color: rgba(36, 70, 184, 0.3);
+    border-color: rgba(157, 180, 255, 0.3);
     background: var(--surface-active);
   }
   .couple-card-header {
@@ -337,12 +337,12 @@
     display: flex;
     justify-content: flex-end;
     gap: 6px;
-    border-top: 1px solid rgba(16, 27, 59, 0.04);
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
     padding-top: 6px;
     margin-top: 2px;
   }
   .action-btn {
-    background: rgba(16, 27, 59, 0.03);
+    background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--line);
     color: var(--muted);
     font-size:13px;
@@ -357,8 +357,8 @@
   }
   .action-btn:hover {
     color: var(--ink);
-    border-color: rgba(16, 27, 59, 0.15);
-    background: rgba(16, 27, 59, 0.08);
+    border-color: rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.08);
   }
   .action-btn:disabled {
     opacity: 0.2;
@@ -372,6 +372,7 @@
 <script src="/studio-i18n.js"></script>
 <script src="/session.js" data-roles="organizer chairman"></script>
 <script>if (!TMSession.token()) location.replace('/');</script>
+<link rel="stylesheet" href="/pro.css" />
 </head>
 <body>
 
@@ -409,7 +410,7 @@
 
 <div id="banner" style="display:none;background:var(--warn-bg);color:var(--warn);padding:10px 22px;border-bottom:1px solid var(--line);align-items:center;justify-content:space-between;gap:12px;font-size:14px">
   <span><strong>⚠ Numbering Required:</strong> Competitors do not have start (bib) numbers assigned yet.</span>
-  <button class="btn primary" id="numBtn" style="padding:6px 12px;font-size:13px;border-radius:6px;background:var(--warn);color:#fff" onclick="generateNumbers()">Generate Start Numbers</button>
+  <button class="btn primary" id="numBtn" style="padding:6px 12px;font-size:13px;border-radius:6px;background:var(--warn);color:var(--on-light)" onclick="generateNumbers()">Generate Start Numbers</button>
 </div>
 
 <!-- TAB 1: SCRUTINEER PANEL -->
@@ -470,13 +471,13 @@
           <p class="muted" style="font-size:13px;margin:0 0 16px">Fetch entries and judges from dancesport.ge.</p>
           <div style="display:flex;flex-direction:column;gap:12px">
             <div style="display:flex;gap:10px">
-              <select id="onlineSyncId" style="flex:1;background:rgba(16, 27, 59, 0.05);border:1px solid var(--line);color:var(--ink);padding:10px 14px;border-radius:10px;font-size:14px;outline:none;cursor:pointer">
-                <option value="" style="background:#fff">Select Tournament...</option>
+              <select id="onlineSyncId" style="flex:1;background:rgba(255, 255, 255, 0.05);border:1px solid var(--line);color:var(--ink);padding:10px 14px;border-radius:10px;font-size:14px;outline:none;cursor:pointer">
+                <option value="" style="background:#1b2950">Select Tournament...</option>
               </select>
               <button class="btn primary" id="btn-pull-online" onclick="pullOnlineTournament()">Pull</button>
             </div>
             <div style="display:flex;gap:10px;align-items:center">
-              <input type="text" id="manualSyncId" placeholder="Or manual UUID" style="flex:1;background:rgba(16, 27, 59, 0.05);border:1px solid var(--line);color:var(--ink);padding:10px 14px;border-radius:10px;font-size:13px;outline:none" />
+              <input type="text" id="manualSyncId" placeholder="Or manual UUID" style="flex:1;background:rgba(255, 255, 255, 0.05);border:1px solid var(--line);color:var(--ink);padding:10px 14px;border-radius:10px;font-size:13px;outline:none" />
               <button class="btn ghost" onclick="pullManualTournament()" style="padding:10px 16px;font-size:13px">Pull UUID</button>
             </div>
           </div>
@@ -490,15 +491,15 @@
           <p class="muted" style="font-size:13px;margin-bottom:20px">Administrative commands for the current active tournament.</p>
           
           <div style="display:flex;flex-direction:column;gap:12px">
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:rgba(16, 27, 59, 0.03);border-radius:12px;border:1px solid var(--line)">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:rgba(255, 255, 255, 0.03);border-radius:12px;border:1px solid var(--line)">
               <div>
                 <div style="font-weight:600;font-size:15px;margin-bottom:4px">Generate start numbers</div>
                 <div style="font-size:13px;color:var(--muted)">Generates bib numbers ascending by name.</div>
               </div>
-              <button class="btn primary" id="btn-gen-nums-tab" onclick="generateNumbers()" style="padding:8px 16px;font-size:13px;border-radius:8px;background:var(--warn);color:#fff">Generate</button>
+              <button class="btn primary" id="btn-gen-nums-tab" onclick="generateNumbers()" style="padding:8px 16px;font-size:13px;border-radius:8px;background:var(--warn);color:var(--on-light)">Generate</button>
             </div>
             
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:rgba(16, 27, 59, 0.03);border-radius:12px;border:1px solid var(--line)">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:rgba(255, 255, 255, 0.03);border-radius:12px;border:1px solid var(--line)">
               <div>
                 <div style="font-weight:600;font-size:15px;margin-bottom:4px">Judge assignments</div>
                 <div style="font-size:13px;color:var(--muted)">Assign specific judges to specific panels.</div>
@@ -508,7 +509,7 @@
 
 
             
-            <div class="admin-only" hidden style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:rgba(16, 27, 59, 0.03);border-radius:12px;border:1px solid var(--line)">
+            <div class="admin-only" hidden style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:rgba(255, 255, 255, 0.03);border-radius:12px;border:1px solid var(--line)">
               <div>
                 <div style="font-weight:600;font-size:15px;margin-bottom:4px">Push results to web</div>
                 <div style="font-size:13px;color:var(--muted)">Sync final placings back to dancesport.ge.</div>
@@ -529,17 +530,17 @@
           </div>
         </div>
 
-        <div class="round organizer-only" style="margin-bottom:0; border-color: rgba(179, 38, 30, 0.3); background: rgba(179, 38, 30, 0.02)">
+        <div class="round organizer-only" style="margin-bottom:0; border-color: rgba(255, 164, 157, 0.3); background: rgba(255, 164, 157, 0.02)">
           <h3 style="margin-bottom:4px; color: var(--danger)">⚠️ Danger Zone</h3>
 
           <p class="muted" style="font-size:13px; margin:12px 0 6px">ერთი კატეგორიის გასუფთავება (ტურები და შედეგები იშლება, მონაწილეები, ნომრები და მსაჯები რჩება):</p>
           <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap">
             <select id="resetCatSelect" style="flex:1; min-width:180px; background:var(--surface,#1a1a1a); color:var(--ink,#fff); border:1px solid var(--line); border-radius:8px; padding:10px"></select>
-            <button class="btn danger" onclick="resetOneCategory()" style="border-color: rgba(179, 38, 30, 0.4); background: rgba(179, 38, 30, 0.1)">გასუფთავება</button>
+            <button class="btn danger" onclick="resetOneCategory()" style="border-color: rgba(255, 164, 157, 0.4); background: rgba(255, 164, 157, 0.1)">გასუფთავება</button>
           </div>
 
           <p class="muted" style="font-size:13px; margin:12px 0 6px">ყველა კატეგორიის გასუფთავება (მსაჯები და ნომრები რჩება):</p>
-          <button class="btn danger" onclick="resetAllCategories()" style="width:100%; margin-bottom:16px; border-color: rgba(179, 38, 30, 0.4); background: rgba(179, 38, 30, 0.1)">ყველა კატეგორიის შედეგების გასუფთავება</button>
+          <button class="btn danger" onclick="resetAllCategories()" style="width:100%; margin-bottom:16px; border-color: rgba(255, 164, 157, 0.4); background: rgba(255, 164, 157, 0.1)">ყველა კატეგორიის შედეგების გასუფთავება</button>
         </div>
       </div>
       
@@ -631,7 +632,7 @@ async function updateDiagnosticsWidget(diagnostics) {
     const isOnline = diag && (Date.now() - diag.lastSeen < 15000);
     
     let pingStr = 'Offline';
-    let pingColor = '#555';
+    let pingColor = '#b7c2de';
     let batteryStr = '—';
     let batteryColor = 'var(--muted)';
     
@@ -651,9 +652,9 @@ async function updateDiagnosticsWidget(diagnostics) {
       }
     }
     
-    return `<div style="display:flex; align-items:center; justify-content:space-between; background:rgba(16, 27, 59, 0.02); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:13px;">
+    return `<div style="display:flex; align-items:center; justify-content:space-between; background:rgba(255, 255, 255, 0.02); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:13px;">
       <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-family:var(--num); font-weight:800; background:var(--accent-glow); color:var(--accent); border:1px solid rgba(36, 70, 184, 0.2); width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px; font-size:13px;">${j.judge_letter || '?'}</span>
+        <span style="font-family:var(--num); font-weight:800; background:var(--accent-glow); color:var(--accent); border:1px solid rgba(157, 180, 255, 0.2); width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px; font-size:13px;">${j.judge_letter || '?'}</span>
         <span style="font-weight:600; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:120px;" title="${escapeHtml(j.full_name)}">${escapeHtml(j.full_name.split(' ')[0])}</span>
       </div>
       <div style="display:flex; align-items:center; gap:10px;">
@@ -768,10 +769,10 @@ async function renderCat(c){
           <div style="display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--surface2);border:1px solid var(--line);padding:4px 10px;border-radius:8px">
             <span style="color:var(--muted);font-weight:600">Judging System:</span>
             <select ${fresh.rounds.length ? 'disabled' : ''} onchange="changeJudgingSystem(${fresh.id}, this.value)" style="background:transparent;border:none;color:var(--accent);font-weight:700;font-family:inherit;outline:none;cursor:pointer">
-              <option value="skating" style="background:#fff;color:#fff" ${fresh.judging_system === 'skating' ? 'selected' : ''}>Relative (Skating System)</option>
-              <option value="js3.0" style="background:#fff;color:#fff" ${fresh.judging_system === 'js3.0' ? 'selected' : ''}>Absolute WDSF JS 3.0 (Points)</option>
-              <option value="grading" style="background:#fff;color:#fff" ${fresh.judging_system === 'grading' ? 'selected' : ''}>Grading / Festival (Grades)</option>
-              <option value="criteria" style="background:#fff;color:#fff" ${fresh.judging_system === 'criteria' ? 'selected' : ''}>Criteria (Artistic)</option>
+              <option value="skating" style="background:#1b2950;color:#fff" ${fresh.judging_system === 'skating' ? 'selected' : ''}>Relative (Skating System)</option>
+              <option value="js3.0" style="background:#1b2950;color:#fff" ${fresh.judging_system === 'js3.0' ? 'selected' : ''}>Absolute WDSF JS 3.0 (Points)</option>
+              <option value="grading" style="background:#1b2950;color:#fff" ${fresh.judging_system === 'grading' ? 'selected' : ''}>Grading / Festival (Grades)</option>
+              <option value="criteria" style="background:#1b2950;color:#fff" ${fresh.judging_system === 'criteria' ? 'selected' : ''}>Criteria (Artistic)</option>
             </select>
           </div>
         </div>
@@ -798,7 +799,7 @@ async function renderCat(c){
       assignedDiv.innerHTML = `<span style="color:var(--muted)">მსაჯები არ არის მინიჭებული (ყველა იმსაჯებს)</span>`;
     } else {
       assignedDiv.innerHTML = `<span style="color:var(--muted);font-weight:600">მსაჯები:</span> ` + 
-        assignedJudges.map(j => `<span style="background:var(--accent-glow);color:var(--accent);border:1px solid rgba(36, 70, 184, 0.2);padding:2px 8px;border-radius:6px;font-weight:600">${j.judge_letter || '?'}: ${j.full_name}</span>`).join(' ');
+        assignedJudges.map(j => `<span style="background:var(--accent-glow);color:var(--accent);border:1px solid rgba(157, 180, 255, 0.2);padding:2px 8px;border-radius:6px;font-weight:600">${j.judge_letter || '?'}: ${j.full_name}</span>`).join(' ');
     }
     assignedDiv.innerHTML += `<a href="/judges.html" target="_blank" style="color:var(--accent);margin-left:auto;text-decoration:none;font-weight:600">⚖ მართვა</a>`;
   } catch(e) {
@@ -866,7 +867,7 @@ function toggleRoundJudgeSheets(rid) {
       return;
     }
     container.innerHTML = prog.judges.map(j => 
-      `<a href="/print/sheet/${rid}/${j.id}" target="_blank" style="color:var(--accent);text-decoration:none;font-size:13px;font-weight:600;padding:4px;border-radius:4px;background:rgba(16, 27, 59, 0.02)">Judge ${j.judge_letter || '?'}: ${j.full_name}</a>`
+      `<a href="/print/sheet/${rid}/${j.id}" target="_blank" style="color:var(--accent);text-decoration:none;font-size:13px;font-weight:600;padding:4px;border-radius:4px;background:rgba(255, 255, 255, 0.02)">Judge ${j.judge_letter || '?'}: ${j.full_name}</a>`
     ).join('');
   }).catch(e => {
     container.innerHTML = '<span style="font-size:13px;color:var(--danger)">Error</span>';
@@ -910,11 +911,11 @@ async function roundCard(r){
     <a href="/print/draw/${r.id}" target="_blank" class="btn ghost print-btn" style="padding:4px 8px;font-size:13px;border-radius:6px;text-decoration:none;height:24px;display:inline-flex;align-items:center">Draw &amp; Heats</a>
     <a href="/print/draw-by-couple/${r.id}" target="_blank" class="btn ghost print-btn" style="padding:4px 8px;font-size:13px;border-radius:6px;text-decoration:none;height:24px;display:inline-flex;align-items:center">Draw by Couple</a>
     <a href="/print/checksum/${r.id}" target="_blank" class="btn ghost print-btn" style="padding:4px 8px;font-size:13px;border-radius:6px;text-decoration:none;height:24px;display:inline-flex;align-items:center">Checksum Sheet</a>
-    ${r.status === 'closed' ? `<a href="/print/results/${r.id}" target="_blank" class="btn ghost print-btn" style="padding:4px 8px;font-size:13px;border-radius:6px;text-decoration:none;height:24px;display:inline-flex;align-items:center;background:var(--ok-bg);color:var(--ok);border-color:rgba(11, 122, 78, 0.2)">${isFinal ? 'Results &amp; Skating' : 'Results &amp; Crossings'}</a>` : ''}
+    ${r.status === 'closed' ? `<a href="/print/results/${r.id}" target="_blank" class="btn ghost print-btn" style="padding:4px 8px;font-size:13px;border-radius:6px;text-decoration:none;height:24px;display:inline-flex;align-items:center;background:var(--ok-bg);color:var(--ok);border-color:rgba(95, 220, 166, 0.2)">${isFinal ? 'Results &amp; Skating' : 'Results &amp; Crossings'}</a>` : ''}
     ${r.status === 'closed' && !isFinal ? `<a href="/print/dropped/${r.id}" target="_blank" class="btn ghost print-btn" style="padding:4px 8px;font-size:13px;border-radius:6px;text-decoration:none;height:24px;display:inline-flex;align-items:center">Dropped List</a>` : ''}
     <div style="display:inline-flex;align-items:center;gap:4px">
       <button class="btn ghost print-btn" onclick="toggleRoundJudgeSheets(${r.id})" style="padding:4px 8px;font-size:13px;border-radius:6px;height:24px;display:inline-flex;align-items:center">Judge Sheets...</button>
-      <div id="round-judge-sheets-${r.id}" class="judge-sheets-pop" style="display:none;position:absolute;background:var(--surface2);border:1px solid var(--line);padding:10px;border-radius:10px;z-index:10;box-shadow:0 8px 24px rgba(16, 27, 59, 0.10);top:28px">
+      <div id="round-judge-sheets-${r.id}" class="judge-sheets-pop" style="display:none;position:absolute;background:var(--surface2);border:1px solid var(--line);padding:10px;border-radius:10px;z-index:10;box-shadow:0 8px 24px rgba(6, 11, 28, .35);top:28px">
         <div style="font-weight:600;font-size:13px;margin-bottom:6px;color:var(--muted)">Print Sheet for Judge:</div>
         <div style="display:flex;flex-direction:column;gap:4px;min-width:180px" id="round-judge-list-${r.id}"></div>
       </div>
@@ -972,8 +973,8 @@ async function roundCard(r){
       const nbtn = document.createElement('button');
       nbtn.className = 'btn primary';
       nbtn.style.background = 'var(--ok)';
-      nbtn.style.color = '#fff';
-      nbtn.style.boxShadow = '0 4px 12px rgba(11, 122, 78, 0.2)';
+      nbtn.style.color = 'var(--on-light)';
+      nbtn.style.boxShadow = '0 4px 12px rgba(95, 220, 166, 0.2)';
       nbtn.textContent = currentIndex === -1 ? `▶ Start Round (${danceName(nextDance.dance_code)})` : `▶ Next Dance (${danceName(nextDance.dance_code)})`;
       nbtn.onclick = async () => {
         nbtn.disabled = true;
@@ -1046,7 +1047,7 @@ async function roundCard(r){
   const isLast = !activeCat || activeCat.rounds[activeCat.rounds.length - 1]?.id === r.id;
   if(r.status==='closed' && !isFinal && !isGrading && isLast) {
     const nxt=document.createElement('button'); nxt.className='btn primary';
-    nxt.style.background='var(--ok)'; nxt.style.boxShadow='0 4px 12px rgba(11, 122, 78, 0.2)';
+    nxt.style.background='var(--ok)'; nxt.style.boxShadow='0 4px 12px rgba(95, 220, 166, 0.2)';
     nxt.textContent='➜ Create Next Round';
     nxt.onclick=async()=>{
       nxt.disabled=true; nxt.textContent='Creating...';
@@ -1353,8 +1354,8 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <!-- Manual Mark Entry Modal -->
-<div id="manualEntryModal" style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(16, 27, 59, 0.6);z-index:1000;display:none;align-items:center;justify-content:center">
-  <div style="background:var(--surface2);border:1px solid var(--line);border-radius:16px;width:90%;max-width:700px;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 16px 48px rgba(16, 27, 59, 0.17)">
+<div id="manualEntryModal" style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(6, 11, 28, .72);z-index:1000;display:none;align-items:center;justify-content:center">
+  <div style="background:var(--surface2);border:1px solid var(--line);border-radius:16px;width:90%;max-width:700px;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 16px 48px rgba(6, 11, 28, .35)">
     <div style="padding:20px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <h3 style="margin:0;font-size:18px">✍ Manual Mark Entry</h3>
@@ -1374,7 +1375,7 @@ if ('serviceWorker' in navigator) {
     <div id="manualTableContainer" style="padding:20px;overflow-y:auto;flex:1">
       <!-- Grid -->
     </div>
-    <div style="padding:16px 20px;border-top:1px solid var(--line);background:rgba(16, 27, 59, 0.05);display:flex;justify-content:space-between;align-items:center">
+    <div style="padding:16px 20px;border-top:1px solid var(--line);background:rgba(255, 255, 255, 0.05);display:flex;justify-content:space-between;align-items:center">
       <div style="display:flex;align-items:center;gap:8px" id="manualStatusStrip">
         <span class="dot" id="manualLockDot"></span>
         <span id="manualStatusText" style="font-size:13px;color:var(--muted)">Unlocked</span>
@@ -1384,8 +1385,8 @@ if ('serviceWorker' in navigator) {
 </div>
 
 <!-- Visual Heat Editor Modal -->
-<div id="heatEditorModal" style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(16, 27, 59, 0.6);z-index:1000;display:none;align-items:center;justify-content:center">
-  <div style="background:var(--surface2);border:1px solid var(--line);border-radius:24px;width:95%;max-width:1100px;height:85vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 80px rgba(16, 27, 59, 0.21)">
+<div id="heatEditorModal" style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(6, 11, 28, .72);z-index:1000;display:none;align-items:center;justify-content:center">
+  <div style="background:var(--surface2);border:1px solid var(--line);border-radius:24px;width:95%;max-width:1100px;height:85vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 80px rgba(6, 11, 28, .35)">
     <div style="padding:20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
       <div>
         <h3 style="margin:0;font-size:18px">✍ Visual Heat Editor</h3>
@@ -1393,11 +1394,11 @@ if ('serviceWorker' in navigator) {
       </div>
       <button class="btn ghost" onclick="closeHeatEditor()" style="padding:6px 12px;font-size:13px;border-radius:8px">Close</button>
     </div>
-    <div style="padding:12px 20px;background:rgba(16, 27, 59, 0.03);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px">
+    <div style="padding:12px 20px;background:rgba(255, 255, 255, 0.03);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px">
       <span style="font-size:13px;color:var(--muted);font-weight:600">Select Dance:</span>
       <select id="heatEditorDanceSelect" onchange="loadHeatEditorDraw()" style="background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:6px 12px;border-radius:8px;outline:none;cursor:pointer"></select>
     </div>
-    <div id="heatsBoard" style="flex:1;display:flex;gap:16px;overflow-x:auto;padding:20px;align-items:stretch;background:rgba(16, 27, 59, 0.02)">
+    <div id="heatsBoard" style="flex:1;display:flex;gap:16px;overflow-x:auto;padding:20px;align-items:stretch;background:rgba(255, 255, 255, 0.02)">
       <!-- Heats Columns -->
     </div>
   </div>

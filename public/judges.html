@@ -44,16 +44,16 @@
   }
   header .logo b { color: var(--accent); }
   header .sp { flex: 1; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: #444; transition: background 0.3s; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #6b7bb0; transition: background 0.3s; }
   .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
   
   .btn { padding: 12px 20px; border-radius: 12px; border: none; font-weight: 700; font-size: 14px; cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
   .btn:hover:not(:disabled) { transform: translateY(-1px); }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .btn.primary { background: var(--accent); color: #fff; box-shadow: 0 4px 12px var(--accent-glow); }
-  .btn.primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(36, 70, 184, 0.25); }
-  .btn.danger { background: var(--danger); color: #fff; box-shadow: 0 4px 12px rgba(179, 38, 30, 0.15); }
-  .btn.danger:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(179, 38, 30, 0.3); }
+  .btn.primary { background:var(--paper);color:var(--on-light); box-shadow: 0 4px 12px var(--accent-glow); }
+  .btn.primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(157, 180, 255, 0.25); }
+  .btn.danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); box-shadow: 0 4px 12px rgba(255, 164, 157, 0.15); }
+  .btn.danger:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(255, 164, 157, 0.3); }
   .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
   .btn.ghost:hover { background: var(--surface-active); }
 
@@ -123,7 +123,7 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    box-shadow: 0 8px 32px rgba(16, 27, 59, 0.14);
+    box-shadow: 0 8px 32px rgba(6, 11, 28, .35);
   }
   .add-box input, .edit-box input, .edit-box select {
     width: 100%;
@@ -147,7 +147,7 @@
     cursor: pointer;
   }
   .edit-box select option {
-    background: #fff;
+    background: #1b2950;
     color: #fff;
   }
 
@@ -170,7 +170,7 @@
     transition: all 0.2s ease;
   }
   .list-card:hover {
-    border-color: rgba(16, 27, 59, 0.12);
+    border-color: rgba(255, 255, 255, 0.12);
     background: var(--surface2);
   }
   .list-card.active {
@@ -194,7 +194,7 @@
   }
   .list-card.active .card-icon {
     background: var(--accent-glow);
-    border-color: rgba(36, 70, 184, 0.3);
+    border-color: rgba(157, 180, 255, 0.3);
     color: var(--accent);
   }
   .card-main {
@@ -217,7 +217,7 @@
     font-weight: 700;
     color: var(--warn);
     background: var(--warn-bg);
-    border: 1px solid rgba(141, 90, 0, 0.15);
+    border: 1px solid rgba(255, 210, 122, 0.15);
     padding: 4px 8px;
     border-radius: 8px;
   }
@@ -254,12 +254,12 @@
     transition: all 0.2s ease;
   }
   .switch-row:hover {
-    border-color: rgba(16, 27, 59, 0.12);
+    border-color: rgba(255, 255, 255, 0.12);
     background: var(--surface2);
   }
   .switch-row.active {
-    border-color: rgba(11, 122, 78, 0.25);
-    background: rgba(11, 122, 78, 0.02);
+    border-color: rgba(95, 220, 166, 0.25);
+    background: rgba(95, 220, 166, 0.02);
   }
   .switch-label {
     font-weight: 600;
@@ -327,7 +327,7 @@
     gap: 6px;
   }
   .form-group input, .form-group select {
-    background: rgba(16, 27, 59, 0.05);
+    background: rgba(255, 255, 255, 0.05);
     border: 1px solid var(--line);
     color: var(--ink);
     padding: 10px 12px;
@@ -335,7 +335,7 @@
     font: inherit;
     font-size: 14px;
   }
-  .form-group select option { background: #fff; }
+  .form-group select option { background: #1b2950; }
   .form-group.full {
     grid-column: span 2;
   }
@@ -350,7 +350,7 @@
   /* Random panel drawer styling */
   .random-toolbar {
     background: var(--accent-glow);
-    border: 1px solid rgba(36, 70, 184, 0.2);
+    border: 1px solid rgba(157, 180, 255, 0.2);
     border-radius: 16px;
     padding: 16px 20px;
     margin-bottom: 24px;
@@ -374,7 +374,7 @@
   }
   .random-btns button {
     background: var(--surface2);
-    border: 1px solid rgba(16, 27, 59, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     color: var(--ink);
     padding: 6px 12px;
     border-radius: 8px;
@@ -390,8 +390,10 @@
 </style>
   <script src="/ui.js"></script>
   <script src="/i18n.js"></script>
+<script src="/studio-i18n.js"></script>
 <script src="/session.js" data-roles="organizer chairman"></script>
 <script>if (!TMSession.token()) location.replace('/');</script>
+<link rel="stylesheet" href="/pro.css" />
 </head>
 <body>
 
@@ -416,7 +418,7 @@
   <div class="left-pane">
     <div id="leftPaneHeader">
       <h2 id="leftPaneTitle" style="margin-bottom: 4px;">⚖ მსაჯები</h2>
-      <div id="leftPaneSubtitle" style="color:var(--muted);font-size:13px">დაამატეთ მსაჯები და მართეთ მათი პინები</div>
+      <div id="leftPaneSubtitle" style="color:var(--muted);font-size:13px">დაამატეთ მსაჯები და მართეთ მათი კოდები</div>
     </div>
     
     <div class="add-box" id="addBox">
@@ -508,7 +510,7 @@ function switchMode(mode) {
     leftPane.style.display = 'flex';
     if (mode === 'judge') {
       title.textContent = '⚖ მსაჯები';
-      subtitle.textContent = 'დაამატეთ მსაჯები და მართეთ მათი პინები';
+      subtitle.textContent = 'დაამატეთ მსაჯები და მართეთ მათი კოდები';
       addBox.style.display = 'flex';
     } else {
       title.textContent = '🏆 კატეგორიები';
@@ -548,7 +550,7 @@ function renderLeftList() {
           <div class="card-title">${escapeHtml(j.full_name)}</div>
           <div class="card-subtitle">${sub} ${j.studio_name ? '&middot; 🏠 ' + escapeHtml(j.studio_name) : ''}</div>
         </div>
-        <div class="card-badge">${j.pin || '----'}</div>
+        <div class="card-badge">${showPasscode(j.pin) || '—'}</div>
       `;
       container.appendChild(card);
     });
@@ -593,20 +595,20 @@ function renderDetails() {
     
     const getCatColor = (name) => {
       const n = name.toLowerCase();
-      if (n.includes('juvenile') || n.includes('ბავშვ')) return { bg: 'rgba(11, 122, 78, 0.15)', border: '#4caf50', text: '#0b7a4e' };
-      if (n.includes('junior') || n.includes('იუნიორ')) return { bg: 'rgba(141, 90, 0, 0.12)', border: '#fbc02d', text: '#7a5600' };
-      if (n.includes('youth') || n.includes('ახალგაზრდ')) return { bg: 'rgba(141, 90, 0, 0.12)', border: '#f57c00', text: '#a04a00' };
-      if (n.includes('under 21') || n.includes('21-მდე') || n.includes('u21') || n.includes('u-21')) return { bg: 'rgba(179, 38, 30, 0.12)', border: '#e53935', text: '#b3261e' };
-      if (n.includes('adult') || n.includes('დიდებ') || n.includes('seniors') || n.includes('senior') || n.includes('სენიორ')) return { bg: 'rgba(36, 70, 184, 0.15)', border: '#1e88e5', text: '#1b5fae' };
-      if (n.includes('pro-am') || n.includes('proam') || n.includes('პრო-ამ')) return { bg: 'rgba(156, 39, 176, 0.12)', border: '#8e24aa', text: '#7b1f96' };
-      return { bg: '#fff', border: 'var(--line)', text: 'var(--ink)' };
+      if (n.includes('juvenile') || n.includes('ბავშვ')) return { bg: 'rgba(95, 220, 166, 0.15)', border: '#4caf50', text: '#5fdca6' };
+      if (n.includes('junior') || n.includes('იუნიორ')) return { bg: 'rgba(255, 210, 122, 0.12)', border: '#fbc02d', text: '#ffd27a' };
+      if (n.includes('youth') || n.includes('ახალგაზრდ')) return { bg: 'rgba(255, 210, 122, 0.12)', border: '#f57c00', text: '#ffb27a' };
+      if (n.includes('under 21') || n.includes('21-მდე') || n.includes('u21') || n.includes('u-21')) return { bg: 'rgba(255, 164, 157, 0.12)', border: '#e53935', text: '#ffa49d' };
+      if (n.includes('adult') || n.includes('დიდებ') || n.includes('seniors') || n.includes('senior') || n.includes('სენიორ')) return { bg: 'rgba(157, 180, 255, 0.15)', border: '#1e88e5', text: '#8ec5ff' };
+      if (n.includes('pro-am') || n.includes('proam') || n.includes('პრო-ამ')) return { bg: 'rgba(226, 160, 240, 0.12)', border: '#8e24aa', text: '#e2a0f0' };
+      return { bg: 'var(--surface)', border: 'var(--line)', text: 'var(--ink)' };
     };
     
     let headersHtml = activeJudges.map(j => `
       <th style="padding:12px 8px; border:1px solid var(--line); text-align:center; min-width:90px;" title="${escapeHtml(j.full_name)}">
         <div style="font-weight:800; color:var(--accent); font-family:var(--num); font-size:15px; margin-bottom:2px;">${j.judge_letter || '?'}</div>
         <div style="font-size:13px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px;">${escapeHtml(j.full_name.split(' ')[0])}</div>
-        <div style="font-size:13px; color:var(--warn); font-family:var(--num); font-weight:700; margin-top:2px; background:var(--warn-bg); border-radius:4px; padding:1px 4px; display:inline-block;">${j.pin || '----'}</div>
+        <div style="font-size:13px; color:var(--warn); font-family:var(--num); font-weight:700; margin-top:2px; background:var(--warn-bg); border-radius:4px; padding:1px 4px; display:inline-block;">${showPasscode(j.pin) || '—'}</div>
       </th>
     `).join('');
 
@@ -617,7 +619,7 @@ function renderDetails() {
       let cellsHtml = activeJudges.map(j => {
         const isAssigned = assignedIds.includes(j.id);
         return `
-          <td style="text-align:center; padding:8px; border:1px solid var(--line); background:${isAssigned ? 'rgba(11, 122, 78, 0.03)' : 'transparent'}">
+          <td style="text-align:center; padding:8px; border:1px solid var(--line); background:${isAssigned ? 'rgba(95, 220, 166, 0.03)' : 'transparent'}">
             <input type="checkbox" ${isAssigned ? 'checked' : ''} 
               onchange="toggleGridAssignment(${c.id}, ${j.id}, this)" 
               style="width:22px; height:22px; cursor:pointer; accent-color:var(--ok);" />
@@ -626,8 +628,8 @@ function renderDetails() {
       }).join('');
 
       return `
-        <tr style="border-bottom:1px solid var(--line); transition: background 0.15s;" onmouseover="this.style.background='rgba(16, 27, 59, 0.02)'" onmouseout="this.style.background=''">
-          <td style="padding:12px 16px; text-align:left; font-weight:600; border:1px solid var(--line); position:sticky; left:0; background:${color.bg}; border-left:4px solid ${color.border}; z-index:5; box-shadow: 2px 0 5px rgba(16, 27, 59, 0.10);">
+        <tr style="border-bottom:1px solid var(--line); transition: background 0.15s;" onmouseover="this.style.background='rgba(255, 255, 255, 0.02)'" onmouseout="this.style.background=''">
+          <td style="padding:12px 16px; text-align:left; font-weight:600; border:1px solid var(--line); position:sticky; left:0; background:${color.bg}; border-left:4px solid ${color.border}; z-index:5; box-shadow: 2px 0 5px rgba(6, 11, 28, .35);">
             <div style="font-size:14px; color:${color.text}; font-weight:700">${escapeHtml(c.name)}</div>
             <div style="font-size:13px; color:var(--muted); font-weight:500; margin-top:2px;">${c.entry_count} წყვილი</div>
           </td>
@@ -642,11 +644,11 @@ function renderDetails() {
 
       <!-- Action buttons for printing -->
       <div style="display:flex; gap:12px; margin-bottom:24px;">
-        <a href="/print/judges-summary" target="_blank" class="btn ghost" style="padding:10px 16px; font-size:13px; font-weight:700; border-color:rgba(16, 27, 59, 0.15); color:var(--ink); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+        <a href="/print/judges-summary" target="_blank" class="btn ghost" style="padding:10px 16px; font-size:13px; font-weight:700; border-color:rgba(255, 255, 255, 0.15); color:var(--ink); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-          📋 ბეჭდვა ერთად (PIN და კატეგორიები)
+          📋 ბეჭდვა ერთად (კოდი და კატეგორიები)
         </a>
-        <a href="/print/judges-slips" target="_blank" class="btn ghost" style="padding:10px 16px; font-size:13px; font-weight:700; border-color:rgba(16, 27, 59, 0.15); color:var(--ink); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+        <a href="/print/judges-slips" target="_blank" class="btn ghost" style="padding:10px 16px; font-size:13px; font-weight:700; border-color:rgba(255, 255, 255, 0.15); color:var(--ink); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           ✂️ ბეჭდვა ცალ-ცალკე (ბარათები)
         </a>
@@ -663,11 +665,11 @@ function renderDetails() {
         <button class="btn primary" id="gridJudgeAddBtn" onclick="addJudgeFromGrid()" style="padding:10px 16px; font-weight:700; white-space:nowrap;">+ მსაჯის დამატება</button>
       </div>
 
-      <div style="width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:0 8px 32px rgba(16, 27, 59, 0.10);">
+      <div style="width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:0 8px 32px rgba(6, 11, 28, .35);">
         <table style="width:100%; border-collapse:collapse; font-size:13px; border-style: hidden;">
           <thead>
             <tr style="background:var(--surface2);">
-              <th style="text-align:left; padding:16px; border:1px solid var(--line); position:sticky; left:0; background:var(--surface2); z-index:6; min-width:200px; box-shadow: 2px 0 5px rgba(16, 27, 59, 0.10);">კატეგორია</th>
+              <th style="text-align:left; padding:16px; border:1px solid var(--line); position:sticky; left:0; background:var(--surface2); z-index:6; min-width:200px; box-shadow: 2px 0 5px rgba(6, 11, 28, .35);">კატეგორია</th>
               ${headersHtml}
             </tr>
           </thead>
@@ -700,7 +702,7 @@ function renderDetails() {
     
     pane.innerHTML = `
       <h2>მსაჯის რედაქტირება</h2>
-      <div class="sub">შეცვალეთ მსაჯის სახელი, როლი ან პინ კოდი</div>
+      <div class="sub">შეცვალეთ მსაჯის სახელი, როლი ან კოდი</div>
       
       <div class="edit-form-grid">
         <div class="form-group full">
@@ -718,10 +720,13 @@ function renderDetails() {
             <option value="chairman" ${judge.role === 'chairman' ? 'selected' : ''}>👑 მთავარი მსაჯი (Chairman)</option>
           </select>
         </div>
-        <div class="form-group" style="display:flex; flex-direction:row; gap:16px; align-items:center;">
+        <div class="form-group full" style="display:flex; flex-direction:row; gap:16px; align-items:center;">
           <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
-            <label>Tablet PIN code (4 digits)</label>
-            <input type="text" id="editPin" maxlength="4" value="${judge.pin || ''}" style="font-family:var(--num); font-weight:800; letter-spacing:2px" />
+            <label>${t('st_passcode')}</label>
+            <div style="display:flex; align-items:center; gap:12px">
+              <span class="bib-paper" id="judgeCode" style="padding:10px 18px; font-size:34px; white-space:nowrap">${showPasscode(judge.pin)}</span>
+              <button class="btn ghost" onclick="saveJudgeDetails(${judge.id}, true)">${t('st_new_code')}</button>
+            </div>
           </div>
           <div id="pinQrContainer" style="flex:0 0 auto; width:56px; height:56px; display:flex; align-items:center; justify-content:center; background:var(--surface2); border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-top:18px;">
             <!-- QR image will be loaded dynamically -->
@@ -745,12 +750,12 @@ function renderDetails() {
     
     const qrContainer = document.getElementById('pinQrContainer');
     if (qrContainer) {
-      if (judge.pin && judge.pin.trim().length === 4) {
+      if (judge.pin) {
         api(`/api/judges/${judge.id}/qr`).then(({ src }) => {
           qrContainer.innerHTML = `<a href="${src}" download="judge-${judge.judge_letter || judge.id}.png" title="QR"><img src="${src}" width="52" height="52" style="border-radius:4px" alt="QR" /></a>`;
         }).catch(() => {});
       } else {
-        qrContainer.innerHTML = `<span style="font-size:16px; color:var(--muted)" title="No PIN">❓</span>`;
+        qrContainer.innerHTML = `<span style="font-size:16px; color:var(--muted)" title="—">❓</span>`;
       }
     }
 
@@ -845,7 +850,7 @@ function renderDetails() {
       const row = document.createElement('div');
       row.className = 'switch-row' + (isAssigned ? ' active' : '');
       row.innerHTML = `
-        <div class="switch-label">${j.judge_letter || '?'} - ${escapeHtml(j.full_name)} <span>(პინი: ${j.pin || '----'}${j.studio_name ? ' | 🏠 ' + escapeHtml(j.studio_name) : ''})</span></div>
+        <div class="switch-label">${j.judge_letter || '?'} - ${escapeHtml(j.full_name)} <span>(${showPasscode(j.pin) || '—'}${j.studio_name ? ' | 🏠 ' + escapeHtml(j.studio_name) : ''})</span></div>
         <label class="switch">
           <input type="checkbox" ${isAssigned ? 'checked' : ''} />
           <span class="slider"></span>
@@ -893,7 +898,7 @@ async function toggleGridAssignment(catId, judgeId, cb) {
     // Highlight cells dynamically
     const cell = cb.closest('td');
     if (cell) {
-      cell.style.background = cb.checked ? 'rgba(11, 122, 78, 0.03)' : 'transparent';
+      cell.style.background = cb.checked ? 'rgba(95, 220, 166, 0.03)' : 'transparent';
     }
   } catch (err) {
     cb.checked = !cb.checked;
@@ -910,17 +915,16 @@ function toggleFormRole(val) {
   }
 }
 
-async function saveJudgeDetails(id) {
+async function saveJudgeDetails(id, newCode = false) {
+  if (newCode && !(await asyncConfirm(t('st_new_code_ask')))) return;
   const name = document.getElementById('editName').value.trim();
   const studio = document.getElementById('editStudio').value.trim();
   const role = document.getElementById('editRole').value;
-  const pin = document.getElementById('editPin').value.trim();
   
   if (!name) return showToast('Name is required');
-  if (!pin || pin.length !== 4 || isNaN(pin)) return showToast('PIN code must be exactly 4 digits');
   
   try {
-    const res = await POST(`/api/judges/${id}/update`, { full_name: name, studio_name: studio, role, pin });
+    const res = await POST(`/api/judges/${id}/update`, { full_name: name, studio_name: studio, role, new_code: newCode });
     if (res.error) throw new Error(res.error);
     showToast('Data saved successfully!');
     await loadData();
@@ -1036,7 +1040,7 @@ async function checkConflicts(catId) {
     const { conflicts } = await api(`/api/categories/${catId}/judge-conflicts`);
     if (conflicts && conflicts.length > 0) {
       const box = document.createElement('div');
-      box.style.cssText = 'background:var(--danger-bg); border:1px solid rgba(179, 38, 30, 0.25); color:var(--danger); border-radius:12px; padding:16px; font-size:13px; display:flex; flex-direction:column; gap:10px;';
+      box.style.cssText = 'background:var(--danger-bg); border:1px solid rgba(255, 164, 157, 0.25); color:var(--danger); border-radius:12px; padding:16px; font-size:13px; display:flex; flex-direction:column; gap:10px;';
       
       let html = '<div style="font-weight:700; font-size:14px; display:flex; align-items:center; gap:6px"><span>⚠️</span> ინტერესთა კონფლიქტი:</div>';
       conflicts.forEach(c => {

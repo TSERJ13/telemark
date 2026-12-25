@@ -432,32 +432,6 @@ async function createServer(rootDb, opts = {}) {
   // OFFICIALS (judges, chairman)
   // ══════════════════════════════════════════════════════════════════════════
 
-  /**
-   * Shared by the judge and chairman logins: tournament code + PIN. Attempts are
-   * limited per device address and per tournament, because PINs are short.
-   */
-  async function enterWithPin(req, scope) {
-    let code = String(req.body.code ?? '').trim().toUpperCase();
-    let pin = String(req.body.pin ?? '').trim();
-    if (req.body.passcode != null) { // tournament code and PIN in one, e.g. 97UUJ5-4449
-      const passcode = String(req.body.passcode).toUpperCase().replace(/[^A-Z0-9]/g, '');
-      code = passcode.slice(0, tournament.JOIN_CODE_LENGTH);
-      pin = passcode.slice(tournament.JOIN_CODE_LENGTH);
-    }
-    if (!code) throw new UserError('error_code_required');
-    if (!/^\d{4,8}$/.test(pin)) throw new UserError('error_invalid_pin', 401);
-    const forget = await security.countAttempt(rootDb, scope, [
-      { key: `ip:${req.ip}`, max: 20 },
-      { key: `code:${code}`, max: 60 },
-    ]);
-    const comp = await rootDb.prepare('SELECT id, name FROM competition WHERE join_code=?').get(code);
-    if (!comp) throw new UserError('error_invalid_pin', 401);
-    const official = await rootDb.prepare(
-      'SELECT id, full_name, role, judge_letter FROM official WHERE competition_id=? AND pin=?'
-    ).get(comp.id, pin);
-    return { comp, pin, official, forget };
-  }
-
   /** Who this session belongs to; used by pages to restore themselves. */
   app.get('/api/me', signedIn, wrap(async (req, res, db) => {
     const { kind, email, officialId } = req.session;
@@ -499,21 +473,31 @@ async function createServer(rootDb, opts = {}) {
   }));
 
   app.post('/api/judges/login', anyone, wrap(async (req, res) => {
-    const { comp, official, forget } = await enterWithPin(req, 'judge');
-    if (!official) throw new UserError('error_invalid_pin', 401);
+    const code = String(req.body.code ?? '').replace(/[\s-]/g, '');
+    if (!/^\d{6}$/.test(code)) throw new UserError('error_invalid_passcode', 401);
+    // Codes are short, so guesses are limited and old tournaments stop accepting them
+    const forget = await security.countAttempt(rootDb, 'judge', [{ key: `ip:${req.ip}`, max: 20 }]);
+    const official = await rootDb.prepare(
+      `SELECT o.id, o.full_name, o.role, o.judge_letter, o.competition_id, c.name AS competition,
+              CASE WHEN c.event_date IS NULL THEN c.created_at::date + 30
+                   ELSE GREATEST(c.event_date, c.created_at::date) + 3 END >= current_date AS current
+       FROM official o JOIN competition c ON c.id = o.competition_id WHERE o.pin=?`
+    ).get(code);
+    if (!official) throw new UserError('error_invalid_passcode', 401);
+    if (!official.current) throw new UserError('error_passcode_expired', 401);
     await forget();
     const kind = official.role === 'chairman' ? 'chairman' : 'judge';
-    const token = await security.issueSession(rootDb, { kind, competitionId: comp.id, officialId: official.id });
+    const token = await security.issueSession(rootDb, { kind, competitionId: official.competition_id, officialId: official.id });
     if (kind === 'chairman') setSessionCookie(req, res, kind, token);
     const { id, full_name, role, judge_letter } = official;
-    res.json({ id, full_name, role, judge_letter, token, competition: comp.name });
+    res.json({ id, full_name, role, judge_letter, token, competition: official.competition });
   }));
 
   /** Sign-in QR for one judge's tablet. */
   app.get('/api/judges/:judgeId/qr', staff, wrap(async (req, res, db) => {
     const { pin } = await db.prepare('SELECT pin FROM official WHERE id=?').get(+req.params.judgeId);
-    if (!pin) throw new UserError('This judge has no PIN yet', 404);
-    res.json({ src: await printouts.loginQr(originOf(req), await getActiveCompetition(db), pin, req.query.lang) });
+    if (!pin) throw new UserError('This judge has no code yet', 404);
+    res.json({ src: await printouts.loginQr(originOf(req), pin, req.query.lang) });
   }));
 
   app.delete('/api/judges/:judgeId', staff, wrap(async (req, res, db) => {
@@ -528,16 +512,13 @@ async function createServer(rootDb, opts = {}) {
   app.post('/api/judges/:judgeId/update', staff, wrap(async (req, res, db) => {
     const id = +req.params.judgeId;
     const { role } = req.body;
-    const pin = String(req.body.pin ?? '').trim();
     const full_name = tournament.text(req.body.full_name);
     if (!full_name) throw new UserError('full_name is required');
     if (!['judge', 'chairman'].includes(role)) throw new UserError('invalid role');
-    if (!/^\d{4}$/.test(pin)) throw new UserError('PIN must be a 4-digit number');
 
     await db.lockTx(`officials:${db.competitionId}`, async () => {
       const old = await db.prepare('SELECT role, pin FROM official WHERE id=?').get(id);
-      const taken = await db.prepare('SELECT 1 FROM official WHERE competition_id=? AND pin=? AND id<>?').get(db.competitionId, pin, id);
-      if (taken) throw new UserError('Another official already has this PIN', 409);
+      const pin = req.body.new_code || !old.pin ? await officials.freePin(db) : old.pin;
       if (role === 'chairman') await db.prepare('DELETE FROM category_judge WHERE official_id=?').run(id);
       await db.prepare('UPDATE official SET full_name=?, role=?, judge_letter=NULL, pin=?, studio_name=? WHERE id=?')
         .run(full_name, role, pin, tournament.text(req.body.studio_name), id);
@@ -1073,12 +1054,7 @@ async function createServer(rootDb, opts = {}) {
     const { officialId, competitionId } = req.session;
     const forget = await security.countAttempt(rootDb, 'chairman', [{ key: `change:${competitionId}`, max: 10 }]);
     if (officialId) {
-      const me = await db.prepare('SELECT pin FROM official WHERE id=?').get(officialId);
-      if (me.pin !== String(currentPin ?? '')) throw new UserError('Current PIN incorrect', 400);
-      if (!/^\d{4}$/.test(String(newPin ?? ''))) throw new UserError('PIN must be a 4-digit number');
-      const taken = await db.prepare('SELECT 1 FROM official WHERE competition_id=? AND pin=? AND id<>?').get(competitionId, String(newPin), officialId);
-      if (taken) throw new UserError('Choose a different PIN', 409);
-      await db.prepare('UPDATE official SET pin=? WHERE id=?').run(String(newPin), officialId);
+      throw new UserError('Ask the organizer for a new code', 400);
     } else {
       if (!(await security.verifyPin(db, currentPin))) throw new UserError('Current PIN incorrect', 400);
       await security.setChairmanPin(db, newPin);
@@ -1088,8 +1064,18 @@ async function createServer(rootDb, opts = {}) {
   }));
 
   app.post('/api/chairman/login', anyone, wrap(async (req, res) => {
-    const { comp, pin, official, forget } = await enterWithPin(req, 'chairman');
-    const asOfficial = official?.role === 'chairman' ? official : null;
+    const code = String(req.body.code ?? '').trim().toUpperCase();
+    const pin = String(req.body.pin ?? '').trim();
+    if (!code) throw new UserError('error_code_required');
+    if (!/^\d{4,8}$/.test(pin)) throw new UserError('error_invalid_pin', 401);
+    const forget = await security.countAttempt(rootDb, 'chairman', [
+      { key: `ip:${req.ip}`, max: 20 },
+      { key: `code:${code}`, max: 60 },
+    ]);
+    const comp = await rootDb.prepare('SELECT id, name FROM competition WHERE join_code=?').get(code);
+    if (!comp) throw new UserError('error_invalid_pin', 401);
+    const asOfficial = await rootDb.prepare(
+      "SELECT id, full_name FROM official WHERE competition_id=? AND pin=? AND role='chairman'").get(comp.id, pin);
     if (!asOfficial && !(await security.verifyPin(rootDb.forCompetition(comp.id), pin))) throw new UserError('error_invalid_pin', 401);
     await forget();
     const token = await security.issueSession(rootDb, { kind: 'chairman', competitionId: comp.id, officialId: asOfficial?.id });

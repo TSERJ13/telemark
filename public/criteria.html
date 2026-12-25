@@ -21,13 +21,13 @@ h1{font-size:22px;font-weight:800;margin-bottom:4px}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
 .btn{padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .btn:hover{border-color:var(--accent)}
-.btn.primary{background:var(--accent);color:#fff;border:none}
+.btn.primary{background:var(--paper);color:var(--on-light);border:none}
 .btn.ghost{background:transparent}
 .btn.danger{color:var(--danger);border-color:var(--danger)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{text-align:left;color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.05em;padding:8px 10px;border-bottom:1px solid var(--line)}
 td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
-tr:hover td{background:rgba(16, 27, 59, 0.02)}
+tr:hover td{background:rgba(255, 255, 255, 0.02)}
 .idx{color:var(--muted);font-family:var(--num);width:34px}
 input[type=text],input[type=number]{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-family:inherit;font-size:14px}
 input[type=number]{width:72px;font-family:var(--num);text-align:center}
@@ -43,6 +43,7 @@ input:focus{outline:none;border-color:var(--accent)}
 </style>
 <script src="/session.js" data-roles="organizer chairman"></script>
 <script>if (!TMSession.token()) location.replace('/');</script>
+<link rel="stylesheet" href="/pro.css" />
 </head>
 <body>
 <header>

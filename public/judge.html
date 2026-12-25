@@ -316,7 +316,7 @@ function pickJudge(){
       <form id="passcodeForm">
         <h1><label for="passcodeInput">${t('st_judge_title')}</label></h1>
         <p>${t('st_judge_hint')}</p>
-        <input type="text" class="bib-paper passcode-paper" id="passcodeInput" maxlength="16" required placeholder="ABC123-4567" autocapitalize="characters" autocomplete="off" spellcheck="false" />
+        <input type="text" class="bib-paper passcode-paper" id="passcodeInput" maxlength="9" required placeholder="123 456" inputmode="numeric" autocomplete="off" spellcheck="false" />
         <button class="confirm" id="passcodeSubmit">${t('st_enter')}</button>
         <div class="error" id="passcodeError" role="alert"></div>
       </form>
@@ -327,15 +327,15 @@ function pickJudge(){
   document.getElementById('passcodeForm').onsubmit = (e) => { e.preventDefault(); signIn(document.getElementById('passcodeInput').value); };
 }
 
-async function signIn(passcode){
+async function signIn(code){
   const btn=document.getElementById('passcodeSubmit');
   const err=document.getElementById('passcodeError');
   err.textContent='';
   btn.disabled=true;
   try{
-    const res=await fetch(getUrl('/api/judges/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({passcode})});
+    const res=await fetch(getUrl('/api/judges/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
     const data=await res.json();
-    if(!res.ok) throw new Error(['error_invalid_pin','error_code_required'].includes(data.error)?'error_invalid_passcode':data.error);
+    if(!res.ok) throw new Error(data.error);
     if (data.role === 'chairman') {
       TMSession.set('chairman', data.token);
       window.location.href = '/chairman.html';
@@ -940,15 +940,15 @@ function logout() {
 }
 
 async function boot() {
-  // Sign-in link from the printed QR code: #code=ABC123&pin=1234
+  // Sign-in link from the printed QR code: #code=482915
   const link = new URLSearchParams(location.hash.slice(1));
   if (translations[link.get('lang')]) setLanguage(link.get('lang'));
-  if (link.get('code') && /^\d{4}$/.test(link.get('pin') || '')) {
+  if (/^\d{6}$/.test(link.get('code') || '')) {
     history.replaceState({}, document.title, location.pathname);
     await TMSession.signOut('judge');
     pickJudge();
-    document.getElementById('passcodeInput').value = showPasscode(link.get('code') + link.get('pin'));
-    signIn(link.get('code') + link.get('pin'));
+    document.getElementById('passcodeInput').value = showPasscode(link.get('code'));
+    signIn(link.get('code'));
     return;
   }
 

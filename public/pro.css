@@ -1,0 +1,25 @@
+/* The advanced pages, in the same manner as the judge's screen: lines instead of boxes, white numbers. Loaded after each page's own styles. */
+header { border-bottom: 1px solid var(--line); }
+aside { background: none !important; }
+.top-nav { background: none !important; border: 0 !important; padding: 0 !important; gap: 4px; }
+.nav-btn { min-height: 44px; border: 0 !important; border-radius: 8px !important; box-shadow: none !important; font-size: 15px !important; }
+.nav-btn.active { background: var(--paper) !important; color: var(--on-light) !important; }
+.btn, .btn-primary { border-radius: 8px !important; box-shadow: none !important; }
+.btn:hover:not(:disabled) { transform: none; }
+.btn.ghost { border-color: var(--edge); }
+.round { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; margin-bottom: 12px; }
+.round-header { padding: 18px 0; }
+.round-header h3 { font-size: 22px; }
+.round-body { padding: 0 0 20px; }
+#tab-tournaments .round, details.round { padding: 20px 0; }
+.edit-box, .add-box, .card { box-shadow: none !important; border-radius: 10px !important; }
+.add-box { background: none !important; border: 0 !important; padding: 0 !important; }
+.edit-box { background: none !important; border-width: 1px 0 0 !important; border-radius: 0 !important; padding: 20px 0 !important; }
+.list-card, .cat > button, .switch-row { border-radius: 8px !important; background: none; }
+.list-card.active, .cat > button.active { background: var(--surface-active); border-color: var(--edge) !important; }
+.dbtn { border-radius: 8px; border-color: var(--edge); background: none; color: var(--ink); min-height: 48px; }
+.dbtn:hover { border-color: var(--ink); background: var(--surface-hover); }
+.card-badge, .couple-card-bib { display: inline-block; background: var(--paper) !important; color: var(--on-light) !important; border: 0 !important; border-radius: 3px; font: 800 22px/1 var(--bib) !important; padding: 6px 8px !important; min-width: 38px; text-align: center; white-space: nowrap; }
+.place { font-size: 24px; color: var(--ink); }
+td.bib { font: 800 26px/1 var(--bib) !important; color: var(--ink) !important; }
+h2 { font-size: 28px; }

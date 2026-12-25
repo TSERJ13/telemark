@@ -18,8 +18,8 @@ Object.assign(translations.en, {
   st_medal_III: 'Bronze',
   st_tagline: 'Dance competitions made simple',
   st_judge_title: 'I am a judge',
-  st_judge_hint: 'Enter the passcode the organizer gave you',
-  st_passcode: 'Passcode',
+  st_judge_hint: 'Enter the 6-digit code the organizer gave you',
+  st_passcode: 'Code',
   st_enter: 'Enter',
   st_host_title: 'I am running a tournament',
   st_host_hint: 'Create a tournament in two minutes. Judges mark on their own phones, and the places are counted for you.',
@@ -50,18 +50,18 @@ Object.assign(translations.en, {
   st_grading_hint: 'Everyone gets a grade from 1 to 3 (3 is the best). No places.',
   st_dancers: 'Dancers',
   st_dancers_hint: 'One per line. For a couple, write: Nino & George',
-  st_judges_hint: 'One name per line. Each gets a passcode. An odd number is best: 3 or 5.',
+  st_judges_hint: 'One name per line. Each gets a code. An odd number is best: 3 or 5.',
   st_need_name: 'Enter a name',
   st_need_dance: 'Choose at least one dance',
   st_need_dancers: 'Add at least one dancer',
   st_judges: 'Judges',
-  st_judges_empty: 'Add the judges. Each one gets a passcode.',
+  st_judges_empty: 'Add the judges. Each one gets a code.',
   st_add_judge: 'Add judges',
   st_add: 'Add',
   st_online: 'online',
   st_offline: 'not signed in',
   st_share: 'Share',
-  st_scan: 'Scan with the judge’s phone, or enter the passcode on {site}',
+  st_scan: 'Scan with the judge’s phone, or enter the code on {site}',
   st_invite: '{name}, you are a judge at “{tournament}”. Your sign-in link: {link}',
   st_remove_judge: 'Remove {name} from the judges? Their marks will be deleted.',
   st_categories: 'Categories',
@@ -109,7 +109,10 @@ Object.assign(translations.en, {
   st_mm: 'Musicality',
   st_ps: 'Partnering',
   st_cp: 'Choreography',
-  error_invalid_passcode: 'This passcode does not work. Check it with the organizer.',
+  error_passcode_expired: 'This tournament is over, so the code no longer works.',
+  st_new_code: 'New code',
+  st_new_code_ask: 'Make a new code? The old one stops working and the judge is signed out.',
+  error_invalid_passcode: 'This code does not work. Check it with the organizer.',
 });
 Object.assign(translations.ka, {
   st_j_confirm: 'დადასტურება',
@@ -130,8 +133,8 @@ Object.assign(translations.ka, {
   st_medal_III: 'ბრინჯაო',
   st_tagline: 'ცეკვის ტურნირი მარტივად',
   st_judge_title: 'მსაჯი ვარ',
-  st_judge_hint: 'ჩაწერეთ პასკოდი, რომელიც ორგანიზატორმა მოგცათ',
-  st_passcode: 'პასკოდი',
+  st_judge_hint: 'ჩაწერეთ კოდი, რომელიც ორგანიზატორმა მოგცათ',
+  st_passcode: 'კოდი',
   st_enter: 'შესვლა',
   st_host_title: 'ტურნირს ვატარებ',
   st_host_hint: 'შექმენით ტურნირი ორ წუთში. მსაჯები თავიანთი ტელეფონით აფასებენ, ადგილებს კი აპი თვითონ ითვლის.',
@@ -162,18 +165,18 @@ Object.assign(translations.ka, {
   st_grading_hint: 'ყველა იღებს შეფასებას 1-დან 3-მდე (3 საუკეთესოა). ადგილები არ არის.',
   st_dancers: 'მოცეკვავეები',
   st_dancers_hint: 'თითო ხაზზე თითო. წყვილი ასე დაწერეთ: ნინო & გიორგი',
-  st_judges_hint: 'თითო ხაზზე თითო სახელი. ყველა მიიღებს თავის პასკოდს. უმჯობესია კენტი რაოდენობა: 3 ან 5.',
+  st_judges_hint: 'თითო ხაზზე თითო სახელი. ყველა მიიღებს თავის კოდს. უმჯობესია კენტი რაოდენობა: 3 ან 5.',
   st_need_name: 'ჩაწერეთ სახელი',
   st_need_dance: 'აირჩიეთ ერთი ცეკვა მაინც',
   st_need_dancers: 'დაამატეთ ერთი მოცეკვავე მაინც',
   st_judges: 'მსაჯები',
-  st_judges_empty: 'დაამატეთ მსაჯები. თითოეული მიიღებს თავის პასკოდს.',
+  st_judges_empty: 'დაამატეთ მსაჯები. თითოეული მიიღებს თავის კოდს.',
   st_add_judge: 'მსაჯების დამატება',
   st_add: 'დამატება',
   st_online: 'შემოსულია',
   st_offline: 'ჯერ არ შემოსულა',
   st_share: 'გაზიარება',
-  st_scan: 'დაასკანერეთ მსაჯის ტელეფონით ან პასკოდი ჩაწერეთ საიტზე {site}',
+  st_scan: 'დაასკანერეთ მსაჯის ტელეფონით ან კოდი ჩაწერეთ საიტზე {site}',
   st_invite: '{name}, თქვენ ხართ მსაჯი ტურნირზე „{tournament}“. შესასვლელი ბმული: {link}',
   st_remove_judge: 'წავშალოთ მსაჯი {name}? მისი შეფასებებიც წაიშლება.',
   st_categories: 'კატეგორიები',
@@ -221,7 +224,10 @@ Object.assign(translations.ka, {
   st_mm: 'მუსიკალობა',
   st_ps: 'პარტნიორობა',
   st_cp: 'ქორეოგრაფია',
-  error_invalid_passcode: 'ეს პასკოდი არ მუშაობს. გადაამოწმეთ ორგანიზატორთან.',
+  error_passcode_expired: 'ტურნირი დასრულდა, კოდი აღარ მუშაობს.',
+  st_new_code: 'ახალი კოდი',
+  st_new_code_ask: 'შევქმნათ ახალი კოდი? ძველი აღარ იმუშავებს და მსაჯს თავიდან მოუწევს შესვლა.',
+  error_invalid_passcode: 'ეს კოდი არ მუშაობს. გადაამოწმეთ ორგანიზატორთან.',
 });
 Object.assign(translations.ru, {
   st_j_confirm: 'Подтвердить',
@@ -333,6 +339,9 @@ Object.assign(translations.ru, {
   st_mm: 'Музыкальность',
   st_ps: 'Партнёрство',
   st_cp: 'Хореография',
+  error_passcode_expired: 'Турнир закончился, код больше не действует.',
+  st_new_code: 'Новый код',
+  st_new_code_ask: 'Создать новый код? Старый перестанет работать, судье придётся войти заново.',
   error_invalid_passcode: 'Этот код не подходит. Уточните его у организатора.',
 });
 
@@ -351,8 +360,8 @@ window.danceName = (code) => ({
   W: 'Waltz', T: 'Tango', VW: 'Viennese Waltz', F: 'Foxtrot', Q: 'Quickstep',
   SB: 'Samba', CC: 'Cha Cha', RU: 'Rumba', PD: 'Paso Doble', JI: 'Jive',
 }[code] || code);
-/** 97UUJ54449 -> 97UUJ5-4449 */
-window.showPasscode = (p) => (p ? `${p.slice(0, 6)}-${p.slice(6)}` : '');
+/** 482915 -> 482 915 */
+window.showPasscode = (p) => (p ? `${p.slice(0, 3)} ${p.slice(3)}` : '');
 /** The link that signs a judge in. */
 window.judgeLink = (passcode, origin = location.origin) =>
-  `${origin}/judge.html#code=${passcode.slice(0, 6)}&pin=${passcode.slice(6)}&lang=${currentLang}`;
+  `${origin}/judge.html#code=${passcode}&lang=${currentLang}`;

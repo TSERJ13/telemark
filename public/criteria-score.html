@@ -25,14 +25,14 @@ select{padding:9px 12px;border-radius:10px;border:1px solid var(--line);backgrou
 select:focus{outline:none;border-color:var(--accent)}
 .tabs{display:flex;gap:8px;margin:6px 0 0}
 .tab{padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--muted);font-family:inherit;font-weight:700;font-size:13px;cursor:pointer}
-.tab.active{background:var(--accent);color:#fff;border-color:transparent}
+.tab.active{background:var(--paper);color:var(--on-light);border-color:transparent}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center}
 th{color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.04em;position:sticky;top:56px;background:var(--bg)}
 td.name{text-align:left}
 .num{font-family:var(--num)}
 .snum{font-family:var(--num);color:var(--accent);font-weight:700}
-tr:hover td{background:rgba(16, 27, 59, 0.02)}
+tr:hover td{background:rgba(255, 255, 255, 0.02)}
 input.score{width:56px;padding:7px 4px;border-radius:8px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-family:var(--num);font-size:14px;text-align:center}
 input.score:focus{outline:none;border-color:var(--accent)}
 input.score.saved{border-color:var(--ok);background:var(--ok-bg)}
@@ -50,9 +50,9 @@ input.score.saved{border-color:var(--ok);background:var(--ok-bg)}
 /* ── print protocol (hidden on screen, shown only when printing) ── */
 #printRoot{display:none}
 @media print{
-  body{background:#fff !important;color:#fff !important}
+  body{background:#fff !important;color:#101b3b !important}
   header,main,#toast{display:none !important}
-  #printRoot{display:block !important;color:#fff;font-family:var(--font);padding:0}
+  #printRoot{display:block !important;color:#101b3b;font-family:var(--font);padding:0}
   #printRoot h2{font-size:18px;margin:0 0 2px}
   #printRoot .meta{font-size:13px;color:#333;margin-bottom:14px}
   #printRoot table{width:100%;border-collapse:collapse;font-size:13px}
@@ -64,6 +64,7 @@ input.score.saved{border-color:var(--ok);background:var(--ok-bg)}
 </style>
 <script src="/session.js" data-roles="organizer chairman"></script>
 <script>if (!TMSession.token()) location.replace('/');</script>
+<link rel="stylesheet" href="/pro.css" />
 </head>
 <body>
 <header>

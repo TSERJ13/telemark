@@ -92,7 +92,7 @@
   // ── New tournament ────────────────────────────────────────────────────
   function showNew() {
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    main.innerHTML = `<h1>${h(t('st_create'))}</h1><form>
+    main.innerHTML = `<div class="narrow"><h1>${h(t('st_create'))}</h1><form>
       <section class="card"><h2 style="margin-bottom:16px">1. ${h(t('st_step_what'))}</h2>
         ${input('name', 'tournament_name', `placeholder="${h(t('st_name_example'))}"`)}
         <label class="field"><span>${h(t('event_date'))}</span><input type="date" name="date" value="${today}" /></label></section>
@@ -100,7 +100,7 @@
       <section class="card"><h2 style="margin-bottom:16px">3. ${h(t('st_step_judges'))}</h2>
         ${area('judges', 'st_judges', 'st_judges_hint', 3, '')}</section>
       <p class="error" role="alert"></p>
-      <button type="submit" class="btn main big" style="margin-top:16px">${h(t('st_create'))}</button></form>`;
+      <button type="submit" class="btn main big" style="margin-top:16px">${h(t('st_create'))}</button></form></div>`;
     onSubmit(main.querySelector('form'), async (f) => {
       const name = f.get('name').trim();
       if (!name) throw new Error(`${t('tournament_name')}: ${t('st_need_name')}`);
@@ -116,11 +116,11 @@
   async function showList() {
     const all = await api('/api/competitions');
     if (location.hash !== '#list') return;
-    main.innerHTML = `<h1>${h(t('st_tournaments'))}</h1>
+    main.innerHTML = `<div class="narrow"><h1>${h(t('st_tournaments'))}</h1>
       ${all.length ? '' : `<p class="muted" style="margin-top:8px">${h(t('st_none'))}</p>`}
-      <a class="btn main big" href="#new" style="margin-top:16px">${h(t('st_create'))}</a>
-      ${all.map((c) => `<div class="card row"><div><h3>${h(c.name)}</h3><p class="muted">${h(c.event_date || '')}</p></div>
-        <button class="btn" data-open="${c.id}">${h(t('st_open'))}</button></div>`).join('')}`;
+      <a class="btn main big" href="#new" style="margin:20px 0 32px">${h(t('st_create'))}</a>
+      ${all.map((c) => `<button class="tour" data-open="${c.id}"><span><h3>${h(c.name)}</h3><span class="muted">${h(c.event_date || '')}</span></span>
+        <span>${h(t('st_open'))}</span></button>`).join('')}</div>`;
     main.querySelectorAll('[data-open]').forEach((b) => {
       b.onclick = async () => {
         try {
@@ -134,8 +134,8 @@
 
   // ── The open tournament ───────────────────────────────────────────────
   const judgeRow = (j) => `<li>
-    <div><b>${h(j.letter || '')}</b> ${h(j.name)}<br><span class="state ${j.online ? 'on' : ''}">${h(t(j.online ? 'st_online' : 'st_offline'))}</span></div>
-    <div class="row" style="flex:none;gap:4px"><button class="btn" data-do="invite" data-id="${j.id}"><span class="code" style="font-size:16px">${showPasscode(j.passcode)}</span></button>
+    <div style="font-size:18px"><b>${h(j.letter || '')}</b> ${h(j.name)}<br><span class="state ${j.online ? 'on' : ''}">${h(t(j.online ? 'st_online' : 'st_offline'))}</span></div>
+    <div class="row" style="flex:none;gap:4px"><button class="bib-paper judge-code" data-do="invite" data-id="${j.id}">${showPasscode(j.passcode)}</button>
     <button class="btn x" data-do="drop-judge" data-id="${j.id}" aria-label="${h(`${t('delete')}: ${j.name}`)}">✕</button></div></li>`;
 
   function resultList(round) {
@@ -185,12 +185,12 @@
     return `<section class="card"><div class="row"><div>
         <h3>${h(c.name)}</h3><p class="muted">${h(c.dances.map(danceName).join(', '))}</p></div>
         <button class="btn x" data-do="drop-category" data-id="${c.id}" aria-label="${h(`${t('delete')}: ${c.name}`)}">✕</button></div>
-      <p class="state ${cls}" style="margin-top:8px">${h(t(status))}${running ? ` · ${h(roundName(round.kind))}` : ''}</p>
+      <p class="state ${cls}" style="margin-top:8px">${h(t(status))}${running ? `: ${h(roundName(round.kind))}` : ''}</p>
       ${body}
       <details data-key="dancers-${c.id}" ${opened.has(`dancers-${c.id}`) ? 'open' : ''}><summary>${h(tf('st_count', { n: c.dancers.length }))}</summary>
         <ul class="list" style="margin-top:0">${c.dancers.map((d) => `<li><span class="entry"><span class="num bib-paper">${d.start_number ?? ''}</span>${h(nameOf(d))}</span>
           ${round ? '' : `<button class="btn x" data-do="drop-dancer" data-id="${d.id}" aria-label="${h(`${t('delete')}: ${nameOf(d)}`)}">✕</button>`}</li>`).join('')}</ul>
-        ${round ? '' : `<button class="btn" style="margin-top:12px" data-do="add-dancers" data-id="${c.id}">+ ${h(t('st_add_dancers'))}</button>`}
+        ${round ? '' : `<button class="btn" style="margin-top:12px" data-do="add-dancers" data-id="${c.id}">${h(t('st_add_dancers'))}</button>`}
       </details></section>`;
   }
 
@@ -200,17 +200,16 @@
     const c = state.competition;
     const busy = state.categories.find((x) => x.rounds.length && x.rounds.at(-1).status !== 'closed');
     const html = `<h1>${h(c.name)}</h1><p class="muted">${h(c.event_date || '')}</p>
-      <section class="card"><h2>${h(t('st_judges'))}</h2>
+      <div class="board"><section class="people"><div class="card"><h2>${h(t('st_judges'))}</h2>
         ${state.judges.length ? `<ul class="list">${state.judges.map(judgeRow).join('')}</ul>` : `<p class="muted" style="margin-top:4px">${h(t('st_judges_empty'))}</p>`}
-        <button class="btn" style="margin-top:12px" data-do="add-judges">+ ${h(t('st_add_judge'))}</button></section>
-      <h2 class="section">${h(t('st_categories'))}</h2>
-      ${state.categories.map((x) => categoryCard(x, busy)).join('')}
-      <button class="btn big" style="margin-top:16px" data-do="add-category">+ ${h(t('st_add_category'))}</button>
-      <section class="card section"><label class="switch"><input type="checkbox" data-do="public" ${c.results_public ? 'checked' : ''} />
+        <button class="btn" style="margin-top:12px" data-do="add-judges">${h(t('st_add_judge'))}</button></div></section>
+      <section class="work">${state.categories.map((x) => categoryCard(x, busy)).join('')}
+        <button class="btn big" style="margin-top:16px" data-do="add-category">${h(t('st_add_category'))}</button>
+        <div class="card" style="margin-top:40px"><label class="switch"><input type="checkbox" data-do="public" ${c.results_public ? 'checked' : ''} />
         <span><b>${h(t('st_public'))}</b><br><span class="muted">${h(t('st_public_hint'))}</span></span></label>
         ${c.results_public ? `<div class="actions"><a class="btn" target="_blank" rel="noopener" href="${h(resultsUrl())}">${h(t('st_open'))}</a>
-          <button class="btn main" data-do="share-results">${h(t('st_share'))}</button></div>` : ''}</section>
-      <p style="text-align:center;margin-top:24px"><a class="btn link" href="/scrutineer.html">${h(t('st_advanced'))}</a></p>`;
+          <button class="btn main" data-do="share-results">${h(t('st_share'))}</button></div>` : ''}
+        <p style="margin-top:20px"><a class="btn link" style="padding-left:0" href="/scrutineer.html">${h(t('st_advanced'))}</a></p></div></section></div>`;
     if (html === shown && main.dataset.view === 'open') return;
     shown = html;
     main.dataset.view = 'open';
@@ -236,7 +235,7 @@
   function invite(j) {
     const site = new URL(TMSession.server()).host;
     const d = dialog(`<h2>${h(j.name)}</h2><p class="muted">${h(tf('st_scan', { site }))}</p><img alt="QR" width="260" height="260" hidden />
-      <span class="code" style="margin-top:16px">${showPasscode(j.passcode)}</span>
+      <div class="bib-paper judge-code">${showPasscode(j.passcode)}</div>
       <div class="actions"><button class="btn" data-close>${h(t('st_back'))}</button><button class="btn main" data-share>${h(t('st_share'))}</button></div>`);
     api(`/api/judges/${j.id}/qr?lang=${currentLang}`).then(({ src }) => {
       const img = d.querySelector('img');
@@ -299,7 +298,7 @@
       if (mine !== turn || (location.hash && location.hash !== '#')) return;
       state = next;
       if (state) render(); else location.replace('#list');
-    } catch (e) { if (!state) main.innerHTML = `<p class="muted">${h(e.message)}</p>`; }
+    } catch (e) { console.error(e); if (!state) main.innerHTML = `<p class="muted">${h(e.message)}</p>`; }
   }
 
   let socket = null;

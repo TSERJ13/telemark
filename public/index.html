@@ -23,7 +23,7 @@
     <form id="judgeForm">
       <h1 data-i18n="st_judge_title"></h1>
       <p data-i18n="st_judge_hint"></p>
-      <input type="text" class="bib-paper passcode-paper" id="passcode" placeholder="ABC123-4567" maxlength="16" required
+      <input type="text" class="bib-paper passcode-paper" id="passcode" placeholder="123 456" maxlength="9" inputmode="numeric" required
         autocapitalize="characters" autocomplete="off" spellcheck="false" />
       <button class="btn paper big" data-i18n="st_enter"></button>
       <p class="error" role="alert" id="judgeError"></p>
@@ -81,8 +81,8 @@
 
   $('judgeForm').onsubmit = (e) => {
     e.preventDefault();
-    const code = $('passcode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (!/^[A-Z0-9]{6}\d{4}$/.test(code)) { $('judgeError').textContent = t('error_invalid_passcode'); return; }
+    const code = $('passcode').value.replace(/\D/g, '');
+    if (!/^\d{6}$/.test(code)) { $('judgeError').textContent = t('error_invalid_passcode'); return; }
     location.href = judgeLink(code);
   };
 

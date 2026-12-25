@@ -116,7 +116,7 @@ async function state(db, comp, { isOnline, panelOf }) {
       id: comp.id, name: comp.name, event_date: comp.event_date, studio_mode: comp.studio_mode,
       results_public: comp.results_public, public_slug: comp.public_slug,
     },
-    judges: judges.map((j) => ({ id: j.id, name: j.full_name, letter: j.judge_letter, online: isOnline(j.id), passcode: j.pin ? `${comp.join_code}${j.pin}` : null })),
+    judges: judges.map((j) => ({ id: j.id, name: j.full_name, letter: j.judge_letter, online: isOnline(j.id), passcode: j.pin })),
     categories,
   };
 }
