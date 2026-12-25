@@ -19,8 +19,9 @@
   const slug = document.currentScript.dataset.public !== undefined
     ? new URLSearchParams(location.search).get('t') : null;
 
-  // The tablet app is served from the device and talks to a remote server.
-  const server = () => new URL(localStorage.getItem('telemark_server_url') || location.origin, location.origin);
+  // The phone app is served from the device and talks to a remote server.
+  const HOME = window.Capacitor ? 'https://telemark.one' : location.origin;
+  const server = () => new URL(localStorage.getItem('telemark_server_url') || HOME, location.origin);
   const role = () => (slug ? null : roles.find((r) => localStorage.getItem(KEYS[r])) || null);
   const token = () => { const r = role(); return r ? localStorage.getItem(KEYS[r]) : null; };
 
@@ -31,10 +32,11 @@
 
   const plainFetch = window.fetch.bind(window);
   window.fetch = async function (input, init = {}) {
-    const url = typeof input === 'string' ? new URL(input, location.href) : null;
+    let url = typeof input === 'string' ? new URL(input, location.href) : null;
     const ours = url && url.pathname.startsWith('/api/')
       && (url.origin === location.origin || url.origin === server().origin);
     if (!ours) return plainFetch(input, init);
+    if (url.origin === location.origin) url = new URL(url.pathname + url.search, server());
 
     const sent = token();
     const sentRole = role();
@@ -59,6 +61,7 @@
 
   window.TMSession = {
     slug, role, token,
+    server: () => server().origin,
     set(r, value) { localStorage.setItem(KEYS[r], value); },
     /** End the session here and on the server. */
     async signOut(r = role()) {

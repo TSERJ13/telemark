@@ -471,7 +471,8 @@ const translations = {
   }
 };
 
-let currentLang = localStorage.getItem('tm_lang') || 'en';
+let currentLang = localStorage.getItem('tm_lang')
+  || ['ka', 'ru'].find((l) => (navigator.language || '').toLowerCase().startsWith(l)) || 'en';
 
 window.setLanguage = function(lang) {
   if (!translations[lang]) lang = 'en';
@@ -600,6 +601,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   
   renderButtons();
-  document.body.appendChild(switcher);
+  // A page with a place for it shows the switcher there, not over its content
+  const slot = document.querySelector('[data-lang-slot]');
+  if (slot) {
+    switcher.style.position = 'absolute';
+    switcher.style.bottom = 'auto';
+    switcher.style.top = switcher.style.right = '0';
+    switcher.style.flexDirection = 'column';
+    slot.style.cssText = 'position:relative;width:54px;height:54px;flex:none';
+    slot.appendChild(switcher);
+  } else document.body.appendChild(switcher);
   updatePageTranslations();
 });

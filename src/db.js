@@ -188,6 +188,7 @@ function recallFor(kind, finalsCount = 6) {
 
 /** Given entry count and finals_count, return the first round kind + recallCount */
 function firstRoundKind(entryCount, finalsCount = 6) {
+  if (entryCount <= finalsCount) return { kind: 'final', recallCount: null };
   for (const step of ROUND_LADDER) {
     if (entryCount >= step.minCouples) {
       return { kind: step.kind, recallCount: recallFor(step.kind, finalsCount) };

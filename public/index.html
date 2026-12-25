@@ -1,295 +1,120 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <script>
-    if (window.Capacitor) {
-      window.location.replace('/judge.html');
-    }
-  </script>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Telemark · Scrutineering System</title>
-  <link rel="icon" type="image/png" href="/logo_telemark.png" />
-  <link rel="apple-touch-icon" href="/logo_telemark.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg: #09080d;
-      --surface: rgba(19, 17, 26, 0.7);
-      --surface2: rgba(28, 25, 38, 0.85);
-      --ink: #ece9f0;
-      --muted: #8d899a;
-      --line: rgba(255, 255, 255, 0.08);
-      --accent: #00e5ff;
-      --accent-glow: rgba(0, 229, 255, 0.15);
-      --danger: #ff5252;
-      --danger-bg: rgba(255, 82, 82, 0.1);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: 'Outfit', sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-    }
-
-    
-    .container {
-      position: relative;
-      z-index: 10;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 32px;
-      width: 100%;
-      max-width: 440px;
-      padding: 24px;
-    }
-
-    .brand {
-      text-align: center;
-      animation: fadeInDown 0.8s ease-out;
-    }
-    .logo {
-      font-weight: 800;
-      font-size: 48px;
-      letter-spacing: -0.04em;
-      color: #fff;
-      display: inline-block;
-      margin-bottom: 8px;
-    }
-    .logo b { color: var(--accent); }
-    .tagline {
-      font-size: 16px;
-      color: var(--muted);
-      font-weight: 400;
-    }
-
-    .login-box {
-      background: rgba(19, 17, 26, 0.6);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 24px;
-      padding: 40px;
-      width: 100%;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255,255,255,0.05);
-      animation: fadeInUp 0.8s ease-out 0.2s both;
-    }
-
-    h1 {
-      font-size: 24px;
-      font-weight: 600;
-      margin: 0 0 24px 0;
-      text-align: center;
-    }
-
-    .input-group {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-bottom: 20px;
-    }
-    .input-group label {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-left: 4px;
-    }
-    .input-group input {
-      background: rgba(0, 0, 0, 0.2);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 12px;
-      padding: 14px 16px;
-      font-size: 16px;
-      color: #fff;
-      font-family: inherit;
-      outline: none;
-      transition: all 0.2s;
-    }
-    .input-group input:focus {
-      border-color: var(--accent);
-      background: rgba(0, 229, 255, 0.05);
-      box-shadow: 0 0 0 4px rgba(0, 229, 255, 0.1);
-    }
-
-    .btn {
-      width: 100%;
-      background: var(--accent);
-      color: #000;
-      border: none;
-      padding: 14px;
-      border-radius: 12px;
-      font-size: 16px;
-      font-weight: 700;
-      font-family: inherit;
-      cursor: pointer;
-      transition: all 0.2s;
-      box-shadow: 0 4px 16px var(--accent-glow);
-      margin-top: 8px;
-    }
-    .btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px rgba(0, 229, 255, 0.4);
-    }
-    .btn:active {
-      transform: translateY(0);
-    }
-
-    .error-box {
-      background: var(--danger-bg);
-      border: 1px solid rgba(255, 82, 82, 0.3);
-      color: var(--danger);
-      padding: 12px 16px;
-      border-radius: 10px;
-      font-size: 14px;
-      margin-bottom: 20px;
-      display: none;
-      font-weight: 500;
-    }
-
-    [hidden] { display: none !important; }
-
-    .license-info {
-      text-align: center;
-      margin-top: 24px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-    .license-info a {
-      color: var(--accent);
-      text-decoration: none;
-      font-weight: 500;
-    }
-    .license-info a:hover {
-      text-decoration: underline;
-    }
-
-    @keyframes fadeInUp {
-      from { opacity: 0; transform: translateY(20px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes fadeInDown {
-      from { opacity: 0; transform: translateY(-20px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .judge-link {
-      margin-top: 32px;
-      font-size: 14px;
-      color: var(--muted);
-      animation: fadeInUp 0.8s ease-out 0.4s both;
-    }
-    .judge-link a {
-      color: #fff;
-      text-decoration: none;
-      font-weight: 600;
-      padding: 8px 16px;
-      background: rgba(255, 255, 255, 0.05);
-      border-radius: 20px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      transition: all 0.2s;
-    }
-    .judge-link a:hover {
-      background: rgba(255, 255, 255, 0.1);
-    }
-  </style>
-  <script src="/ui.js"></script>
-  <script src="/i18n.js"></script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Telemark Judging</title>
+<meta name="description" content="Run a dance competition: create it, judge it on phones, see the results." />
+<link rel="icon" type="image/png" href="/logo_telemark.png" />
+<link rel="apple-touch-icon" href="/logo_telemark.png" />
+<link rel="manifest" href="/manifest.json" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/studio.css" />
+<script src="/ui.js"></script>
+<script src="/i18n.js"></script>
+<script src="/studio-i18n.js"></script>
 <script src="/session.js" data-roles="organizer"></script>
 </head>
 <body>
-  <div class="container">
-    <div class="brand">
-      <div class="logo">tele<b>mark</b></div>
-      <div class="tagline">Scrutineering Software</div>
+<main class="start">
+  <div class="row">
+    <div>
+      <div class="logo">tele<b>mark</b> <span>judging</span></div>
+      <p class="muted" data-i18n="st_tagline"></p>
     </div>
-
-    <form class="login-box" id="loginForm">
-      <h1 id="formTitle"></h1>
-
-      <div class="error-box" id="errorBox"></div>
-
-      <div class="input-group" id="nameGroup" hidden>
-        <label for="displayName" data-i18n="your_name">Your name</label>
-        <input type="text" id="displayName" autocomplete="name" maxlength="120" />
-      </div>
-
-      <div class="input-group">
-        <label for="email" data-i18n="email">Email</label>
-        <input type="email" id="email" required autocomplete="username" />
-      </div>
-
-      <div class="input-group">
-        <label for="password" data-i18n="password">Password</label>
-        <input type="password" id="password" required />
-      </div>
-
-      <button type="submit" class="btn" id="submitBtn"></button>
-
-      <div class="license-info">
-        <span id="switchText"></span> <a href="#" id="switchLink"></a>
-      </div>
-    </form>
-
-    <div class="judge-link">
-      <a href="/judge.html" data-i18n="judge_tablet_link">Go to Adjudicator Tablet →</a>
-    </div>
+    <div data-lang-slot></div>
   </div>
 
-  <script>
-    if (TMSession.token()) location.replace('/scrutineer.html');
+  <div id="home">
+    <form class="card" id="judgeForm">
+      <h2 data-i18n="st_judge_title"></h2>
+      <p class="muted" data-i18n="st_judge_hint"></p>
+      <input type="text" class="passcode" id="passcode" placeholder="ABC123-4567" maxlength="16" required
+        autocapitalize="characters" autocomplete="off" spellcheck="false" data-label="st_passcode" />
+      <p class="error" role="alert" id="judgeError"></p>
+      <button class="btn judge big" style="margin-top:12px" data-i18n="st_enter"></button>
+    </form>
 
-    const $ = (id) => document.getElementById(id);
-    let registering = location.hash === '#register';
+    <section class="card">
+      <h2 data-i18n="st_host_title"></h2>
+      <p class="muted" data-i18n="st_host_hint"></p>
+      <button class="btn main big" style="margin-top:16px" id="createBtn" data-i18n="st_create"></button>
+      <button class="btn link" style="width:100%;margin-top:8px" id="loginBtn" data-i18n="st_have_account"></button>
+    </section>
+  </div>
 
-    function showForm() {
-      $('formTitle').textContent = t(registering ? 'create_account' : 'organizer_login');
-      $('submitBtn').textContent = t(registering ? 'create_account' : 'log_in');
-      $('switchText').textContent = t(registering ? 'have_account' : 'no_account');
-      $('switchLink').textContent = t(registering ? 'log_in' : 'create_account');
-      $('nameGroup').hidden = !registering;
-      $('password').autocomplete = registering ? 'new-password' : 'current-password';
-      $('password').minLength = registering ? 10 : 0;
-      $('password').placeholder = registering ? t('password_rule') : '';
-      $('errorBox').style.display = 'none';
+  <form class="card" id="accountForm" hidden>
+    <h2 id="formTitle"></h2>
+    <label class="field" id="nameField" style="margin-top:16px"><span data-i18n="your_name"></span>
+      <input type="text" id="displayName" autocomplete="name" maxlength="120" /></label>
+    <label class="field"><span data-i18n="email"></span>
+      <input type="email" id="email" required autocomplete="username" /></label>
+    <label class="field"><span data-i18n="password"></span>
+      <input type="password" id="password" required /></label>
+    <p class="error" role="alert" id="accountError"></p>
+    <button class="btn main big" style="margin-top:20px" id="submitBtn"></button>
+    <button type="button" class="btn link" style="width:100%;margin-top:8px" id="switchBtn"></button>
+    <button type="button" class="btn link" style="width:100%" id="backBtn" data-i18n="st_back"></button>
+  </form>
+</main>
+
+<script>
+  if (TMSession.token()) location.replace('/studio.html');
+  const $ = (id) => document.getElementById(id);
+  let registering = true;
+
+  function show() {
+    const account = ['#register', '#login'].includes(location.hash);
+    registering = location.hash !== '#login';
+    $('home').hidden = account;
+    $('accountForm').hidden = !account;
+    $('formTitle').textContent = $('submitBtn').textContent = t(registering ? 'create_account' : 'log_in');
+    $('switchBtn').textContent = t(registering ? 'st_have_account' : 'create_account');
+    $('nameField').hidden = !registering;
+    $('password').autocomplete = registering ? 'new-password' : 'current-password';
+    $('password').minLength = registering ? 10 : 0;
+    $('password').placeholder = registering ? t('password_rule') : '';
+    $('passcode').setAttribute('aria-label', t('st_passcode'));
+    $('accountError').textContent = '';
+  }
+  $('createBtn').onclick = () => { location.hash = 'register'; };
+  $('loginBtn').onclick = () => { location.hash = 'login'; };
+  $('switchBtn').onclick = () => { location.hash = registering ? 'login' : 'register'; };
+  $('backBtn').onclick = () => { location.hash = ''; };
+  window.addEventListener('hashchange', show);
+  window.addEventListener('languageChanged', show);
+  show();
+
+  $('judgeForm').onsubmit = (e) => {
+    e.preventDefault();
+    const code = $('passcode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^[A-Z0-9]{6}\d{4}$/.test(code)) { $('judgeError').textContent = t('error_invalid_passcode'); return; }
+    location.href = judgeLink(code);
+  };
+
+  $('accountForm').onsubmit = async (e) => {
+    e.preventDefault();
+    $('submitBtn').disabled = true;
+    $('accountError').textContent = '';
+    try {
+      const res = await fetch(registering ? '/api/auth/register' : '/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: $('email').value, password: $('password').value, display_name: $('displayName').value }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Login failed');
+      TMSession.set('organizer', data.token);
+      localStorage.setItem('telemark_scrutineer_email', data.email);
+      location.href = '/studio.html';
+    } catch (error) {
+      $('accountError').textContent = error.message;
+      $('submitBtn').disabled = false;
     }
-    $('switchLink').onclick = (e) => { e.preventDefault(); registering = !registering; showForm(); };
-    window.addEventListener('languageChanged', showForm);
-    showForm();
-
-    $('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = $('submitBtn');
-      btn.disabled = true;
-      $('errorBox').style.display = 'none';
-      try {
-        const res = await fetch(registering ? '/api/auth/register' : '/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: $('email').value, password: $('password').value, display_name: $('displayName').value }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Login failed');
-        TMSession.set('organizer', data.token);
-        localStorage.setItem('telemark_scrutineer_email', data.email);
-        location.href = '/scrutineer.html';
-      } catch (error) {
-        $('errorBox').textContent = error.message;
-        $('errorBox').style.display = 'block';
-        btn.disabled = false;
-      }
-    });
-  </script>
+  };
+  if ('serviceWorker' in navigator && !window.Capacitor) navigator.serviceWorker.register('/sw.js').catch(() => {});
+</script>
 </body>
 </html>

@@ -389,6 +389,7 @@
 </style>
   <script src="/ui.js"></script>
   <script src="/i18n.js"></script>
+<script src="/studio-i18n.js"></script>
 <script src="/session.js" data-roles="organizer chairman"></script>
 <script>if (!TMSession.token()) location.replace('/');</script>
 </head>
@@ -420,6 +421,7 @@
   </div>
   <span class="sp"></span>
   <span id="compname" style="color:var(--muted);font-size:13px;margin-right:8px;font-weight:700"></span>
+  <a class="btn ghost" id="simpleMode" href="/studio.html" style="padding:6px 12px;font-size:12px;border-radius:6px;margin-right:8px;border-color:var(--line);text-decoration:none" data-i18n="st_simple"></a>
   <button class="btn ghost" style="padding:6px 12px;font-size:12px;border-radius:6px;margin-right:8px;border-color:var(--line)" onclick="logout()" data-i18n="logout">Logout</button>
   <a href="/settings.html" title="Settings" style="color:var(--muted);text-decoration:none;font-size:18px;padding:4px 6px;border-radius:6px;transition:.2s" onmouseover="this.style.color='var(--ink)'" onmouseout="this.style.color='var(--muted)'">⚙</a>
   <span class="dot" id="conn"></span>

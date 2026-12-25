@@ -12,6 +12,7 @@ const DANCES = ['W', 'T', 'VW', 'F', 'Q', 'SB', 'CC', 'RU', 'PD', 'JI'];
 const DANCE_ALIAS = { SW: 'W', SF: 'F', S: 'SB', CH: 'CC', R: 'RU', J: 'JI' };
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes (0/O, 1/I/L)
+const JOIN_CODE_LENGTH = 6;
 const randomCode = (n) => Array.from({ length: n }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
 
 const text = (v, max = 200) => String(v ?? '').trim().slice(0, max) || null;
@@ -59,7 +60,7 @@ function competitionFields(b) {
 async function createCompetition(db, organizerId, body) {
   const f = competitionFields(body);
   for (let i = 0; i < 5; i++) {
-    const joinCode = randomCode(6);
+    const joinCode = randomCode(JOIN_CODE_LENGTH);
     const { id } = await db.prepare(
       `INSERT INTO competition (organizer_id, src_id, name, event_date, location, organizer_names, join_code, public_slug)
        VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id`
@@ -123,6 +124,6 @@ async function updateCategory(db, catId, body) {
 const isRoundKind = (kind) => ROUND_LADDER.some((s) => s.kind === kind);
 
 module.exports = {
-  JUDGING_SYSTEMS, parseDances, dancesOf, integer, finalsCount, text, isRoundKind,
+  JOIN_CODE_LENGTH, JUDGING_SYSTEMS, parseDances, dancesOf, integer, finalsCount, text, isRoundKind,
   createCompetition, updateCompetition, createCategory, updateCategory,
 };

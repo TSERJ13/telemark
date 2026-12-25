@@ -31,8 +31,8 @@ const dateTime = (d) => new Date(d).toISOString().slice(0, 16).replace('T', ' ')
  * Login QR for a judge, drawn here so PINs never reach an outside service. The
  * code and PIN sit after "#", which browsers do not send to servers or logs.
  */
-const loginQr = (origin, c, pin) =>
-  QRCode.toDataURL(`${origin}/judge.html#code=${encodeURIComponent(c.join_code)}&pin=${encodeURIComponent(pin)}`, { margin: 1, width: 200 });
+const loginQr = (origin, c, pin, lang) =>
+  QRCode.toDataURL(`${origin}/judge.html#code=${encodeURIComponent(c.join_code)}&pin=${encodeURIComponent(pin)}${['en', 'ka', 'ru'].includes(lang) ? `&lang=${lang}` : ''}`, { margin: 1, width: 200 });
 
 async function comp(db) { return (await getActiveCompetition(db)) || {}; }
 

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Telemark Judging</title>
+<link rel="icon" type="image/png" href="/logo_telemark.png" />
+<link rel="apple-touch-icon" href="/logo_telemark.png" />
+<link rel="manifest" href="/manifest.json" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/studio.css" />
+<script src="/ui.js"></script>
+<script src="/i18n.js"></script>
+<script src="/studio-i18n.js"></script>
+<script src="/session.js" data-roles="organizer"></script>
+<script>if (!TMSession.token()) location.replace('/');</script>
+</head>
+<body>
+<header class="bar">
+  <a class="logo" href="#">tele<b>mark</b></a>
+  <nav>
+    <a class="btn link" href="#list" data-i18n="st_tournaments"></a>
+    <button class="btn link" id="signOut" data-i18n="st_sign_out"></button>
+    <span data-lang-slot></span>
+  </nav>
+</header>
+<main id="main"></main>
+<script src="/studio.js"></script>
+</body>
+</html>

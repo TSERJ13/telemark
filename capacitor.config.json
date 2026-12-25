@@ -7,7 +7,7 @@
     "allowMixedContent": true,
     "captureInput": true,
     "webContentsDebuggingEnabled": false,
-    "startPage": "judge.html"
+    "startPage": "index.html"
   },
   "server": {
     "cleartext": true,

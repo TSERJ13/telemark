@@ -20,12 +20,21 @@ are described in `.env.example`.
 `TEST_DATABASE_URL` runs the tests against a real Postgres. It empties the
 `telemark` schema there, so never point it at a database you need.
 
-## A tournament, step by step
+## A studio tournament (the simple way)
 
-1. **Organizer** registers on `/`, creates a tournament, categories, couples and judges.
+1. The organizer registers on `/` and fills in one form: name, category, dances, dancers, judges.
+2. Each judge gets a passcode such as `97UUJ5-4449` (join code and PIN), to type on `/` or to open from a link or QR code.
+3. On `/studio.html` every category has one button for its next step: start, count, next round, results.
+   Judges only mark and confirm; there is no signing, and they stay signed in between rounds.
+4. The system is chosen per category: `skating` (places), `js3.0` (points) or `grading` (festival).
+
+One category runs at a time. `/scrutineer.html` ("Advanced mode") opens the same tournament with every setting.
+
+## A large tournament, step by step
+
+1. **Organizer** registers on `/`, opens "Advanced mode", creates a tournament, categories, couples and judges.
 2. The categories are confirmed (by the chairman, or by the organizer when asked) and numbers are generated.
-3. **Judges** open `/judge.html` and enter the tournament code and their 4-digit PIN, or scan their printed QR code.
-   A judge can sign in once a dance of their category is open.
+3. **Judges** open `/judge.html` and enter their passcode, or scan their printed QR code.
 4. The scrutineer starts the round and opens each dance; judges mark, confirm and sign.
 5. Recall, next round, final. The **chairman** (`/chairman.html`, tournament code and PIN) follows and decides ties.
 6. With "Public results" on, anyone with the link sees `/results.html?t=...`.
@@ -51,6 +60,7 @@ src/server.js        REST, access checks, WebSocket
 src/db.js            Postgres / embedded Postgres, transactions, audit
 src/core/
   tournament.js      tournaments and categories
+  studio.js          the simple mode
   security.js        accounts, sessions, PINs, lock
   skating.js         rules 1-11 (final, multi-dance, recall)
   numbering.js       start numbers

@@ -20,6 +20,7 @@ const officials  = require('./core/officials');
 const tournament = require('./core/tournament');
 const printouts  = require('./core/printouts');
 const { exportCompetition } = require('./core/backup');
+const studio = require('./core/studio');
 const { UserError } = require('./core/errors');
 const { createSupabase } = require('./sync/supabaseClient');
 const { pushResults }    = require('./sync/push');
@@ -348,25 +349,29 @@ async function createServer(rootDb, opts = {}) {
   app.get('/api/competition', anyone, wrap(async (req, res, db) => {
     const comp = await getActiveCompetition(db);
     if (!comp) return res.json(null);
-    const { id, name, event_date, location, organizer_names, is_locked, language, results_public } = comp;
-    const out = { id, name, event_date, location, organizer_names, is_locked, language, results_public };
+    const { id, name, event_date, location, organizer_names, is_locked, language, results_public, studio_mode } = comp;
+    const out = { id, name, event_date, location, organizer_names, is_locked, language, results_public, studio_mode };
     if (STAFF.includes(req.session.kind)) Object.assign(out, { join_code: comp.join_code, public_slug: comp.public_slug });
     res.json(out);
   }));
 
   app.get('/api/competitions', organizer, wrap(async (req, res, db) => {
     res.json(await db.prepare(
-      `SELECT id, src_id, name, event_date, location, is_locked, organizer_id=? AS is_owner FROM competition
+      `SELECT id, src_id, name, event_date, location, is_locked, studio_mode, organizer_id=? AS is_owner FROM competition
        WHERE organizer_id=? OR id IN (
          SELECT competition_id FROM competition_member WHERE organizer_id=? AND role IN ('admin','scrutineer'))
        ORDER BY event_date DESC NULLS LAST, id DESC`
     ).all(req.session.organizerId, req.session.organizerId, req.session.organizerId));
   }));
 
+  async function requireRoomForTournament(organizerId) {
+    const { n } = await rootDb.prepare('SELECT COUNT(*) n FROM competition WHERE organizer_id=?').get(organizerId);
+    if (n >= 200) throw new UserError('Too many tournaments on this account');
+  }
+
   /** Create a tournament and open it. */
   app.post('/api/competitions', organizer, wrap(async (req, res, db) => {
-    const { n } = await db.prepare('SELECT COUNT(*) n FROM competition WHERE organizer_id=?').get(req.session.organizerId);
-    if (n >= 200) throw new UserError('Too many tournaments on this account');
+    await requireRoomForTournament(req.session.organizerId);
     const { src_id, ...fields } = req.body;
     const created = await tournament.createCompetition(db, req.session.organizerId, fields);
     await security.openTournament(db, req.session, created.id);
@@ -432,8 +437,13 @@ async function createServer(rootDb, opts = {}) {
    * limited per device address and per tournament, because PINs are short.
    */
   async function enterWithPin(req, scope) {
-    const code = String(req.body.code ?? '').trim().toUpperCase();
-    const pin = String(req.body.pin ?? '').trim();
+    let code = String(req.body.code ?? '').trim().toUpperCase();
+    let pin = String(req.body.pin ?? '').trim();
+    if (req.body.passcode != null) { // tournament code and PIN in one, e.g. 97UUJ5-4449
+      const passcode = String(req.body.passcode).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      code = passcode.slice(0, tournament.JOIN_CODE_LENGTH);
+      pin = passcode.slice(tournament.JOIN_CODE_LENGTH);
+    }
     if (!code) throw new UserError('error_code_required');
     if (!/^\d{4,8}$/.test(pin)) throw new UserError('error_invalid_pin', 401);
     const forget = await security.countAttempt(rootDb, scope, [
@@ -492,19 +502,6 @@ async function createServer(rootDb, opts = {}) {
     const { comp, official, forget } = await enterWithPin(req, 'judge');
     if (!official) throw new UserError('error_invalid_pin', 401);
     await forget();
-    const db = rootDb.forCompetition(comp.id);
-
-    // Check if this judge is assigned to the currently active category
-    if (official.role === 'judge') {
-      const activeRound = await roundOnFloor(db);
-      if (!activeRound) throw new UserError('error_no_active_categories', 403);
-
-      const assigned = await db.prepare('SELECT official_id FROM category_judge WHERE category_id=?').all(activeRound.category_id);
-      if (assigned.length > 0 && !assigned.some(a => a.official_id === official.id)) {
-        throw new UserError('error_not_scheduled', 403);
-      }
-    }
-
     const kind = official.role === 'chairman' ? 'chairman' : 'judge';
     const token = await security.issueSession(rootDb, { kind, competitionId: comp.id, officialId: official.id });
     if (kind === 'chairman') setSessionCookie(req, res, kind, token);
@@ -516,7 +513,7 @@ async function createServer(rootDb, opts = {}) {
   app.get('/api/judges/:judgeId/qr', staff, wrap(async (req, res, db) => {
     const { pin } = await db.prepare('SELECT pin FROM official WHERE id=?').get(+req.params.judgeId);
     if (!pin) throw new UserError('This judge has no PIN yet', 404);
-    res.json({ src: await printouts.loginQr(originOf(req), await getActiveCompetition(db), pin) });
+    res.json({ src: await printouts.loginQr(originOf(req), await getActiveCompetition(db), pin, req.query.lang) });
   }));
 
   app.delete('/api/judges/:judgeId', staff, wrap(async (req, res, db) => {
@@ -1567,39 +1564,37 @@ async function createServer(rootDb, opts = {}) {
     res.json({ ok: true });
   }));
 
-  app.post('/api/scrutineer/category/:catId/init-round', staff, wrap(async (req, res, db) => {
-    const catId = +req.params.catId;
-    const { judgesLimit, starCouplesEnabled } = req.body;
+  /** Create and draw the first round of a confirmed, numbered category. */
+  async function startFirstRound(db, catId, { judgesLimit, starCouplesEnabled } = {}) {
     const cat = await db.prepare('SELECT * FROM category WHERE id=?').get(catId);
-    if (!cat) return res.status(404).json({ error: 'Category not found. Please refresh the page.' });
+    if (!cat.chairman_confirmed) throw new UserError('This category has not been confirmed by the chairman yet.');
 
-    if (!cat.chairman_confirmed)
-      return res.status(400).json({ error: 'This category has not been confirmed by the chairman yet.' });
+    const { n, unnumbered } = await db.prepare(
+      "SELECT COUNT(*) n, COUNT(*) FILTER (WHERE start_number IS NULL) unnumbered FROM entry WHERE category_id=? AND status<>'withdrawn'"
+    ).get(catId);
+    if (!n) throw new UserError('No active entries in this category.');
+    if (unnumbered) throw new UserError('Start numbers not yet generated for this category.');
+    if (await db.prepare('SELECT 1 FROM round WHERE category_id=? LIMIT 1').get(catId)) {
+      throw new UserError('Round already initialised for this category.', 409);
+    }
 
-    const entriesCount = (await db.prepare("SELECT COUNT(*) n FROM entry WHERE category_id=? AND status!='withdrawn'").get(catId)).n;
-    if (entriesCount === 0) return res.status(400).json({ error: 'No active entries in this category.' });
-
-    const missingNumbers = (await db.prepare('SELECT COUNT(*) n FROM entry WHERE category_id=? AND start_number IS NULL AND status<>\'withdrawn\'').get(catId)).n;
-    if (missingNumbers > 0) return res.status(400).json({ error: 'Start numbers not yet generated for this category.' });
-
-    // Check no round already exists
-    const existingRound = await db.prepare('SELECT id FROM round WHERE category_id=? ORDER BY ordinal DESC LIMIT 1').get(catId);
-    if (existingRound) return res.status(409).json({ error: 'Round already initialised for this category.', roundId: existingRound.id });
-
-    const finalDances = tournament.dancesOf(cat);
+    const dances = tournament.dancesOf(cat);
     const finalsCount = cat.finals_count || 6;
     const { kind, recallCount } = cat.judging_system === 'grading' ? { kind: 'grading', recallCount: null }
       : cat.first_round_kind
         ? { kind: cat.first_round_kind, recallCount: recallFor(cat.first_round_kind, finalsCount) }
-        : firstRoundKind(entriesCount, finalsCount);
-    const drawMode = kind === 'final' || kind === 'grading' ? 'fixed_heats' : 'random_all_same';
-
+        : firstRoundKind(n, finalsCount);
     const round = await startRound(db, catId, {
-      ordinal: 1, kind, dances: finalDances, recallCount, drawMode,
+      ordinal: 1, kind, dances, recallCount,
+      drawMode: kind === 'final' || kind === 'grading' ? 'fixed_heats' : 'random_all_same',
       starCouplesEnabled: !!starCouplesEnabled,
       judgesLimit: tournament.integer(judgesLimit, { min: 1, max: 99, name: 'Number of judges', fallback: null }),
     });
-    res.json({ ok: true, roundId: round.id, kind: roundLabel(kind), dances: finalDances, numHeats: round.numHeats });
+    return { roundId: round.id, kind: roundLabel(kind), dances, numHeats: round.numHeats };
+  }
+
+  app.post('/api/scrutineer/category/:catId/init-round', staff, wrap(async (req, res, db) => {
+    res.json({ ok: true, ...await startFirstRound(db, +req.params.catId, req.body) });
   }));
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -1730,8 +1725,9 @@ async function createServer(rootDb, opts = {}) {
     res.json({ ok: true });
   }));
 
-  app.post('/api/scrutineer/round/:rid/next-round', staff, wrap(async (req, res, db) => {
-    const prev = await db.prepare('SELECT * FROM round WHERE id=?').get(+req.params.rid);
+  /** Create and draw the round after a closed one, with the recalled couples. */
+  async function startNextRound(db, roundId) {
+    const prev = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
     if (prev.status !== 'closed') throw new UserError('Round must be closed before creating the next one.');
     if (['final', 'grading'].includes(prev.kind)) throw new UserError('This was the last round.');
 
@@ -1753,7 +1749,11 @@ async function createServer(rootDb, opts = {}) {
       starCouplesEnabled: prev.star_couples_enabled === 1,
       judgesLimit: prev.active_judges_limit,
     });
-    res.json({ ok: true, roundId: round.id, kind: roundLabel(kind), recalledCount: couples, numHeats: round.numHeats });
+    return { roundId: round.id, kind: roundLabel(kind), recalledCount: couples, numHeats: round.numHeats };
+  }
+
+  app.post('/api/scrutineer/round/:rid/next-round', staff, wrap(async (req, res, db) => {
+    res.json({ ok: true, ...await startNextRound(db, +req.params.rid) });
   }));
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -1826,7 +1826,7 @@ async function createServer(rootDb, opts = {}) {
     if (!comp) return res.json({ activeRoundId: null });
 
     const activeRound = await roundOnFloor(db);
-    if (!activeRound) return res.json({ activeRoundId: null });
+    if (!activeRound) return res.json({ activeRoundId: null, studioMode: comp.studio_mode });
 
     const assigned = await db.prepare('SELECT official_id FROM category_judge WHERE category_id=?').all(activeRound.category_id);
     if (assigned.length > 0 && !assigned.some(a => a.official_id === oid))
@@ -1846,6 +1846,7 @@ async function createServer(rootDb, opts = {}) {
       kind: roundLabel(activeRound.kind),
       isFinal: activeRound.kind === 'final',
       locked: await security.isLocked(db),
+      studioMode: comp.studio_mode,
       dances
     });
   }));
@@ -1922,19 +1923,115 @@ async function createServer(rootDb, opts = {}) {
     res.json({ ok: true });
   }));
 
-  app.post('/api/scrutineer/dance/:rdid/open', staff, wrap(async (req, res, db) => {
-    const rd = await db.prepare('SELECT id, dance_code, round_id FROM round_dance WHERE id=?').get(+req.params.rdid);
-    if (!rd) return res.status(404).json({ error: 'round_dance not found' });
+  /** Let the tablets mark the round of this dance. */
+  async function openDance(db, roundDanceId) {
+    const rd = await db.prepare('SELECT id, dance_code, round_id FROM round_dance WHERE id=?').get(roundDanceId);
     const opened = await db.prepare("UPDATE round SET status='judging', opened_at=now() WHERE id=? AND status<>'closed'").run(rd.round_id);
     if (!opened.changes) throw new UserError('This round is closed.', 409);
     broadcast(db, 'dance:open', { roundDanceId: rd.id, dance: rd.dance_code });
-    res.json({ ok: true, dance: rd.dance_code });
+    return rd.dance_code;
+  }
+
+  app.post('/api/scrutineer/dance/:rdid/open', staff, wrap(async (req, res, db) => {
+    res.json({ ok: true, dance: await openDance(db, +req.params.rdid) });
   }));
 
   app.post('/api/scrutineer/dance/:rdid/reopen/:oid', staff, wrap(async (req, res, db) => {
     const r = await J.reopenDance(db, +req.params.rdid, +req.params.oid);
     broadcast(db, 'dance:reopened', { roundDanceId: +req.params.rdid, officialId: +req.params.oid });
     res.json(r);
+  }));
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // STUDIO MODE: a small tournament on one page
+  // ══════════════════════════════════════════════════════════════════════════
+
+  const isOnline = (officialId) => [...wss.clients].some((c) => c.readyState === 1 && c.session?.officialId === officialId);
+
+  app.post('/api/studio/tournaments', organizer, wrap(async (req, res) => {
+    await requireRoomForTournament(req.session.organizerId);
+    const created = await studio.createTournament(rootDb, req.session.organizerId, req.body);
+    await security.openTournament(rootDb, req.session, created.id);
+    res.status(201).json(created);
+  }));
+
+  app.get('/api/studio', organizer, wrap(async (req, res, db) => {
+    const comp = await getActiveCompetition(db);
+    res.json(comp ? await studio.state(db, comp, { isOnline, panelOf }) : null);
+  }));
+
+  app.post('/api/studio/judges', organizer, wrap(async (req, res, db) => {
+    await requireCompetition(db);
+    await db.lockTx(`officials:${db.competitionId}`, () => studio.addJudges(db, req.body.names));
+    broadcast(db, 'judges:updated', {});
+    res.status(201).json({ ok: true });
+  }));
+
+  app.post('/api/studio/categories', organizer, wrap(async (req, res, db) => {
+    await requireCompetition(db);
+    const created = await db.lockTx(`numbers:${db.competitionId}`, () => studio.addCategory(db, req.body));
+    broadcast(db, 'categories:updated', {});
+    res.status(201).json(created);
+  }));
+
+  app.post('/api/studio/categories/:catId/dancers', organizer, wrap(async (req, res, db) => {
+    await db.lockTx(`numbers:${db.competitionId}`, () => studio.addDancers(db, +req.params.catId, req.body.dancers));
+    broadcast(db, 'entries:updated', { categoryId: +req.params.catId });
+    res.status(201).json({ ok: true });
+  }));
+
+  app.put('/api/studio/results-public', organizer, wrap(async (req, res, db) => {
+    await requireCompetition(db);
+    await db.prepare('UPDATE competition SET results_public=? WHERE id=?').run(!!req.body.on, db.competitionId);
+    res.json({ ok: true });
+  }));
+
+  /** Tablets follow one round at a time, so a second one must wait. */
+  async function requireFreeFloor(db) {
+    const busy = await roundOnFloor(db);
+    if (busy) throw new UserError(`Finish "${busy.category_name}" first`, 409);
+    const { n } = await db.prepare("SELECT COUNT(*) n FROM official WHERE competition_id=? AND role='judge'").get(db.competitionId);
+    if (!n) throw new UserError('Add at least one judge');
+  }
+
+  /** Start a round and open it for the judges at once. */
+  const startAndOpen = (db, start) => db.lockTx(`floor:${db.competitionId}`, async () => {
+    await requireFreeFloor(db);
+    const round = await start();
+    const { id } = await db.prepare('SELECT id FROM round_dance WHERE round_id=? ORDER BY dance_order LIMIT 1').get(round.roundId);
+    await openDance(db, id);
+    return round;
+  });
+
+  app.post('/api/studio/categories/:catId/start', organizer, wrap(async (req, res, db) => {
+    const catId = +req.params.catId;
+    res.json(await startAndOpen(db, async () => {
+      const { n } = await db.prepare("SELECT COUNT(*) n FROM entry WHERE category_id=? AND status<>'withdrawn'").get(catId);
+      await db.prepare('UPDATE category SET finals_count=? WHERE id=?').run(studio.finalists(n), catId);
+      return startFirstRound(db, catId);
+    }));
+  }));
+
+  app.post('/api/studio/rounds/:rid/next', organizer, wrap(async (req, res, db) => {
+    res.json(await startAndOpen(db, () => startNextRound(db, +req.params.rid)));
+  }));
+
+  /** Count the round once every judge has confirmed every dance. */
+  app.post('/api/studio/rounds/:rid/finish', organizer, wrap(async (req, res, db) => {
+    const rid = +req.params.rid;
+    const round = await db.prepare('SELECT * FROM round WHERE id=?').get(rid);
+    if (round.status === 'closed') return res.json({ ok: true });
+    const judges = (await panelOf(db, round)).map((j) => j.id);
+    const { dances } = await db.prepare('SELECT COUNT(*) dances FROM round_dance WHERE round_id=?').get(rid);
+    const done = await db.prepare(
+      'SELECT c.official_id FROM checksum c JOIN round_dance d ON d.id=c.round_dance_id WHERE d.round_id=?').all(rid);
+    if (!judges.length || done.filter((d) => judges.includes(d.official_id)).length < judges.length * dances) {
+      throw new UserError('Some judges have not finished yet', 409);
+    }
+    const recall = !['final', 'grading'].includes(round.kind);
+    await db.lockTx(`compute:${rid}`, () => (recall ? results.computeRecall(db, rid) : results.computeFinal(db, rid)));
+    broadcast(db, 'round:result', { roundId: rid, kind: recall ? 'recall' : 'final' });
+    res.json({ ok: true });
   }));
 
   app.use(['/api', '/print'], (req, res) => res.status(404).json({ error: 'Not found' }));
