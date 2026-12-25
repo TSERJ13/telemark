@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#3157b0" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Telemark" />
   <title>Telemark · Live Results</title>
 <link rel="stylesheet" href="/theme.css" />
   <link rel="icon" type="image/png" href="/logo_telemark.png" />
@@ -74,7 +78,7 @@
     .live-badge {
       background: var(--danger-bg);
       color: var(--danger);
-      border: 1px solid rgba(255, 164, 157, 0.2);
+      border: 1px solid rgba(255, 211, 207, .3);
       font-size:13px;
       font-weight: 700;
       
@@ -95,7 +99,7 @@
     }
 
     @keyframes pulse-glow {
-      0% { opacity: 0.7; box-shadow: 0 0 0 0 rgba(255, 164, 157, 0.2); }
+      0% { opacity: 0.7; box-shadow: 0 0 0 0 rgba(255, 211, 207, .3); }
       50% { opacity: 1; box-shadow: 0 0 0 6px rgba(255, 164, 157, 0); }
       100% { opacity: 0.7; box-shadow: 0 0 0 0 rgba(255, 164, 157, 0); }
     }
@@ -159,7 +163,7 @@
     .cat-item.active {
       border-color: var(--primary);
       background: var(--primary-glow);
-      box-shadow: 0 4px 20px rgba(6, 11, 28, .35);
+      box-shadow: 0 4px 20px rgba(16, 32, 78, .25);
     }
 
     .cat-title {
@@ -271,7 +275,7 @@
       border: 1px solid var(--border);
       border-radius: 16px;
       overflow: hidden;
-      box-shadow: 0 8px 32px rgba(6, 11, 28, .35);
+      box-shadow: 0 8px 32px rgba(16, 32, 78, .25);
     }
 
     .round-header {
@@ -306,7 +310,7 @@
     .round-badge.final {
       background: var(--gold-bg);
       color: var(--gold);
-      border: 1px solid rgba(255, 210, 122, 0.2);
+      border: 1px solid rgba(18, 36, 92, .35);
     }
 
     .round-progress {
@@ -317,7 +321,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      background: rgba(255, 164, 157, 0.02);
+      background: rgba(255, 255, 255, .08);
     }
 
     .results-table-container {
@@ -395,7 +399,7 @@
     .status-pill.recalled {
       background: var(--success-bg);
       color: var(--success);
-      border: 1px solid rgba(95, 220, 166, 0.2);
+      border: 1px solid rgba(18, 36, 92, .35);
     }
 
     .status-pill.out {
@@ -407,7 +411,7 @@
     .borderline-alert {
       background: var(--gold-bg);
       color: var(--gold);
-      border-top: 1px solid rgba(255, 210, 122, 0.2);
+      border-top: 1px solid rgba(18, 36, 92, .35);
       padding: 16px 24px;
       font-size: 14px;
       display: flex;
@@ -448,6 +452,7 @@
     }
     @media (max-width: 900px) {
       .layout {
+        grid-template-rows: auto 1fr;
         grid-template-columns: 1fr;
       }
       aside {
@@ -662,7 +667,7 @@
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
               ${t('rs_reports')}
             </span>
-            <a href="/print/results/${r.id}${printQuery}" target="_blank" style="font-size:13px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--success-bg);color:var(--success);border:1px solid rgba(95, 220, 166, 0.25);font-weight:600;display:inline-flex;align-items:center;gap:4px">
+            <a href="/print/results/${r.id}${printQuery}" target="_blank" style="font-size:13px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--success-bg);color:var(--success);border:1px solid rgba(18, 36, 92, .35);font-weight:600;display:inline-flex;align-items:center;gap:4px">
               ${t('rs_protocol')}
             </a>
             ${!isFinal && r.kind !== 'grading' ? `<a href="/print/dropped/${r.id}${printQuery}" target="_blank" style="font-size:13px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">${t('rs_dropped')}</a>` : ''}

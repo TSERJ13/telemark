@@ -41,8 +41,8 @@ main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 20px 20
 .row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
 .bib { flex: none; width: 92px; padding: 10px 6px; font-size: 48px; }
 .places { flex: 1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 88px)); gap: 8px; }
-.pl { height: 56px; padding: 0; border-radius: 8px; border: 1px solid #5a6a9c; background: transparent; color: var(--ink); font-size: 22px; font-weight: 600; }
-.pl.used { border-color: var(--line); color: #7f8db5; }
+.pl { height: 56px; padding: 0; border-radius: 8px; border: 1px solid #b3c6f3; background: transparent; color: var(--ink); font-size: 22px; font-weight: 600; }
+.pl.used { border-color: var(--line); color: #b3c6f3; }
 .pl.on { background: var(--rose); border-color: var(--rose); color: #fff; font-weight: 700; }
 
 /* Points */
@@ -53,7 +53,7 @@ main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 20px 20
 .comp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .comp-label { flex: 1; font-size: 17px; }
 .comp-controls { display: flex; align-items: center; gap: 4px; }
-.comp-btn { width: 52px; height: 48px; border-radius: 8px; border: 1px solid #5a6a9c; background: transparent; color: var(--ink); font-size: 24px; }
+.comp-btn { width: 52px; height: 48px; border-radius: 8px; border: 1px solid #b3c6f3; background: transparent; color: var(--ink); font-size: 24px; }
 .comp-btn:active { background: var(--surface-active); }
 .comp-btn:disabled { opacity: .4; }
 .comp-val { width: 72px; text-align: center; font-size: 21px; font-weight: 700; }
@@ -62,10 +62,10 @@ footer { position: sticky; bottom: 0; z-index: 4; width: 100%; display: flex; al
 footer .grow { flex: 1; }
 .cs { font-size: 22px; font-weight: 700; color: var(--muted); }
 .cs.ok { color: var(--ink); }
-.confirm { min-height: 56px; padding: 0 28px; border: 0; border-radius: 10px; background: #fff; color: #101b3b; font-size: 18px; font-weight: 700; }
+.confirm { min-height: 56px; padding: 0 28px; border: 0; border-radius: 10px; background: #fff; color: #152a5e; font-size: 18px; font-weight: 700; }
 .confirm:disabled { background: var(--surface-active); color: var(--muted); cursor: default; }
 .confirm.done:disabled { background: transparent; color: var(--ok); }
-.confirm.quiet { background: transparent; color: var(--ink); border: 1px solid #5a6a9c; }
+.confirm.quiet { background: transparent; color: var(--ink); border: 1px solid #b3c6f3; }
 .signed { color: var(--ok); font-weight: 700; }
 
 .login { width: 100%; max-width: 440px; margin: 0 auto; padding-top: 9dvh; }

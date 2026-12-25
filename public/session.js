@@ -52,6 +52,26 @@
     return res;
   };
 
+  // From the home screen of an iPad there are no tabs: a new one would lose the
+  // sign-in and leave no way back, so such links open in the app itself.
+  const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  document.addEventListener('click', (e) => {
+    const a = installed && e.target.closest?.('a[target=_blank]');
+    if (a && new URL(a.href).origin === location.origin) { e.preventDefault(); location.href = a.href; }
+  });
+
+  // Keep the screen on while someone works here
+  let lock = null;
+  async function stayAwake() {
+    if (lock || document.hidden || !token() || !navigator.wakeLock) return;
+    try {
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', () => { lock = null; });
+    } catch { lock = null; } // low battery: the browser says no
+  }
+  document.addEventListener('visibilitychange', stayAwake);
+  document.addEventListener('pointerdown', stayAwake);
+
   /** Live events of the open tournament. */
   window.tmSocket = function () {
     const ws = new WebSocket(server().origin.replace(/^http/, 'ws'));

@@ -2,10 +2,12 @@
   "name": "Telemark Judging",
   "short_name": "Telemark",
   "description": "Run a dance competition: create it, judge it on phones, see the results",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#101b3b",
-  "theme_color": "#101b3b",
+  "background_color": "#3157b0",
+  "theme_color": "#3157b0",
   "icons": [
     {
       "src": "/logo_telemark.png",

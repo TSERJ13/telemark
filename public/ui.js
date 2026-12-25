@@ -7,8 +7,9 @@ style.textContent = `
 /* Toast Container */
 #tm-toast-container {
   position: fixed;
-  top: 20px;
-  right: 20px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 99999;
   display: flex;
   flex-direction: column;
@@ -18,8 +19,8 @@ style.textContent = `
 
 /* Toast Notification */
 .tm-toast {
-  background: var(--surface, #1e1e1e);
-  color: var(--ink, #fff);
+  background: #fff;
+  color: #152a5e;
   border-left: 4px solid var(--accent, #646cff);
   padding: 14px 20px;
   border-radius: 8px;
@@ -31,7 +32,7 @@ style.textContent = `
   max-width: 400px;
   pointer-events: auto;
   opacity: 0;
-  transform: translateX(50px);
+  transform: translateY(20px);
   animation: tmToastSlideIn 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
   position: relative;
   overflow: hidden;
@@ -41,18 +42,18 @@ style.textContent = `
 .tm-toast.success { border-left-color: var(--success, #4caf50); }
 
 @keyframes tmToastSlideIn {
-  to { opacity: 1; transform: translateX(0); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes tmToastSlideOut {
-  to { opacity: 0; transform: translateX(50px); }
+  to { opacity: 0; transform: translateY(20px); }
 }
 
 /* Modal Overlay */
 #tm-modal-overlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(6,11,28,.72);
+  background: rgba(16,32,78,.6);
   z-index: 100000;
   display: flex;
   align-items: center;
@@ -69,7 +70,7 @@ style.textContent = `
   padding: 24px;
   width: 90%;
   max-width: 400px;
-  box-shadow: 0 16px 40px rgba(6,11,28,.5);
+  box-shadow: 0 16px 40px rgba(16,32,78,.35);
   transform: scale(0.95) translateY(10px);
   transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   text-align: center;
@@ -115,7 +116,7 @@ style.textContent = `
 
 .tm-modal-btn.confirm {
   background: #fff;
-  color: #101b3b;
+  color: #152a5e;
 }
 
 .tm-modal-btn.confirm:hover {

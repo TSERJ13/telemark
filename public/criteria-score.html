@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="theme-color" content="#3157b0" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Telemark" />
 <title>Telemark · criteria შეფასება</title>
+<link rel="apple-touch-icon" href="/logo_telemark.png" />
+<link rel="manifest" href="/manifest.json" />
 <link rel="stylesheet" href="/theme.css" />
 <link rel="icon" type="image/png" href="/logo_telemark.png"/>
 <style>
@@ -50,9 +56,9 @@ input.score.saved{border-color:var(--ok);background:var(--ok-bg)}
 /* ── print protocol (hidden on screen, shown only when printing) ── */
 #printRoot{display:none}
 @media print{
-  body{background:#fff !important;color:#101b3b !important}
+  body{background:#fff !important;color:#152a5e !important}
   header,main,#toast{display:none !important}
-  #printRoot{display:block !important;color:#101b3b;font-family:var(--font);padding:0}
+  #printRoot{display:block !important;color:#152a5e;font-family:var(--font);padding:0}
   #printRoot h2{font-size:18px;margin:0 0 2px}
   #printRoot .meta{font-size:13px;color:#333;margin-bottom:14px}
   #printRoot table{width:100%;border-collapse:collapse;font-size:13px}

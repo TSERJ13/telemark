@@ -105,6 +105,7 @@ function page(title, c, bodyHtml, opts = {}) {
   tr.dq td{background:#fff0f0 !important;color:#888;text-decoration:line-through}
 </style></head><body>
 <div class="toolbar">
+  <button onclick="history.length > 1 ? history.back() : close()">← უკან / Back</button>
   <button onclick="window.print()">🖨 Print / PDF</button>
   <span class="spacer"></span>
   <span style="font-size:11px;color:#888">telemark.one</span>

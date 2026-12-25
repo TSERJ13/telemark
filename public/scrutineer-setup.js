@@ -72,7 +72,7 @@ const Setup = (() => {
     }
     if (f.type === 'select') {
       return label + `<select id="f-${f.name}" name="${f.name}" style="${INPUT_CSS}">
-        ${f.options.map(([v, text]) => `<option value="${v}" style="background:#1b2950" ${String(v) === String(f.value) ? 'selected' : ''}>${escapeHtml(text)}</option>`).join('')}
+        ${f.options.map(([v, text]) => `<option value="${v}" style="background:#3c64c0" ${String(v) === String(f.value) ? 'selected' : ''}>${escapeHtml(text)}</option>`).join('')}
       </select>`;
     }
     const limits = ['min', 'max', 'maxlength'].filter((k) => f[k] != null).map((k) => `${k}="${f[k]}"`).join(' ');

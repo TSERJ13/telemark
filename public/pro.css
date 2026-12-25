@@ -23,3 +23,42 @@ aside { background: none !important; }
 .place { font-size: 24px; color: var(--ink); }
 td.bib { font: 800 26px/1 var(--bib) !important; color: var(--ink) !important; }
 h2 { font-size: 28px; }
+
+/* Panes scroll, the page does not: the header and the list of categories stay in reach on a tablet */
+body:has(> .wrap) { height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+body > header { flex: none; }
+body > .wrap, body > .wrap-single { flex: 1; min-height: 0 !important; grid-template-rows: minmax(0, 1fr); }
+body > .wrap > * { min-height: 0; min-width: 0; max-height: none !important; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+body > .wrap-single { overflow-y: auto; }
+body > .wrap-single > main { max-height: none; overflow: visible; }
+.left-pane { background: none !important; }
+.mode-switch { background: none !important; border: 0 !important; margin-left: 0 !important; gap: 4px; }
+.mode-btn { min-height: 44px; border-radius: 8px !important; font-size: 15px !important; white-space: nowrap; }
+.mode-btn.active { background: var(--paper) !important; color: var(--on-light) !important; box-shadow: none !important; }
+.nav-btn { white-space: nowrap; }
+.nav-btn svg { flex: none; }
+#compname, #comp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+header .btn { white-space: nowrap; height: auto !important; min-height: 44px; }
+header .dot { flex: none; }
+@media (max-width: 1280px) {
+  header:has(.top-nav), header:has(.mode-switch) { flex-wrap: wrap; row-gap: 4px; padding: 8px 20px !important; }
+  header > .top-nav, header > .mode-switch { order: 9; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 0 !important; }
+  header > .top-nav > *, header > .mode-switch > * { flex: 1 0 auto; justify-content: center; }
+  header > .top-nav ~ .sp { display: none; }
+}
+@media (max-width: 1000px) {
+  body > .wrap { grid-template-columns: 250px minmax(0, 1fr) !important; }
+  body > .wrap:has(> .left-pane) { grid-template-columns: 320px minmax(0, 1fr) !important; }
+  body > .wrap > main, body > .wrap > .right-pane { padding: 24px 20px !important; }
+}
+@media (max-width: 640px) {
+  body:has(> .wrap) { height: auto; min-height: 100dvh; overflow: visible; }
+  body > .wrap, body > .wrap:has(> .left-pane) { display: block; }
+  body > .wrap > * { overflow: visible; }
+}
+/* Fingers, not a mouse */
+@media (pointer: coarse) {
+  .btn, .cat > button, main select, main a.btn, .reopen-cell-btn, .print-btn { min-height: 44px; }
+  .action-btn { width: 40px; height: 40px; }
+  input[type=checkbox] { min-width: 26px; min-height: 26px; }
+}

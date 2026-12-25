@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="theme-color" content="#3157b0" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Telemark" />
 <title>Telemark · Chairman</title>
+<link rel="apple-touch-icon" href="/logo_telemark.png" />
+<link rel="manifest" href="/manifest.json" />
 <link rel="stylesheet" href="/theme.css" />
 <link rel="icon" type="image/png" href="/logo_telemark.png"/>
 <style>
@@ -61,8 +67,8 @@ header{display:flex;align-items:center;gap:14px;padding:10px 20px;
 .nav-btn.active {
   color: #fff;
   background: var(--glow);
-  border: 1px solid rgba(157, 180, 255, 0.25);
-  box-shadow: 0 0 12px rgba(157, 180, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.1);
 }
 
 /* ── main layout ── */
@@ -91,8 +97,8 @@ main{padding:20px;max-width:1100px;margin:0 auto}
 .cat-row:last-child{border-bottom:none}
 .cat-row:hover{background:rgba(255, 255, 255, 0.02)}
 .cat-row.confirmed{border-left:3px solid var(--ok)}
-.bib{width:38px;height:38px;border-radius:8px;background:rgba(157, 180, 255, 0.12);
-     border:1px solid rgba(157, 180, 255, 0.25);display:flex;align-items:center;justify-content:center;
+.bib{width:38px;height:38px;border-radius:8px;background:rgba(255, 255, 255, 0.12);
+     border:1px solid rgba(255, 255, 255, 0.25);display:flex;align-items:center;justify-content:center;
      font-family:var(--num);font-weight:700;font-size:13px;color:var(--accent);flex-shrink:0}
 .cat-name{font-weight:600;font-size:14px;flex:1;min-width:160px}
 .cat-meta{font-size:13px;color:var(--muted)}
@@ -110,9 +116,9 @@ select:focus{outline:none;border-color:var(--accent)}
 .btn-primary{background:var(--paper);color:var(--on-light)}
 .btn-primary:hover:not(:disabled){background:#dfe6fb}
 .btn-ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok)}
-.btn-ok:hover:not(:disabled){background:rgba(95, 220, 166, 0.2)}
+.btn-ok:hover:not(:disabled){background:rgba(18, 36, 92, .35)}
 .btn-danger{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger)}
-.btn-danger:hover:not(:disabled){background:rgba(255, 164, 157, 0.2)}
+.btn-danger:hover:not(:disabled){background:rgba(255, 255, 255, .08)}
 .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
 .btn-ghost:hover:not(:disabled){color:var(--ink);border-color:rgba(255, 255, 255, 0.2)}
 .btn-blue{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue)}
@@ -125,7 +131,7 @@ select:focus{outline:none;border-color:var(--accent)}
 .judge-letter{font-size:24px;font-weight:800;font-family:var(--num);color:var(--accent)}
 .judge-name{font-size:13px;color:var(--muted);margin-top:2px}
 .judge-dev{font-size:13px;font-weight:700;color:var(--danger);margin-top:4px}
-@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255, 164, 157, 0.3)}50%{box-shadow:0 0 0 6px rgba(255, 164, 157, 0)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255, 211, 207, .3)}50%{box-shadow:0 0 0 6px rgba(255, 164, 157, 0)}}
 
 /* ── live marks table ── */
 .marks-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
@@ -138,10 +144,10 @@ select:focus{outline:none;border-color:var(--accent)}
 .mark-lo{color:var(--danger);font-weight:700}
 
 /* ── auth overlay ── */
-#auth-overlay{position:fixed;inset:0;background:rgba(6, 11, 28, .72);
+#auth-overlay{position:fixed;inset:0;background:rgba(16, 32, 78, .6);
               display:flex;align-items:center;justify-content:center;z-index:999;}
 .auth-card{background:var(--surface2);border:1px solid var(--line);border-radius:20px;
-           padding:36px;width:360px;box-shadow:0 24px 64px rgba(6, 11, 28, .35)}
+           padding:36px;width:360px;box-shadow:0 24px 64px rgba(16, 32, 78, .25)}
 .auth-title{font-size:22px;font-weight:800;margin-bottom:6px}
 .auth-sub{font-size:13px;color:var(--muted);margin-bottom:24px}
 input[type=password],input[type=text]{width:100%;background:rgba(255, 255, 255, 0.05);
@@ -187,10 +193,10 @@ input:focus{outline:none;border-color:var(--accent)}
 .judge-row-list{display:flex;flex-direction:column;gap:6px}
 .judge-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
 .judge-row .badge{font-family:var(--num);font-size:13px;font-weight:800;padding:3px 8px;border-radius:6px;min-width:28px;text-align:center}
-.badge-stay{background:rgba(95, 220, 166, 0.15);color:var(--ok);border:1px solid rgba(95, 220, 166, 0.3)}
-.badge-new{background:rgba(157, 180, 255, 0.2);color:var(--accent);border:1px solid rgba(157, 180, 255, 0.35)}
+.badge-stay{background:rgba(18, 36, 92, .35);color:var(--ok);border:1px solid rgba(18, 36, 92, .35)}
+.badge-new{background:rgba(255, 255, 255, 0.2);color:var(--accent);border:1px solid rgba(255, 255, 255, 0.35)}
 .section-lbl{font-size:13px;font-weight:700;letter-spacing:.07em;color:var(--muted);margin:10px 0 6px}
-.call-out-box{background:rgba(255, 210, 122, 0.08);border:1px solid rgba(255, 210, 122, 0.25);border-radius:12px;padding:12px 14px;margin-top:10px}
+.call-out-box{background:rgba(18, 36, 92, .35);border:1px solid rgba(18, 36, 92, .35);border-radius:12px;padding:12px 14px;margin-top:10px}
 .call-out-title{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--warn);margin-bottom:6px}
 .call-out-letters{font-size:24px;font-weight:800;font-family:var(--num);color:var(--gold);letter-spacing:4px}
 .waiting{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;gap:12px;text-align:center}
@@ -215,7 +221,7 @@ input:focus{outline:none;border-color:var(--accent)}
 .prog-fill{height:100%;border-radius:2px;background:var(--ok);transition:.4s}
 
 /* modal */
-.modal-bg{position:fixed;inset:0;background:rgba(6, 11, 28, .72);z-index:500;display:flex;align-items:center;justify-content:center;}
+.modal-bg{position:fixed;inset:0;background:rgba(16, 32, 78, .6);z-index:500;display:flex;align-items:center;justify-content:center;}
 .modal{background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:24px;width:460px;max-height:80vh;overflow-y:auto}
 .modal h3{font-size:16px;font-weight:700;margin-bottom:14px}
 </style>
@@ -644,12 +650,12 @@ async function renderJudges(){
 
     const getCatColor = (name) => {
       const n = name.toLowerCase();
-      if (n.includes('juvenile') || n.includes('ბავშვ')) return { bg: 'rgba(95, 220, 166, 0.15)', border: '#4caf50', text: '#5fdca6' };
-      if (n.includes('junior') || n.includes('იუნიორ')) return { bg: 'rgba(255, 210, 122, 0.12)', border: '#fbc02d', text: '#ffd27a' };
-      if (n.includes('youth') || n.includes('ახალგაზრდ')) return { bg: 'rgba(255, 210, 122, 0.12)', border: '#f57c00', text: '#ffb27a' };
-      if (n.includes('under 21') || n.includes('21-მდე') || n.includes('u21') || n.includes('u-21')) return { bg: 'rgba(255, 164, 157, 0.12)', border: '#e53935', text: '#ffa49d' };
-      if (n.includes('adult') || n.includes('დიდებ') || n.includes('seniors') || n.includes('senior') || n.includes('სენიორ')) return { bg: 'rgba(157, 180, 255, 0.15)', border: '#1e88e5', text: '#8ec5ff' };
-      if (n.includes('pro-am') || n.includes('proam') || n.includes('პრო-ამ')) return { bg: 'rgba(226, 160, 240, 0.12)', border: '#8e24aa', text: '#e2a0f0' };
+      if (n.includes('juvenile') || n.includes('ბავშვ')) return { bg: 'rgba(18, 36, 92, .35)', border: '#4caf50', text: '#a4f5cd' };
+      if (n.includes('junior') || n.includes('იუნიორ')) return { bg: 'rgba(18, 36, 92, .35)', border: '#fbc02d', text: '#ffe59a' };
+      if (n.includes('youth') || n.includes('ახალგაზრდ')) return { bg: 'rgba(18, 36, 92, .35)', border: '#f57c00', text: '#ffdcbc' };
+      if (n.includes('under 21') || n.includes('21-მდე') || n.includes('u21') || n.includes('u-21')) return { bg: 'rgba(255, 211, 207, .3)', border: '#e53935', text: '#ffd3cf' };
+      if (n.includes('adult') || n.includes('დიდებ') || n.includes('seniors') || n.includes('senior') || n.includes('სენიორ')) return { bg: 'rgba(255, 255, 255, 0.15)', border: '#1e88e5', text: '#d5eaff' };
+      if (n.includes('pro-am') || n.includes('proam') || n.includes('პრო-ამ')) return { bg: 'rgba(18, 36, 92, .35)', border: '#8e24aa', text: '#f8daff' };
       return { bg: 'rgba(255, 255, 255, 0.03)', border: 'var(--line)', text: 'var(--ink)' };
     };
 
@@ -668,7 +674,7 @@ async function renderJudges(){
       let cellsHtml = activeJudges.map(j => {
         const isAssigned = assignedIds.includes(j.id);
         return `
-          <td style="text-align:center; padding:8px; border:1px solid var(--line); background:${isAssigned ? 'rgba(157, 180, 255, 0.05)' : 'transparent'}">
+          <td style="text-align:center; padding:8px; border:1px solid var(--line); background:${isAssigned ? 'rgba(255, 255, 255, 0.05)' : 'transparent'}">
             <input type="checkbox" ${isAssigned ? 'checked' : ''} 
               onchange="toggleChairmanGridAssignment(${c.id}, ${j.id}, this)" 
               style="width:20px; height:20px; cursor:pointer; accent-color:var(--accent);" />
@@ -678,7 +684,7 @@ async function renderJudges(){
 
       return `
         <tr style="border-bottom:1px solid var(--line); transition: background 0.15s;" onmouseover="this.style.background='rgba(255, 255, 255, 0.02)'" onmouseout="this.style.background=''">
-          <td style="padding:12px 16px; text-align:left; font-weight:600; border:1px solid var(--line); position:sticky; left:0; background:${color.bg}; border-left:4px solid ${color.border}; z-index:5; box-shadow: 2px 0 5px rgba(6, 11, 28, .35);">
+          <td style="padding:12px 16px; text-align:left; font-weight:600; border:1px solid var(--line); position:sticky; left:0; background:${color.bg}; border-left:4px solid ${color.border}; z-index:5; box-shadow: 2px 0 5px rgba(16, 32, 78, .25);">
             <div style="font-size:13.5px; color:${color.text}; font-weight:700">${esc(c.name)}</div>
             <div style="font-size:13px; color:var(--muted); font-weight:500; margin-top:2px;">${c.entry_count} couples</div>
           </td>
@@ -703,7 +709,7 @@ async function renderJudges(){
           <table style="width:100%; border-collapse:collapse; font-size:13px;">
             <thead>
               <tr style="background:var(--surface2);">
-                <th style="text-align:left; padding:16px; border:1px solid var(--line); position:sticky; left:0; background:var(--surface2); z-index:6; min-width:200px; box-shadow: 2px 0 5px rgba(6, 11, 28, .35);">კატეგორია / Category</th>
+                <th style="text-align:left; padding:16px; border:1px solid var(--line); position:sticky; left:0; background:var(--surface2); z-index:6; min-width:200px; box-shadow: 2px 0 5px rgba(16, 32, 78, .25);">კატეგორია / Category</th>
                 ${headersHtml}
               </tr>
             </thead>
@@ -735,7 +741,7 @@ async function toggleChairmanGridAssignment(catId, judgeId, cb) {
     // Highlight cells dynamically
     const cell = cb.closest('td');
     if (cell) {
-      cell.style.background = cb.checked ? 'rgba(157, 180, 255, 0.05)' : 'transparent';
+      cell.style.background = cb.checked ? 'rgba(255, 255, 255, 0.05)' : 'transparent';
     }
     toast('Assignment updated');
   } catch (err) {

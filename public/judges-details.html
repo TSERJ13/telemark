@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="theme-color" content="#3157b0" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Telemark" />
 <title>Telemark · მსაჯების დეტალები</title>
+<link rel="apple-touch-icon" href="/logo_telemark.png" />
+<link rel="manifest" href="/manifest.json" />
 <link rel="stylesheet" href="/theme.css" />
 <link rel="icon" type="image/png" href="/logo_telemark.png"/>
 <style>
@@ -39,7 +45,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);cursor:po
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--accent);color:var(--ink);padding:12px 20px;border-radius:12px;font-weight:600;z-index:200;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 .hint{color:var(--muted);font-size:13px;margin-top:12px;line-height:1.5}
-.dirty td{background:rgba(255, 210, 122, 0.06)}
+.dirty td{background:rgba(18, 36, 92, .35)}
 </style>
 <script src="/session.js" data-roles="organizer chairman"></script>
 <script>if (!TMSession.token()) location.replace('/');</script>

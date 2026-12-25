@@ -560,7 +560,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   const switcher = document.createElement('div');
   switcher.id = 'language-switcher-widget';
-  switcher.style.cssText = 'position:fixed; bottom:20px; right:20px; z-index:999999; display:flex; flex-direction:column-reverse; gap:8px; background:#1c2a54; padding:8px; border-radius:30px; border:1px solid #5a6a9c; transition:all 0.3s ease; align-items:center; height: 36px; overflow:hidden; ';
+  switcher.style.cssText = 'position:fixed; bottom:20px; right:20px; z-index:999999; display:flex; flex-direction:column-reverse; gap:8px; background:#3c64c0; padding:8px; border-radius:30px; border:1px solid #b3c6f3; transition:all 0.3s ease; align-items:center; height: 36px; overflow:hidden; ';
   
   const langs = [
     { code: 'en', flag: '🇬🇧', title: 'English' },
