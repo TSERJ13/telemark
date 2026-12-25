@@ -57,3 +57,12 @@ input[type=checkbox]:checked { background: var(--paper) url("data:image/svg+xml,
 .num.bib-paper { background: #fff; }
 .wordmark { font-size: 40px; line-height: 1; font-weight: 700; letter-spacing: -.035em; color: #fff; }
 .wordmark span { font-weight: 400; }
+
+/* ENG ქარ РУС, on every page but the judge's */
+[data-lang-slot] { flex: none; }
+#language-switcher-widget { display: flex; }
+#language-switcher-widget button { min-width: 44px; min-height: 44px; margin: 0; padding: 0 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 16px; font-weight: 400; cursor: pointer; text-decoration: none; }
+#language-switcher-widget button:hover { color: #fff; }
+#language-switcher-widget [aria-pressed=true] { color: #fff; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
+#language-switcher-widget.floating { position: fixed; right: 16px; bottom: 16px; z-index: 9999; padding: 0 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+@media print { #language-switcher-widget { display: none; } }

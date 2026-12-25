@@ -471,8 +471,8 @@ const translations = {
   }
 };
 
-let currentLang = localStorage.getItem('tm_lang')
-  || ['ka', 'ru'].find((l) => (navigator.language || '').toLowerCase().startsWith(l)) || 'en';
+// English until the visitor picks another language
+let currentLang = localStorage.getItem('tm_lang') || 'en';
 
 window.setLanguage = function(lang) {
   if (!translations[lang]) lang = 'en';
@@ -560,57 +560,24 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   const switcher = document.createElement('div');
   switcher.id = 'language-switcher-widget';
-  switcher.style.cssText = 'position:fixed; bottom:20px; right:20px; z-index:999999; display:flex; flex-direction:column-reverse; gap:8px; background:#3c64c0; padding:8px; border-radius:30px; border:1px solid #b3c6f3; transition:all 0.3s ease; align-items:center; height: 36px; overflow:hidden; ';
-  
-  const langs = [
-    { code: 'en', flag: '🇬🇧', title: 'English' },
-    { code: 'ka', flag: '🇬🇪', title: 'ქართული' },
-    { code: 'ru', flag: '🇷🇺', title: 'Русский' }
-  ];
-  
-  switcher.onmouseenter = () => { switcher.style.height = (16 + langs.length * 36) + 'px'; };
-  switcher.onmouseleave = () => { switcher.style.height = '36px'; };
-
-  function renderButtons() {
-    switcher.innerHTML = '';
-    
-    // Sort so current language is at the bottom (first in column-reverse)
-    const sorted = [...langs].sort((a, b) => {
-      if (a.code === currentLang) return -1;
-      if (b.code === currentLang) return 1;
-      return 0;
-    });
-
-    sorted.forEach(l => {
-      const btn = document.createElement('button');
-      btn.textContent = l.flag;
-      btn.title = l.title;
-      const isCurrent = currentLang === l.code;
-      btn.style.cssText = `background:none; border:none; cursor:pointer; font-size:20px; width:36px; height:36px; display:flex; align-items:center; justify-content:center; padding:0; filter: ${isCurrent ? 'grayscale(0)' : 'grayscale(0.8) opacity(0.7)'}; transition:all 0.2s; border-radius:50%;`;
-      
-      btn.onmouseenter = () => { if (!isCurrent) btn.style.filter = 'grayscale(0) opacity(1)'; };
-      btn.onmouseleave = () => { if (!isCurrent) btn.style.filter = 'grayscale(0.8) opacity(0.7)'; };
-      
-      btn.onclick = () => {
-        setLanguage(l.code);
-        renderButtons(); // Re-render to put new current lang at bottom
-        switcher.style.height = '36px'; // Collapse on click
-      };
-      switcher.appendChild(btn);
-    });
+  switcher.setAttribute('role', 'group');
+  switcher.setAttribute('aria-label', 'Language');
+  for (const [code, label, name] of [['en', 'ENG', 'English'], ['ka', 'ქარ', 'ქართული'], ['ru', 'РУС', 'Русский']]) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.lang = code;
+    btn.textContent = label;
+    btn.title = name;
+    btn.setAttribute('aria-label', name);
+    btn.onclick = () => setLanguage(code);
+    switcher.appendChild(btn);
   }
-  
-  renderButtons();
+  const mark = () => switcher.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.lang === currentLang));
+  window.addEventListener('languageChanged', mark);
+  mark();
   // A page with a place for it shows the switcher there, not over its content
   const slot = document.querySelector('[data-lang-slot]');
-  if (slot) {
-    switcher.style.position = 'absolute';
-    switcher.style.bottom = 'auto';
-    switcher.style.top = '9px';
-    switcher.style.right = '0';
-    switcher.style.flexDirection = 'column';
-    slot.style.cssText = 'position:relative;width:54px;height:54px;flex:none';
-    slot.appendChild(switcher);
-  } else document.body.appendChild(switcher);
+  if (!slot) switcher.className = 'floating';
+  (slot || document.body).appendChild(switcher);
   updatePageTranslations();
 });

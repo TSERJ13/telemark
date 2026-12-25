@@ -49,6 +49,7 @@ header .dot { flex: none; }
 @media (max-width: 1000px) {
   body > .wrap { grid-template-columns: 250px minmax(0, 1fr) !important; }
   body > .wrap:has(> .left-pane) { grid-template-columns: 320px minmax(0, 1fr) !important; }
+  body > .wrap:has(> .left-pane[style*="display: none"]) { grid-template-columns: minmax(0, 1fr) !important; } /* the matrix uses the whole width */
   body > .wrap > main, body > .wrap > .right-pane { padding: 24px 20px !important; }
 }
 @media (max-width: 640px) {
