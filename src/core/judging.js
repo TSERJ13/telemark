@@ -168,7 +168,7 @@ function computeChecksum(view, marks) {
       detail: { sum, complete, given: scores.length, expected: view.numCouples },
     };
   }
-  if (view.judgingSystem === 'js3.0') {
+  if (view.isFinal && view.judgingSystem === 'js3.0') {
     const allScores = [];
     let complete = true;
     for (const m of marks) {

@@ -1,72 +1,72 @@
 # Telemark.one
 
-WDSF scrutineering software, synced with dancesport.ge. Runs on a venue
-laptop; judge tablets connect over WiFi/LAN. Works fully offline.
+Run a dance competition in the browser: categories, couples, judges, numbers,
+heats, judging on tablets, skating system results, print-outs and a public
+results page. Many organizers can use one server; each sees only their own
+tournaments. It also runs on a venue laptop without internet.
 
-## Run (local — for real events)
+## Run
 
 ```bash
 npm install
 npm start                 # http://localhost:4000
-npm test                  # 31 tests
+npm test
 ```
 
-- Scrutineer:  `http://localhost:4000/scrutineer.html`
-- Judges:      `http://<server-ip>:4000/judge.html`
+Without `DATABASE_URL` the data is kept in `./data` (an embedded Postgres).
+With it the server uses that Postgres database, schema `telemark`. All settings
+are described in `.env.example`.
 
-Login: set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (10+ characters) before starting.
-There is no built-in account; without them login is disabled. See `.env.example`.
+`TEST_DATABASE_URL` runs the tests against a real Postgres. It empties the
+`telemark` schema there, so never point it at a database you need.
 
-Config via env: `PORT`, `DB`, `BACKUP_DIR`, `SEED`, `SUPABASE_URL`,
-`SUPABASE_KEY`, `WDSF_URL`, `WDSF_KEY`.
+## A tournament, step by step
 
-## Deploy (online demo)
+1. **Organizer** registers on `/`, creates a tournament, categories, couples and judges.
+2. The categories are confirmed (by the chairman, or by the organizer when asked) and numbers are generated.
+3. **Judges** open `/judge.html` and enter the tournament code and their 4-digit PIN, or scan their printed QR code.
+   A judge can sign in once a dance of their category is open.
+4. The scrutineer starts the round and opens each dance; judges mark, confirm and sign.
+5. Recall, next round, final. The **chairman** (`/chairman.html`, tournament code and PIN) follows and decides ties.
+6. With "Public results" on, anyone with the link sees `/results.html?t=...`.
 
-Telemark needs a persistent host with WebSocket support — **Railway** or
-**Render**, NOT Vercel (serverless can't hold WebSocket/SQLite).
+## Database
 
-Railway: New Project → Deploy from GitHub repo → pick `telemark`. It reads
-`.nvmrc` (Node 22) and runs `npm start`. Add env `SEED=1` for demo data.
-Add a Volume mounted at `/data` and set `DB=/data/telemark.db` to persist.
+SQL files in `db/postgres` are applied in order. An embedded database gets them
+by itself; on a hosted one run them once, then give the role `telemark_app` a
+login password and use it in `DATABASE_URL`. The role reaches only the
+`telemark` schema.
 
-Render: New → Blueprint → select the repo (`render.yaml` configures Node 22,
-seed, and a 1 GB disk at `/data` automatically).
+## Hosting
 
-Demo chairman PIN is `1234`. Root `/` redirects to the scrutineer screen.
-
-## Lifecycle
-
-dancesport.ge → pull → numbering → draw → judge tablets (WiFi) → skating
-→ scrutineer/chairman → print-outs → push result_place + WDSF export.
+The server keeps WebSocket connections open, so it needs a host that runs it
+all the time, such as Render (`render.yaml`) or Railway. Vercel functions do
+not fit.
 
 ## Layout
 
 ```
-src/
-  core/
-    skating.js     rules 1-11 (final, multi-dance, recall)
-    numbering.js   continuous start numbers by category_order
-    draw.js        heats: random_per_dance | random_all_same | fixed_heats + seeding
-    judging.js     marking, checksum, helpmarks, confirm/lock/sign
-    results.js     marks -> skating engine -> placings
-    security.js    chairman PIN (PBKDF2), sessions, lock
-    backup.js      VACUUM INTO snapshots
-    printouts.js   print-ready A4 HTML (Latin)
-  sync/
-    supabaseClient.js  dancesport.ge REST (pull + pushResult)
-    pull.js            pull competition + numbering source
-    push.js            results -> result_place
-    wdsfExport.js      WDSF payload / HTML / send
-  server.js        Express REST + WebSocket
-  db.js            SQLite (node:sqlite) + audit
-db/schema.sql      15 tables (mirror + scrutiny)
-public/            judge.html, scrutineer.html
-index.js           entry point
+index.js             entry point
+src/server.js        REST, access checks, WebSocket
+src/db.js            Postgres / embedded Postgres, transactions, audit
+src/core/
+  tournament.js      tournaments and categories
+  security.js        accounts, sessions, PINs, lock
+  skating.js         rules 1-11 (final, multi-dance, recall)
+  numbering.js       start numbers
+  draw.js            heats and seeding
+  judging.js         marks, checksum, confirm, sign
+  results.js         marks -> placings
+  printouts.js       A4 pages
+  backup.js          one tournament as JSON
+src/sync/            dancesport.ge and WDSF export (administrator only)
+public/session.js    sign-in state shared by the pages
+public/              pages: scrutineer, judge, chairman, results, ...
 ```
 
 ## WDSF certification coverage
 
-- Section 1 (security): chairman PIN, protected reopen, lock, backup.
+- Section 1 (security): chairman PIN, protected reopen, lock, backup download.
 - Section 2 (calculation): skating rules 1-11, multi-dance, recall, redance flag.
 - Section 3 (print-outs): couples, draw by heats, judging sheets,
   checksum report (3 signed copies), results + skating table, officials,

@@ -1,6 +1,9 @@
-const CACHE_NAME = 'telemark-v2';
+const CACHE_NAME = 'telemark-v3';
 const ASSETS = [
   '/judge.html',
+  '/session.js',
+  '/ui.js',
+  '/i18n.js',
   '/logo_telemark.png',
   '/logo_telemark_512.png',
   '/manifest.json'
@@ -30,7 +33,8 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   // Try network first, fallback to cache for static assets or offline support
-  if (e.request.method === 'GET') {
+  const url = new URL(e.request.url);
+  if (e.request.method === 'GET' && url.origin === location.origin && !/^\/(api|print)\//.test(url.pathname)) {
     e.respondWith(
       fetch(e.request).catch(() => {
         return caches.match(e.request);

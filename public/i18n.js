@@ -1,5 +1,65 @@
 const translations = {
   en: {
+    // Tournament setup
+    'add_category': '+ Category',
+    'my_tournaments': 'My tournaments',
+    'new_tournament': 'New tournament',
+    'edit_tournament': 'Edit tournament',
+    'no_tournament': 'No tournament open',
+    'no_tournaments_yet': 'You have no tournaments yet. Create the first one.',
+    'tournament_name': 'Tournament name',
+    'event_date': 'Date',
+    'location': 'Location',
+    'organizers': 'Organizers',
+    'edit': 'Edit',
+    'delete': 'Delete',
+    'save': 'Save',
+    'saved': 'Saved',
+    'tournament_code_hint': 'Judges and the chairman enter it with their PIN',
+    'chairman_pin': 'Chairman PIN',
+    'chairman_pin_hint': 'For signing in to the chairman page',
+    'chairman_pin_rule': 'New PIN (4–8 digits)',
+    'set_pin': 'Set PIN',
+    'public_results': 'Public results',
+    'public_results_hint': 'Anyone with the link can see the results',
+    'copy_link': 'Copy link',
+    'copied': 'Copied',
+    'new_category': 'New category',
+    'edit_category': 'Edit category',
+    'category_name': 'Category name',
+    'dances': 'Dances',
+    'judging_system': 'Judging system',
+    'finalists': 'Couples in the final',
+    'session': 'Session',
+    'start_time': 'Start time',
+    'min_age': 'Minimum age',
+    'max_age': 'Maximum age',
+    'delete_category_question': 'Delete this category with its couples and results?',
+    'couples': 'Couples',
+    'couple': 'Couple',
+    'dancer_1': 'First dancer',
+    'dancer_2': 'Second dancer (optional)',
+    'studio': 'Studio',
+    'add_couple': '+ Add',
+    'no_couples_yet': 'No couples yet',
+    'withdraw': 'Withdraw',
+    'withdrawn': 'withdrawn',
+    'restore': 'Restore',
+    'criteria_scoring_link': 'This category is scored on the criteria page →',
+    'confirm_structure_question': 'The chairman has not confirmed this category yet. Confirm it now and start round 1?',
+    'confirm_all_question': 'These categories are not confirmed by the chairman yet. Confirm them and give out the numbers?',
+
+    // Start page
+    'create_account': 'Create account',
+    'organizer_login': 'Organizer Login',
+    'have_account': 'Already registered?',
+    'no_account': 'No account yet?',
+    'your_name': 'Your name',
+    'email': 'Email',
+    'password': 'Password',
+    'password_rule': 'At least 10 characters',
+    'judge_tablet_link': 'Go to Adjudicator Tablet →',
+
     // General
     'logout': 'Logout',
     'confirm': 'Confirm',
@@ -66,6 +126,8 @@ const translations = {
 
     // Judge Tablet
     'tablet_login': 'Tablet Login',
+    'tournament_code': 'Tournament code',
+    'error_code_required': 'Enter the tournament code',
     'enter_tablet_code': 'Enter your 4-digit tablet code',
     'next_round': 'Next Round',
     'target_count': 'Target count',
@@ -95,6 +157,66 @@ const translations = {
     'job_done': 'Jobs Done'
   },
   ka: {
+    // Tournament setup
+    'add_category': '+ კატეგორია',
+    'my_tournaments': 'ჩემი ტურნირები',
+    'new_tournament': 'ახალი ტურნირი',
+    'edit_tournament': 'ტურნირის რედაქტირება',
+    'no_tournament': 'ტურნირი არ არის გახსნილი',
+    'no_tournaments_yet': 'ტურნირები ჯერ არ გაქვთ. შექმენით პირველი.',
+    'tournament_name': 'ტურნირის სახელი',
+    'event_date': 'თარიღი',
+    'location': 'ადგილი',
+    'organizers': 'ორგანიზატორები',
+    'edit': 'რედაქტირება',
+    'delete': 'წაშლა',
+    'save': 'შენახვა',
+    'saved': 'შენახულია',
+    'tournament_code_hint': 'მსაჯებს ეს კოდი PIN-თან ერთად შეჰყავთ',
+    'chairman_pin': 'მთავარი მსაჯის PIN',
+    'chairman_pin_hint': 'მთავარი მსაჯის გვერდზე შესასვლელად',
+    'chairman_pin_rule': 'ახალი PIN (4–8 ციფრი)',
+    'set_pin': 'PIN-ის დაყენება',
+    'public_results': 'საჯარო შედეგები',
+    'public_results_hint': 'ბმულით შედეგებს ყველა ნახავს',
+    'copy_link': 'ბმულის კოპირება',
+    'copied': 'დაკოპირდა',
+    'new_category': 'ახალი კატეგორია',
+    'edit_category': 'კატეგორიის რედაქტირება',
+    'category_name': 'კატეგორიის სახელი',
+    'dances': 'ცეკვები',
+    'judging_system': 'შეფასების სისტემა',
+    'finalists': 'წყვილები ფინალში',
+    'session': 'სესია',
+    'start_time': 'დაწყების დრო',
+    'min_age': 'მინიმალური ასაკი',
+    'max_age': 'მაქსიმალური ასაკი',
+    'delete_category_question': 'წაიშალოს ეს კატეგორია წყვილებთან და შედეგებთან ერთად?',
+    'couples': 'წყვილები',
+    'couple': 'წყვილი',
+    'dancer_1': 'პირველი მოცეკვავე',
+    'dancer_2': 'მეორე მოცეკვავე (არასავალდებულო)',
+    'studio': 'სტუდია',
+    'add_couple': '+ დამატება',
+    'no_couples_yet': 'წყვილები ჯერ არ არის',
+    'withdraw': 'მოხსნა',
+    'withdrawn': 'მოხსნილია',
+    'restore': 'დაბრუნება',
+    'criteria_scoring_link': 'ეს კატეგორია კრიტერიუმების გვერდზე ფასდება →',
+    'confirm_structure_question': 'მთავარ მსაჯს ეს კატეგორია ჯერ არ დაუდასტურებია. დავადასტუროთ ახლა და დავიწყოთ პირველი ტური?',
+    'confirm_all_question': 'ეს კატეგორიები მთავარ მსაჯს ჯერ არ დაუდასტურებია. დავადასტუროთ და დავარიგოთ ნომრები?',
+
+    // Start page
+    'create_account': 'რეგისტრაცია',
+    'organizer_login': 'ორგანიზატორის შესვლა',
+    'have_account': 'უკვე რეგისტრირებული ხართ?',
+    'no_account': 'ჯერ არ გაქვთ ანგარიში?',
+    'your_name': 'თქვენი სახელი',
+    'email': 'ელფოსტა',
+    'password': 'პაროლი',
+    'password_rule': 'მინიმუმ 10 სიმბოლო',
+    'judge_tablet_link': 'მსაჯის ტაბლეტზე გადასვლა →',
+
     // General
     'logout': 'გამოსვლა',
     'confirm': 'დიახ',
@@ -161,6 +283,8 @@ const translations = {
 
     // Judge Tablet
     'tablet_login': 'ტაბლეტში შესვლა',
+    'tournament_code': 'ტურნირის კოდი',
+    'error_code_required': 'შეიყვანეთ ტურნირის კოდი',
     'enter_tablet_code': 'შეიყვანეთ ტაბლეტის 4 ციფრიანი კოდი',
     'next_round': 'შემდეგი წრე',
     'target_count': 'შესაფასებელი რაოდენობა',
@@ -190,6 +314,66 @@ const translations = {
     'job_done': 'სამუშაო შესრულებულია'
   },
   ru: {
+    // Tournament setup
+    'add_category': '+ Категория',
+    'my_tournaments': 'Мои турниры',
+    'new_tournament': 'Новый турнир',
+    'edit_tournament': 'Изменить турнир',
+    'no_tournament': 'Турнир не открыт',
+    'no_tournaments_yet': 'Турниров пока нет. Создайте первый.',
+    'tournament_name': 'Название турнира',
+    'event_date': 'Дата',
+    'location': 'Место',
+    'organizers': 'Организаторы',
+    'edit': 'Изменить',
+    'delete': 'Удалить',
+    'save': 'Сохранить',
+    'saved': 'Сохранено',
+    'tournament_code_hint': 'Судьи вводят его вместе с PIN-кодом',
+    'chairman_pin': 'PIN главного судьи',
+    'chairman_pin_hint': 'Для входа на страницу главного судьи',
+    'chairman_pin_rule': 'Новый PIN (4–8 цифр)',
+    'set_pin': 'Задать PIN',
+    'public_results': 'Открытые результаты',
+    'public_results_hint': 'Результаты увидит любой по ссылке',
+    'copy_link': 'Копировать ссылку',
+    'copied': 'Скопировано',
+    'new_category': 'Новая категория',
+    'edit_category': 'Изменить категорию',
+    'category_name': 'Название категории',
+    'dances': 'Танцы',
+    'judging_system': 'Система судейства',
+    'finalists': 'Пар в финале',
+    'session': 'Отделение',
+    'start_time': 'Время начала',
+    'min_age': 'Минимальный возраст',
+    'max_age': 'Максимальный возраст',
+    'delete_category_question': 'Удалить категорию вместе с парами и результатами?',
+    'couples': 'Пары',
+    'couple': 'Пара',
+    'dancer_1': 'Первый танцор',
+    'dancer_2': 'Второй танцор (необязательно)',
+    'studio': 'Студия',
+    'add_couple': '+ Добавить',
+    'no_couples_yet': 'Пар пока нет',
+    'withdraw': 'Снять',
+    'withdrawn': 'снята',
+    'restore': 'Вернуть',
+    'criteria_scoring_link': 'Эта категория оценивается на странице критериев →',
+    'confirm_structure_question': 'Главный судья ещё не подтвердил категорию. Подтвердить сейчас и начать первый тур?',
+    'confirm_all_question': 'Эти категории ещё не подтверждены главным судьёй. Подтвердить и раздать номера?',
+
+    // Start page
+    'create_account': 'Регистрация',
+    'organizer_login': 'Вход организатора',
+    'have_account': 'Уже зарегистрированы?',
+    'no_account': 'Ещё нет аккаунта?',
+    'your_name': 'Ваше имя',
+    'email': 'Эл. почта',
+    'password': 'Пароль',
+    'password_rule': 'Не менее 10 символов',
+    'judge_tablet_link': 'Планшет судьи →',
+
     // General
     'logout': 'Выйти',
     'confirm': 'Подтвердить',
@@ -255,6 +439,8 @@ const translations = {
 
     // Judge Tablet
     'tablet_login': 'Вход в планшет',
+    'tournament_code': 'Код турнира',
+    'error_code_required': 'Введите код турнира',
     'enter_tablet_code': 'Введите 4-значный код планшета',
     'next_round': 'Следующий раунд',
     'target_count': 'Целевое количество',
@@ -303,6 +489,7 @@ window.t = function(key) {
 };
 
 function updatePageTranslations() {
+  document.documentElement.lang = currentLang;
   const dict = translations[currentLang] || translations['en'];
   
   // 1. Explicit data-i18n attributes
@@ -358,6 +545,11 @@ function updatePageTranslations() {
   
   walkAndTranslate(document.body);
 }
+
+// Georgian has no upper case in running text; browsers would show rare capital glyphs
+const georgianCase = document.createElement('style');
+georgianCase.textContent = 'html[lang="ka"] * { text-transform: none !important; }';
+document.head.appendChild(georgianCase);
 
 // Add UI Switcher automatically
 document.addEventListener('DOMContentLoaded', () => {

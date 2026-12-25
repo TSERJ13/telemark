@@ -384,10 +384,13 @@
     opacity: 0.2;
     cursor: not-allowed;
   }
+#tab-tournaments .round, details.round { padding: 20px; }
+[hidden]{display:none!important}
 </style>
   <script src="/ui.js"></script>
   <script src="/i18n.js"></script>
-<script src="/telemark-config.js"></script>
+<script src="/session.js" data-roles="organizer chairman"></script>
+<script>if (!TMSession.token()) location.replace('/');</script>
 </head>
 <body>
 
@@ -432,6 +435,7 @@
   <aside>
     <div class="sidebar-search">
       <input type="text" id="search-cat" placeholder="Search categories..." oninput="filterCategories()" />
+      <button class="btn ghost organizer-only" onclick="Setup.editCategory()" style="width:100%;margin-top:8px;padding:8px;font-size:13px" data-i18n="add_category">+ Category</button>
     </div>
     <div class="sidebar-groups">
       <div class="group-sec" id="group-active">
@@ -462,20 +466,24 @@
 <div class="wrap-single" id="tab-tournaments" style="display:none;position:relative;z-index:10">
   <main style="max-width:1000px;margin:0 auto;padding:32px;">
     <h2>🏆 Tournaments & Settings</h2>
-    <p class="sub">Pull and switch competitions from dancesport.ge, generate start numbers, manage judges, and print reports.</p>
+    <p class="sub">Create and switch tournaments, generate start numbers, manage judges, and print reports.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(400px, 1fr));gap:24px;margin-top:30px;align-items:start">
       
       <!-- Left Column -->
       <div style="display:flex;flex-direction:column;gap:24px">
-        <div class="round" style="margin-bottom:0">
-          <h3 style="margin-bottom:4px">Select Tournament</h3>
-          <p class="muted" style="font-size:13px;margin:0 0 16px">Switch to an existing tournament in the database.</p>
+        <div class="round" style="margin-bottom:0" id="tournament-details" hidden></div>
+
+        <div class="round organizer-only" style="margin-bottom:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px">
+            <h3 style="margin:0" data-i18n="my_tournaments">My tournaments</h3>
+            <button class="btn primary" onclick="Setup.newTournament()" style="padding:8px 14px;font-size:13px" data-i18n="new_tournament">+ New tournament</button>
+          </div>
           <div style="display:flex;flex-direction:column;gap:8px" id="tournament-switch-list">
             <!-- tournaments switch list -->
           </div>
         </div>
         
-        <div class="round" style="margin-bottom:0">
+        <div class="round admin-only" style="margin-bottom:0" hidden>
           <h3 style="margin-bottom:4px">Pull New Tournament</h3>
           <p class="muted" style="font-size:13px;margin:0 0 16px">Fetch entries and judges from dancesport.ge.</p>
           <div style="display:flex;flex-direction:column;gap:12px">
@@ -518,7 +526,7 @@
 
 
             
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:rgba(255,255,255,0.03);border-radius:12px;border:1px solid var(--line)">
+            <div class="admin-only" hidden style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:rgba(255,255,255,0.03);border-radius:12px;border:1px solid var(--line)">
               <div>
                 <div style="font-weight:600;font-size:15px;margin-bottom:4px">Push results to web</div>
                 <div style="font-size:12px;color:var(--muted)">Sync final placings back to dancesport.ge.</div>
@@ -539,7 +547,7 @@
           </div>
         </div>
 
-        <div class="round" style="margin-bottom:0; border-color: rgba(255, 82, 82, 0.3); background: rgba(255, 82, 82, 0.02)">
+        <div class="round organizer-only" style="margin-bottom:0; border-color: rgba(255, 82, 82, 0.3); background: rgba(255, 82, 82, 0.02)">
           <h3 style="margin-bottom:4px; color: var(--danger)">⚠️ Danger Zone</h3>
 
           <p class="muted" style="font-size:13px; margin:12px 0 6px">ერთი კატეგორიის გასუფთავება (ტურები და შედეგები იშლება, მონაწილეები, ნომრები და მსაჯები რჩება):</p>
@@ -550,9 +558,6 @@
 
           <p class="muted" style="font-size:13px; margin:12px 0 6px">ყველა კატეგორიის გასუფთავება (მსაჯები და ნომრები რჩება):</p>
           <button class="btn danger" onclick="resetAllCategories()" style="width:100%; margin-bottom:16px; border-color: rgba(255,82,82,0.4); background: rgba(255,82,82,0.1)">ყველა კატეგორიის შედეგების გასუფთავება</button>
-
-          <p class="muted" style="font-size:13px; margin:12px 0 6px">სრული გასუფთავება — წაშლის ყველა ტურნირს, მსაჯს, მონაწილეს და შეფასებას:</p>
-          <button class="btn danger" onclick="resetDatabase()" style="width:100%; border-color: rgba(255,82,82,0.4); background: rgba(255,82,82,0.1)">Wipe All Data & Reset</button>
         </div>
       </div>
       
@@ -560,35 +565,20 @@
   </main>
 </div>
 
+<script src="/scrutineer-setup.js"></script>
 <script>
-function logout() {
-  localStorage.removeItem('telemark_scrutineer_token');
-  localStorage.removeItem('telemark_scrutineer_email');
-  localStorage.removeItem('chairman_token');
-  localStorage.removeItem('chairmanToken');
-  window.location.href = '/';
+async function logout() {
+  await TMSession.signOut();
+  location.href = '/';
 }
-function logoutChairman() {
-  localStorage.removeItem('chairman_token');
-  localStorage.removeItem('chairmanToken');
-}
-const chairmanToken = () => localStorage.getItem('chairman_token');
-const api = (p, o = {}) => {
-  const headers = { ...o.headers };
-  const token = chairmanToken();
-  if (token) headers['x-chairman-token'] = token;
-  return fetch(p, { ...o, headers }).then(async r => {
-    const data = await r.json();
-    if (!r.ok) {
-      if (r.status === 419 || data.error === 'chairman auth required') {
-        logoutChairman();
-        throw new Error('Chairman session expired. Please log in again.');
-      }
-      throw new Error(data.error || 'API Request failed');
-    }
-    return data;
-  });
-};
+const isOrganizer = TMSession.role() === 'organizer';
+document.querySelectorAll('.organizer-only').forEach((el) => { el.hidden = !isOrganizer; });
+
+const api = (p, o) => fetch(p, o).then(async (r) => {
+  const body = await r.json();
+  if (!r.ok) throw new Error(body.error || 'API Request failed');
+  return body;
+});
 const POST = (p, b) => api(p, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -598,37 +588,42 @@ const DELETE = (p) => api(p, { method: 'DELETE' });
 
 let data=null, activeCat=null, liveRdid=null, currentTab='scrutineer', renderCatId=0;
 
+let socket = null;
 function connectWS(){
-  const ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host);
-  ws.onopen=()=>document.getElementById('conn').classList.add('on');
-  ws.onclose=()=>{
+  if (socket) return;
+  socket = tmSocket();
+  socket.onopen=()=>document.getElementById('conn').classList.add('on');
+  socket.onclose=()=>{
     document.getElementById('conn').classList.remove('on');
-    // Vercel serverless does not support WebSockets properly, so we don't aggressively reconnect.
+    socket = null;
+    if (TMSession.token()) setTimeout(connectWS, 3000);
   };
-  ws.onmessage=(e)=>{ 
-    try {
-      const msg = JSON.parse(e.data);
-      if (msg.type === 'judges:diagnostics') {
-        updateDiagnosticsWidget(msg.payload);
-        return;
-      }
-      if (currentTab === 'scrutineer' && activeCat) {
-        if (msg.type === 'mark:update' || msg.type === 'dance:confirmed' || msg.type === 'dance:open' || msg.type === 'dance:reopened') {
-          if (msg.type === 'dance:open' && msg.payload && msg.payload.roundDanceId) {
-            liveRdid = msg.payload.roundDanceId;
-          }
-          updateLiveRoundProgress();
-          return;
-        }
-      }
-    } catch (_) {}
-    if (currentTab === 'scrutineer' && activeCat) {
-      renderCat(activeCat); 
+  socket.onmessage=(e)=>{
+    const { type, payload } = JSON.parse(e.data);
+    if (type === 'hello' || type === 'ready') return;
+    if (type === 'judges:diagnostics') return updateDiagnosticsWidget(payload);
+    if (type === 'judges:updated') allJudgesCached = [];
+    if (['mark:update', 'dance:confirmed', 'dance:open', 'dance:reopened'].includes(type)) {
+      if (type === 'dance:open' && payload.roundDanceId) liveRdid = payload.roundDanceId;
+      if (activeCat) updateLiveRoundProgress();
+      return;
     }
-  }; 
+    scheduleRefresh();
+  };
 }
 
-// WS fallback: Since aggressive polling breaks the UI (flickering), we rely on manual category clicks or the manual refresh button to fetch updates on serverless.
+// Several changes in a row lead to one refresh. A category being filled in is
+// not redrawn, so typing is not interrupted.
+let refreshTimer = null;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(async () => {
+    await boot();
+    const typing = document.activeElement?.matches('#main input, #main select');
+    if (currentTab === 'scrutineer' && activeCat && !typing) await renderCat(activeCat);
+  }, 400);
+}
+
 let allJudgesCached = [];
 async function updateDiagnosticsWidget(diagnostics) {
   const list = document.getElementById('diagnostics-list');
@@ -677,7 +672,7 @@ async function updateDiagnosticsWidget(diagnostics) {
     return `<div style="display:flex; align-items:center; justify-content:space-between; background:rgba(255,255,255,0.02); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:12px;">
       <div style="display:flex; align-items:center; gap:8px;">
         <span style="font-family:var(--num); font-weight:800; background:var(--accent-glow); color:var(--accent); border:1px solid rgba(0,229,255,0.2); width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px; font-size:11px;">${j.judge_letter || '?'}</span>
-        <span style="font-weight:600; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:120px;" title="${j.full_name}">${j.full_name.split(' ')[0]}</span>
+        <span style="font-weight:600; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:120px;" title="${escapeHtml(j.full_name)}">${escapeHtml(j.full_name.split(' ')[0])}</span>
       </div>
       <div style="display:flex; align-items:center; gap:10px;">
         <span style="color:${pingColor}; font-weight:700; font-family:var(--num); display:flex; align-items:center; gap:4px;">
@@ -693,27 +688,19 @@ async function updateDiagnosticsWidget(diagnostics) {
 async function boot(){
   try {
     const comp=await api('/api/competition');
-    document.getElementById('compname').textContent=comp?comp.name:'No tournament active';
+    document.getElementById('compname').textContent=comp?comp.name:t('no_tournament');
+    Setup.showTournament(comp);
     data=await api('/api/scrutineer/overview');
-    const banner = document.getElementById('banner');
-    if (data.numberingRequired) {
-      banner.style.display = 'flex';
-    } else {
-      banner.style.display = 'none';
-    }
-    renderTree();
+    document.getElementById('banner').style.display = data.numberingRequired ? 'flex' : 'none';
+    filterCategories();
     fillResetCatSelect();
-    connectWS();
-    loadTournaments();
-    loadPulledTournaments();
+    if (!comp && isOrganizer) switchTab('tournaments');
+    else if (isOrganizer) loadPulledTournaments();
   } catch (e) {
     console.error('Initialization failed:', e);
-    const compnameEl = document.getElementById('compname');
-    if (compnameEl) compnameEl.innerHTML = `<span style="color:var(--danger)">⚠ Connection Error</span>`;
-    try { connectWS(); } catch (_) {}
-    try { loadTournaments(); } catch (_) {}
-    try { loadPulledTournaments(); } catch (_) {}
+    document.getElementById('compname').innerHTML = `<span style="color:var(--danger)">⚠ Connection Error</span>`;
   }
+  connectWS();
 }
 
 // Tab Switching Mechanism
@@ -726,7 +713,7 @@ function switchTab(tab) {
   document.getElementById('tab-tournaments').style.display = tab === 'tournaments' ? 'block' : 'none';
 
   if (tab === 'tournaments') {
-    loadPulledTournaments();
+    if (isOrganizer) loadPulledTournaments();
   } else if (tab === 'scrutineer') {
     if (activeCat) renderCat(activeCat);
   }
@@ -756,7 +743,7 @@ function renderTree(searchQuery = ''){
     const div = document.createElement('div'); div.className = 'cat';
     const btn = document.createElement('button');
     if (activeCat && activeCat.id === c.id) btn.classList.add('active');
-    btn.innerHTML = '<span>'+c.name+'</span><span class="meta">'+c.entries+'</span>';
+    btn.innerHTML = '<span>'+escapeHtml(c.name)+'</span><span class="meta">'+c.entries+'</span>';
     btn.onclick = () => { activeCat = c; renderTree(searchQuery); renderCat(c); };
     div.appendChild(btn);
 
@@ -792,21 +779,24 @@ async function renderCat(c){
   main.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;border-bottom:1px solid var(--line);padding-bottom:15px">
       <div>
-        <h2 style="margin:0">${fresh.name}</h2>
+        <h2 style="margin:0">${escapeHtml(fresh.name)}</h2>
         <div style="display:flex;align-items:center;gap:12px;margin-top:6px;flex-wrap:wrap">
           <span class="sub" style="margin:0">${fresh.entry_count} couples &middot; status: <span class="pill ${fresh.status === 'running'?'active':''}">${fresh.status}</span></span>
           <button class="btn ghost" onclick="renderCat(activeCat)" style="padding:4px 8px;font-size:12px;height:auto;min-height:0">🔄 Refresh</button>
           <div style="display:inline-flex;align-items:center;gap:6px;font-size:12px;background:var(--surface2);border:1px solid var(--line);padding:4px 10px;border-radius:8px">
             <span style="color:var(--muted);font-weight:600">Judging System:</span>
-            <select onchange="changeJudgingSystem(${fresh.id}, this.value)" style="background:transparent;border:none;color:var(--accent);font-weight:700;font-family:inherit;outline:none;cursor:pointer">
-              <option value="skating" style="background:#111;color:#fff" ${fresh.judging_system !== 'js3.0' && fresh.judging_system !== 'grading' ? 'selected' : ''}>Relative (Skating System)</option>
+            <select ${fresh.rounds.length ? 'disabled' : ''} onchange="changeJudgingSystem(${fresh.id}, this.value)" style="background:transparent;border:none;color:var(--accent);font-weight:700;font-family:inherit;outline:none;cursor:pointer">
+              <option value="skating" style="background:#111;color:#fff" ${fresh.judging_system === 'skating' ? 'selected' : ''}>Relative (Skating System)</option>
               <option value="js3.0" style="background:#111;color:#fff" ${fresh.judging_system === 'js3.0' ? 'selected' : ''}>Absolute WDSF JS 3.0 (Points)</option>
               <option value="grading" style="background:#111;color:#fff" ${fresh.judging_system === 'grading' ? 'selected' : ''}>Grading / Festival (Grades)</option>
+              <option value="criteria" style="background:#111;color:#fff" ${fresh.judging_system === 'criteria' ? 'selected' : ''}>Criteria (Artistic)</option>
             </select>
           </div>
         </div>
       </div>
-      <div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+        ${isOrganizer && !fresh.rounds.length ? `<button class="btn ghost" onclick="Setup.editCategory(activeCat)" style="font-size:13px;padding:8px 16px">✎ ${t('edit')}</button>` : ''}
+        ${isOrganizer ? `<button class="btn danger" onclick="Setup.deleteCategory(activeCat)" style="font-size:13px;padding:8px 16px">${t('delete')}</button>` : ''}
         <a href="/print/couples/${fresh.id}" target="_blank" class="btn ghost print-btn" style="text-decoration:none;font-size:13px;padding:8px 16px">
           🖨 Print Start List
         </a>
@@ -834,6 +824,13 @@ async function renderCat(c){
     assignedDiv.innerHTML = `<span style="color:#ff7070">მსაჯების ჩატვირთვა ვერ მოხერხდა</span>`;
   }
   main.appendChild(assignedDiv);
+  main.appendChild(Setup.couplesPanel(fresh));
+  if (fresh.judging_system === 'criteria') {
+    const note = document.createElement('p');
+    note.innerHTML = `<a href="/criteria-score.html" style="color:var(--accent)">${t('criteria_scoring_link')}</a>`;
+    main.appendChild(note);
+    return;
+  }
  
   if(!fresh.rounds.length){
     const initWrap = document.createElement('div');
@@ -864,6 +861,7 @@ async function renderCat(c){
     const card = await roundCard(r);
     if (myCallId !== renderCatId) return;
     main.appendChild(card);
+    if (r.status === 'closed' && r === fresh.rounds[fresh.rounds.length - 1]) await showResults(card.querySelector('.round-body'), r);
   }
 }
 
@@ -1034,8 +1032,6 @@ async function roundCard(r){
         const updated=data.categories.find(x=>x.id===activeCat.id);
         if(updated) {
           await renderCat(updated);
-          const newCard = document.getElementById('round-' + r.id);
-          if (newCard) await showResults(newCard.querySelector('.round-body') || newCard, updated.rounds.find(x => x.id === r.id));
         }
       }
     } catch (e) {
@@ -1065,7 +1061,8 @@ async function roundCard(r){
   act.appendChild(cbtn);
   if(r.status==='closed'){ const v=document.createElement('button'); v.className='btn ghost'; v.textContent='View results';
     v.onclick=()=>showResults(body,r); act.appendChild(v); }
-  if(r.status==='closed' && r.kind !== 'final') {
+  const isLast = !activeCat || activeCat.rounds[activeCat.rounds.length - 1]?.id === r.id;
+  if(r.status==='closed' && !isFinal && !isGrading && isLast) {
     const nxt=document.createElement('button'); nxt.className='btn primary';
     nxt.style.background='#3ec896'; nxt.style.boxShadow='0 4px 12px rgba(62,200,150,0.2)';
     nxt.textContent='➜ Create Next Round';
@@ -1096,12 +1093,15 @@ async function showResults(container,r){
   const res=await api('/api/scrutineer/round/'+r.id+'/results');
   let old=container.querySelector('.resbox'); if(old)old.remove();
   const box=document.createElement('div'); box.className='resbox'; box.style.marginTop='14px';
-  if(String(res.kind).toLowerCase()==='final'){
+  if(String(res.kind).toLowerCase()==='grading'){
+    box.innerHTML='<table><thead><tr><th>Grade</th><th class="l">Couple</th><th>No.</th><th>Average</th></tr></thead><tbody>'+
+      res.rows.map(x=>'<tr><td class="place">'+(x.grade||'—')+'</td><td class="l">'+escapeHtml(name(x))+'</td><td class="bib">'+x.number+'</td><td class="bib">'+(x.grade_average!=null?x.grade_average.toFixed(2):'—')+'</td></tr>').join('')+'</tbody></table>';
+  }else if(String(res.kind).toLowerCase()==='final'){
     box.innerHTML='<table><thead><tr><th>Place</th><th class="l">Couple</th><th>No.</th></tr></thead><tbody>'+
-      res.rows.map(x=>'<tr><td class="place">'+x.place+(x.tie?'=':'')+'</td><td class="l">'+name(x)+'</td><td class="bib">'+x.number+'</td></tr>').join('')+'</tbody></table>';
+      res.rows.map(x=>'<tr><td class="place">'+x.place+(x.tie?'=':'')+'</td><td class="l">'+escapeHtml(name(x))+'</td><td class="bib">'+x.number+'</td></tr>').join('')+'</tbody></table>';
   }else{
     box.innerHTML='<table><thead><tr><th>No.</th><th class="l">Couple</th><th>Crosses</th><th>Status</th></tr></thead><tbody>'+
-      res.rows.map(x=>'<tr><td class="bib">'+x.number+'</td><td class="l">'+name(x)+'</td><td class="bib">'+x.crosses+'</td>'+
+      res.rows.map(x=>'<tr><td class="bib">'+x.number+'</td><td class="l">'+escapeHtml(name(x))+'</td><td class="bib">'+x.crosses+'</td>'+
         '<td class="'+(x.recalled?'recalled':'out')+'">'+(x.recalled?'recalled':'out')+'</td></tr>').join('')+'</tbody></table>';
     if(res.rows.some(x=>x.borderline_tie)) box.innerHTML+='<div class="redance">⚠ Borderline tie at the cut — chairman decision needed (recall all tied or redance). Resolve in Chairman Portal.</div>';
   }
@@ -1129,7 +1129,7 @@ async function loadPulledTournaments() {
     
     switchList.innerHTML = '';
     if (allComps.length === 0) {
-      switchList.innerHTML = '<span style="color:var(--muted)">No tournaments in database. Pull one first.</span>';
+      switchList.innerHTML = `<span style="color:var(--muted)">${window.t('no_tournaments_yet')}</span>`;
       return;
     }
     
@@ -1140,8 +1140,8 @@ async function loadPulledTournaments() {
       
       const details = document.createElement('div');
       details.innerHTML = `
-        <div style="font-weight:700;font-size:14px;color:${active ? 'var(--accent)' : 'var(--ink)'}">${t.name}</div>
-        <div style="font-size:11px;color:var(--muted)">${t.location || 'Unknown'} &middot; ${t.event_date || 'No Date'}</div>
+        <div style="font-weight:700;font-size:14px;color:${active ? 'var(--accent)' : 'var(--ink)'}">${escapeHtml(t.name)}</div>
+        <div style="font-size:11px;color:var(--muted)">${escapeHtml([t.location, t.event_date].filter(Boolean).join(' · '))}</div>
       `;
       
       const btns = document.createElement('div');
@@ -1156,10 +1156,11 @@ async function loadPulledTournaments() {
         switchBtn.textContent = 'Activate';
         switchBtn.onclick = async () => {
           await POST('/api/active-competition', { id: t.id });
-          await boot();
+          location.reload();
         };
         btns.appendChild(switchBtn);
-        
+      }
+      if (!active && t.is_owner) {
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'btn danger';
         deleteBtn.style.padding = '6px 12px';
@@ -1173,7 +1174,8 @@ async function loadPulledTournaments() {
           }
         };
         btns.appendChild(deleteBtn);
-      } else {
+      }
+      if (active) {
         const activeBadge = document.createElement('span');
         activeBadge.className = 'pill active';
         activeBadge.style.fontSize = '11px';
@@ -1187,7 +1189,7 @@ async function loadPulledTournaments() {
       switchList.appendChild(card);
     });
   } catch(e) {
-    switchList.innerHTML = `<span style="color:var(--danger)">Failed to load tournaments: ${e.message}</span>`;
+    switchList.innerHTML = `<span style="color:var(--danger)">Failed to load tournaments: ${escapeHtml(e.message)}</span>`;
   }
 }
 
@@ -1237,14 +1239,6 @@ async function executePull(srcId, btnId = null) {
   }
 }
 
-// ------------------------------------------------------------
-// LEGACY SCRUTINEER METHODS (Updated to trigger refresh)
-// ------------------------------------------------------------
-async function pullTournament() {
-  const select = document.getElementById('syncId');
-  if (select) await executePull(select.value.trim());
-}
-
 async function pushAllResults() {
   const btns = [document.getElementById('pushBtn'), document.getElementById('btn-push-results-tab')];
   btns.forEach(b => { if (b) { b.disabled = true; b.textContent = 'Pushing...'; } });
@@ -1260,11 +1254,8 @@ async function pushAllResults() {
 }
 
 async function initRound(catId) {
-  if (activeCat && activeCat.id === catId && !activeCat.chairman_confirmed) {
-    if (!(await asyncConfirm('Chairman has not yet confirmed the structure (Final/Semifinal) for this category. Are you sure you want to initialize the round?'))) {
-      return;
-    }
-  }
+  const unconfirmed = activeCat && activeCat.id === catId && !activeCat.chairman_confirmed;
+  if (unconfirmed && !(await asyncConfirm(t('confirm_structure_question')))) return;
 
   const btn = document.getElementById('initBtn');
   const select = document.getElementById('judgeLimitSelect');
@@ -1273,6 +1264,7 @@ async function initRound(catId) {
   const starCouplesEnabled = starToggle ? starToggle.checked : false;
   if (btn) { btn.disabled = true; btn.textContent = 'Initializing...'; }
   try {
+    if (unconfirmed) await POST(`/api/chairman/category/${catId}/confirm-structure`);
     const res = await POST('/api/scrutineer/category/' + catId + '/init-round', { judgesLimit, starCouplesEnabled });
     if (res.error) throw new Error(res.error);
     showToast(`Successfully initialized Round 1 (${res.kind}) with ${res.dances.length} dances and drew ${res.numHeats} heats!`);
@@ -1311,12 +1303,14 @@ async function loadTournaments() {
 
 
 async function generateNumbers() {
+  data = await api('/api/scrutineer/overview');
+  const unconfirmed = data.categories.filter((c) => !c.chairman_confirmed && c.entry_count);
+  if (unconfirmed.length && !(await asyncConfirm(t('confirm_all_question') + '\n\n' + unconfirmed.map((c) => c.name).join('\n')))) return;
   const btns = [document.getElementById('numBtn'), document.getElementById('btn-gen-nums-tab')];
   btns.forEach(b => { if (b) { b.disabled = true; b.textContent = 'Generating...'; } });
   try {
-    const urlParams = new URLSearchParams(window.location.search);
-    const tid = urlParams.get('tid') || urlParams.get('tournament_id');
-    const res = await POST(tid ? `/api/scrutineer/numbering?tid=${tid}` : '/api/scrutineer/numbering');
+    for (const c of unconfirmed) await POST(`/api/chairman/category/${c.id}/confirm-structure`);
+    const res = await POST('/api/scrutineer/numbering');
     if (res.error) throw new Error(res.error);
     showToast(`Successfully generated start numbers!\nLast Number: ${res.lastNumber}`);
     await boot();
@@ -1360,10 +1354,11 @@ async function updateLiveRoundProgress() {
   }
 }
 
-function escapeHtml(text) {
-  return String(text || '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
+if (isOrganizer) api('/api/me').then((me) => {
+  if (!me.isAdmin) return;
+  document.querySelectorAll('.admin-only').forEach((el) => { el.hidden = false; });
+  loadTournaments();
+}).catch(() => {});
 boot();
 
 if ('serviceWorker' in navigator) {
@@ -1484,7 +1479,7 @@ async function openManualEntry(rid) {
       document.getElementById('manualTableContainer').innerHTML = '<span style="color:var(--muted)">No dances or judges found.</span>';
     }
   } catch(e) {
-    document.getElementById('manualTableContainer').innerHTML = `<span style="color:var(--danger)">Error: ${e.message}</span>`;
+    document.getElementById('manualTableContainer').innerHTML = `<span style="color:var(--danger)">Error: ${escapeHtml(e.message)}</span>`;
   }
 }
 
@@ -1509,6 +1504,8 @@ async function loadManualMarkingGrid() {
     container.innerHTML = '';
     
     const isConfirmed = res.confirmed;
+    const isPoints = res.isFinal && res.judgingSystem === 'js3.0';
+    const isCross = !res.isFinal && !res.isGrading;
     
     if (!manualLockedByComp) {
       const lockDot = document.getElementById('manualLockDot');
@@ -1529,14 +1526,20 @@ async function loadManualMarkingGrid() {
     const table = document.createElement('table');
     table.style.width = '100%';
     
-    let head = `<tr><th class="n">No.</th><th>Couple</th><th class="n">${res.isFinal ? 'Place' : 'Cross'}</th>${!res.isFinal ? '<th class="n">Help</th>' : ''}</tr>`;
+    let head = `<tr><th class="n">No.</th><th>Couple</th><th class="n">${res.isGrading ? 'Grade' : isPoints ? 'TQ · MM · PS · CP' : res.isFinal ? 'Place' : 'Cross'}</th>${isCross ? '<th class="n">Help</th>' : ''}</tr>`;
     
     const allCouples = Object.values(res.heats).flat();
     const rows = allCouples.map(c => {
       let cellInput = '';
       const disabledAttr = (isConfirmed || manualLockedByComp) ? 'disabled' : '';
       
-      if (res.isFinal) {
+      const inputStyle = 'background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:4px;border-radius:4px;outline:none';
+      if (res.isGrading) {
+        const grades = Array.from({ length: res.gradingScaleMax }, (_, i) => i + 1);
+        cellInput = `<select onchange="saveManualMark('score', ${c.entry_id}, { value: +this.value || null })" ${disabledAttr} style="${inputStyle}"><option value="">—</option>${grades.map((g) => `<option value="${g}" ${c.grade_score === g ? 'selected' : ''}>${g}</option>`).join('')}</select>`;
+      } else if (isPoints) {
+        cellInput = `<span class="points">${['tq', 'mm', 'ps', 'cp'].map((k) => `<input type="number" name="${k}" min="0" max="10" step="0.25" value="${c['score_' + k] ?? ''}" onchange="saveManualPoints(${c.entry_id}, this)" ${disabledAttr} style="${inputStyle};width:62px" />`).join(' ')}</span>`;
+      } else if (res.isFinal) {
         let options = '<option value="">—</option>';
         for (let p = 1; p <= res.numCouples; p++) {
           options += `<option value="${p}" ${c.place === p ? 'selected' : ''}>${p}</option>`;
@@ -1547,7 +1550,7 @@ async function loadManualMarkingGrid() {
       }
       
       let helpInput = '';
-      if (!res.isFinal) {
+      if (isCross) {
         helpInput = `<td class="n"><input type="checkbox" ${c.help ? 'checked' : ''} onchange="saveManualHelp(${c.entry_id}, this.checked)" ${disabledAttr} style="width:18px;height:18px;cursor:pointer" /></td>`;
       }
       
@@ -1562,8 +1565,24 @@ async function loadManualMarkingGrid() {
     table.innerHTML = `<thead>${head}</thead><tbody>${rows}</tbody>`;
     container.appendChild(table);
   } catch(e) {
-    container.innerHTML = `<span style="color:var(--danger)">Error: ${e.message}</span>`;
+    container.innerHTML = `<span style="color:var(--danger)">Error: ${escapeHtml(e.message)}</span>`;
   }
+}
+
+async function saveManualMark(kind, entryId, body) {
+  try {
+    await POST(`/api/judge/${manualOfficialId}/dance/${manualRoundDanceId}/${kind}`, { entryId, ...body });
+  } catch(e) {
+    showToast('Error: ' + e.message);
+    await loadManualMarkingGrid();
+  }
+}
+
+/** The four components are saved together, once all are filled in. */
+function saveManualPoints(entryId, input) {
+  const fields = [...input.closest('.points').querySelectorAll('input')];
+  if (fields.some((f) => f.value === '')) return;
+  saveManualMark('components', entryId, Object.fromEntries(fields.map((f) => [f.name, +f.value])));
 }
 
 async function saveManualPlace(entryId, val) {
@@ -1717,7 +1736,7 @@ async function loadHeatEditorDraw() {
         const header = document.createElement('div');
         header.className = 'couple-card-header';
         header.innerHTML = `<span class="couple-card-bib">#${c.start_number}</span>` +
-          `<span class="couple-card-names" title="${c.name1} & ${c.name2}">${c.name2 ? c.name1 + ' & ' + c.name2 : c.name1}</span>`;
+          `<span class="couple-card-names" title="${escapeHtml(name(c))}">${escapeHtml(name(c))}</span>`;
         card.appendChild(header);
         
         const actions = document.createElement('div');
@@ -1761,7 +1780,7 @@ async function loadHeatEditorDraw() {
       board.appendChild(col);
     });
   } catch (e) {
-    board.innerHTML = `<span style="color:var(--danger)">Failed to load draw details: ${e.message}</span>`;
+    board.innerHTML = `<span style="color:var(--danger)">Failed to load draw details: ${escapeHtml(e.message)}</span>`;
   }
 }
 
@@ -1825,9 +1844,11 @@ async function changeJudgingSystem(catId, system) {
 function fillResetCatSelect() {
   const sel = document.getElementById('resetCatSelect');
   if (!sel || !data || !data.categories) return;
+  const chosen = sel.value;
   sel.innerHTML = data.categories
-    .map(c => `<option value="${c.id}">${(c.name || '').replace(/</g,'&lt;')}</option>`)
+    .map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)
     .join('') || '<option value="">— კატეგორია არ არის —</option>';
+  if (chosen) sel.value = chosen;
 }
 
 async function resetOneCategory() {
@@ -1852,22 +1873,6 @@ async function resetAllCategories() {
   } catch(e) { showToast('კავშირის შეცდომა: ' + e.message); }
 }
 
-async function resetDatabase() {
-  const confirmMsg = "⚠️ გაფრთხილება!\n\nეს ქმედება სამუდამოდ წაშლის ყველა ტურნირს, მსაჯს, მონაწილეს და შეფასებას ბაზიდან.\n\nნამდვილად გსურთ ბაზის სრულად გასუფთავება და თავიდან დაწყება?";
-  if (!confirm(confirmMsg)) return;
-  
-  try {
-    const r = await POST('/api/scrutineer/reset-database');
-    if (r && r.ok) {
-      alert("ბაზა წარმატებით გასუფთავდა! სისტემა მზად არის ახალი ტურნირისთვის.");
-      location.reload();
-    } else {
-      showToast("შეცდომა გასუფთავებისას");
-    }
-  } catch(e) {
-    showToast("კავშირის შეცდომა: " + e.message);
-  }
-}
 </script>
 </body>
 </html>

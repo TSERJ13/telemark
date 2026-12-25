@@ -126,6 +126,7 @@
   @keyframes refreshAnim{0%{transform:scaleX(0)}100%{transform:scaleX(1)}}
   .logout-btn{position:fixed;bottom:14px;right:14px;background:var(--surface);border:1px solid var(--line);color:var(--muted);border-radius:50px;padding:8px 16px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;z-index:10}
 </style>
+<script src="/session.js" data-roles="chairman"></script>
 </head>
 <body>
 
@@ -137,6 +138,7 @@
       <div class="login-title">Chairman Dashboard</div>
       <div class="login-sub" style="margin-top:4px">Enter PIN</div>
     </div>
+    <input type="text" class="pin-display" id="codeInput" placeholder="CODE" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" oninput="this.value=this.value.toUpperCase()" style="font-size:18px;letter-spacing:3px"/>
     <input type="text" class="pin-display" id="pinDisplay" readonly placeholder="····" autocomplete="off"/>
     <div class="numpad">
       <button class="numpad-btn" onclick="pinDigit(1)">1</button>
@@ -153,6 +155,7 @@
       <button class="numpad-btn" onclick="pinDel()" style="font-size:14px">⌫</button>
     </div>
     <div id="loginError"></div>
+    <button class="btn btn-primary" onclick="submitPin()" style="width:100%">Enter</button>
     <div style="font-size:11px;color:var(--muted);text-align:center">
       Server: <span id="serverLabel" style="color:var(--ink);font-weight:600">—</span>
       <button onclick="openSettings()" style="background:transparent;border:none;color:var(--accent);font-size:11px;cursor:pointer;margin-left:6px;font-family:inherit">Change</button>
@@ -260,10 +263,9 @@ function updateServerLabel() {
 // ── PIN input ─────────────────────────────────────────────────────────────
 let _pin = '';
 function pinDigit(n) {
-  if (_pin.length >= 4) return;
+  if (_pin.length >= 8) return;
   _pin += n;
   document.getElementById('pinDisplay').value = '●'.repeat(_pin.length);
-  if (_pin.length === 4) submitPin();
 }
 function pinClear() { _pin = ''; document.getElementById('pinDisplay').value = ''; }
 function pinDel()   { _pin = _pin.slice(0,-1); document.getElementById('pinDisplay').value = '●'.repeat(_pin.length); }
@@ -272,28 +274,16 @@ async function submitPin() {
   const err = document.getElementById('loginError');
   err.textContent = '';
   try {
-    const res = await fetch(apiUrl('/api/judges/login'), {
+    const code = document.getElementById('codeInput').value.trim();
+    const res = await fetch(apiUrl('/api/chairman/login'), {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ pin: _pin })
+      body: JSON.stringify({ code, pin: _pin })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Incorrect PIN');
-    if (data.role !== 'chairman') {
-      throw new Error('This PIN is for a Judge. Please use a Chairman PIN.');
-    }
-    // Logged in as chairman
-    // Also fetch JWT token for Web Portal seamlessly
-    try {
-      const res2 = await fetch(apiUrl('/api/chairman/login'), {
-        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ pin: _pin })
-      });
-      const data2 = await res2.json();
-      if (res2.ok && data2.token) {
-        localStorage.setItem('chairman_token', data2.token);
-      }
-    } catch(e) { console.error('Failed to get web portal token', e); }
-
-    localStorage.setItem('telemark_chairman_name', data.full_name);
+    if (!res.ok) throw new Error({ error_code_required: 'Enter the tournament code', error_invalid_pin: 'Wrong code or PIN' }[data.error] || data.error);
+    TMSession.set('chairman', data.token);
+    localStorage.setItem('telemark_code', code);
+    pinClear();
     showDashboard();
   } catch(e) {
     err.textContent = e.message;
@@ -302,15 +292,20 @@ async function submitPin() {
 }
 
 // ── Auth / logout ─────────────────────────────────────────────────────────
+let refreshTimer = null;
+window.onSignedOut = () => logout();
 function showDashboard() {
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('dashboardScreen').style.display = 'block';
   connectWS();
   load();
-  setInterval(load, 5000);
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(load, 5000);
 }
 function logout() {
-  localStorage.removeItem('telemark_chairman_name');
+  TMSession.signOut('chairman');
+  clearInterval(refreshTimer);
+  if (ws) ws.close();
   document.getElementById('dashboardScreen').style.display = 'none';
   document.getElementById('loginScreen').style.display = 'flex';
   pinClear();
@@ -319,12 +314,9 @@ function logout() {
 // ── WebSocket ─────────────────────────────────────────────────────────────
 let ws = null;
 function connectWS() {
-  const base = getServerBase();
-  const host = base.replace(/^https?:\/\//, '');
-  const proto = host.includes('localhost') || host.includes('192.168.') || host.includes('10.') || host.includes('172.') ? 'ws' : 'wss';
-  ws = new WebSocket(proto + '://' + host);
+  ws = tmSocket();
   ws.onopen  = () => document.getElementById('connDot').classList.add('on');
-  ws.onclose = () => { document.getElementById('connDot').classList.remove('on'); setTimeout(connectWS, 3000); };
+  ws.onclose = () => { document.getElementById('connDot').classList.remove('on'); if (TMSession.token()) setTimeout(connectWS, 3000); };
   ws.onmessage = (e) => {
     const { type } = JSON.parse(e.data);
     if (['judges:diagnostics','dance:open','dance:reopened'].includes(type)) load();
@@ -475,13 +467,12 @@ function render(data) {
   main.innerHTML = html;
 }
 
-function esc(s) {
-  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
+const esc = escapeHtml;
 
 // ── Init ──────────────────────────────────────────────────────────────────
 updateServerLabel();
-if (localStorage.getItem('telemark_chairman_name')) {
+document.getElementById('codeInput').value = localStorage.getItem('telemark_code') || '';
+if (TMSession.token()) {
   showDashboard();
 }
 </script>

@@ -2,28 +2,17 @@ services:
   - type: web
     name: telemark
     env: node
-    buildCommand: npm install --production
+    buildCommand: npm ci --omit=dev
     startCommand: node index.js
+    healthCheckPath: /
     envVars:
-      - key: PORT
-        value: 10000
-      - key: DB_PATH
-        value: /data/telemark.db
-      - key: BACKUP_DIR
-        value: /data/backups
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_CA
+        sync: false
+      - key: REGISTRATION
+        sync: false
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_KEY
-        sync: false
-      - key: DANCESPORT_URL
-        sync: false
-      - key: DANCESPORT_KEY
-        sync: false
-    disk:
-      name: telemark-data
-      mountPath: /data
-      sizeGB: 1

@@ -70,6 +70,8 @@ input.score.saved{border-color:var(--ok);background:var(--ok-bg)}
   #printRoot .foot{margin-top:18px;font-size:11px;color:#555}
 }
 </style>
+<script src="/session.js" data-roles="organizer chairman"></script>
+<script>if (!TMSession.token()) location.replace('/');</script>
 </head>
 <body>
 <header>
@@ -117,7 +119,7 @@ const api = async (p, o = {}) => {
   return d;
 };
 const POST = (p, b) => api(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) });
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = escapeHtml;
 
 let toastT;
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800); }
@@ -298,8 +300,7 @@ async function printProtocol() {
 // live refresh when other devices submit scores
 function connectWS() {
   try {
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${proto}://${location.host}`);
+    const ws = tmSocket();
     ws.onmessage = (ev) => {
       try {
         const m = JSON.parse(ev.data);

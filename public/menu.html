@@ -57,6 +57,8 @@ body{background:var(--bg);color:var(--ink);font-family:'Outfit',-apple-system,sa
   .main{padding:20px}
 }
 </style>
+<script src="/session.js" data-roles="organizer chairman"></script>
+<script>if (!TMSession.token()) location.replace('/');</script>
 </head>
 <body>
 <aside class="sidebar" id="sidebar">
@@ -127,7 +129,7 @@ async function loadDashboard() {
     const comp = await api('/api/competition');
     if (comp && comp.name) {
       const meta = [comp.location, comp.event_date].filter(Boolean).join(' · ');
-      document.getElementById('compInfo').innerHTML = `<b>${comp.name}</b>${meta ? ' · ' + meta : ''}`;
+      document.getElementById('compInfo').innerHTML = `<b>${escapeHtml(comp.name)}</b>${meta ? ' · ' + escapeHtml(meta) : ''}`;
     } else {
       document.getElementById('compInfo').textContent = 'შეჯიბრი არ არის ჩატვირთული';
     }

@@ -452,7 +452,7 @@
     }
   </style>
   <script src="/ui.js"></script>
-<script src="/telemark-config.js"></script>
+<script src="/session.js" data-roles="organizer chairman" data-public></script>
 </head>
 <body>
   <header>
@@ -463,7 +463,7 @@
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px">
-      <a href="/scrutineer.html" style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;border:1px solid var(--border);border-radius:8px;transition:all 0.2s" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--muted)'">
+      <a href="/scrutineer.html" id="backLink" style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;border:1px solid var(--border);border-radius:8px;transition:all 0.2s" onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--muted)'">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
         Scrutineer
       </a>
@@ -489,9 +489,14 @@
   </div>
 
   <script>
+    // ?t=<tournament> is the public link; without it the page shows the open tournament
+    const isPublic = !!TMSession.slug;
+    const printQuery = isPublic ? `?t=${encodeURIComponent(TMSession.slug)}` : '';
+    if (isPublic) document.getElementById('backLink').style.display = 'none';
+    else if (!TMSession.token()) location.replace('/');
+
     let activeCatId = null;
     let pollInterval = null;
-    let storedResults = {}; // rdid -> data
 
     async function api(path) {
       const r = await fetch(path);
@@ -504,6 +509,8 @@
         const comp = await api('/api/competition');
         if (comp) {
           document.getElementById('compName').textContent = comp.name;
+        } else {
+          document.getElementById('compName').textContent = 'No tournament';
         }
 
         const data = await api('/api/scrutineer/overview');
@@ -531,6 +538,7 @@
         }
       } catch (e) {
         console.error('Failed to load overview:', e);
+        if (isPublic) document.getElementById('compName').textContent = 'Results are not published';
       }
     }
 
@@ -564,7 +572,7 @@
         }
 
         btn.innerHTML = `
-          <span class="cat-title">${c.name}</span>
+          <span class="cat-title">${escapeHtml(c.name)}</span>
           <div class="cat-meta">
             <span>${c.entries} couples</span>
             <span class="cat-status-badge ${statusClass}">${statusText}</span>
@@ -588,7 +596,7 @@
       main.innerHTML = `
         <div class="cat-header">
           <div>
-            <h2>${cat.name}</h2>
+            <h2>${escapeHtml(cat.name)}</h2>
             <div class="cat-subtitle">${cat.entries} couples registered · Status: <span style="color: var(--text); font-weight: 500">${cat.status}</span></div>
           </div>
         </div>
@@ -627,12 +635,12 @@
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
               Reports:
             </span>
-            <a href="/print/results/${r.id}" target="_blank" style="font-size:11px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--success-bg);color:var(--success);border:1px solid rgba(62,200,150,0.25);font-weight:600;display:inline-flex;align-items:center;gap:4px">
+            <a href="/print/results/${r.id}${printQuery}" target="_blank" style="font-size:11px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--success-bg);color:var(--success);border:1px solid rgba(62,200,150,0.25);font-weight:600;display:inline-flex;align-items:center;gap:4px">
               ${isFinal ? 'Results &amp; Skating' : 'Results &amp; Crossings'}
             </a>
-            ${!isFinal ? `<a href="/print/dropped/${r.id}" target="_blank" style="font-size:11px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">Dropped List</a>` : ''}
-            <a href="/print/draw/${r.id}" target="_blank" style="font-size:11px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">Draw &amp; Heats</a>
-            <a href="/print/checksum/${r.id}" target="_blank" style="font-size:11px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">Checksum Sheet</a>
+            ${!isFinal ? `<a href="/print/dropped/${r.id}${printQuery}" target="_blank" style="font-size:11px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">Dropped List</a>` : ''}
+            ${isPublic ? '' : `<a href="/print/draw/${r.id}" target="_blank" style="font-size:11px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">Draw &amp; Heats</a>`}
+            ${isPublic ? '' : `<a href="/print/checksum/${r.id}" target="_blank" style="font-size:11px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">Checksum Sheet</a>`}
           </div>` : ''}
         `;
 
@@ -656,12 +664,7 @@
 
         if (isClosed || r.status === 'computing') {
           try {
-            // Load and cache results
-            let res = storedResults[r.id];
-            if (!res) {
-              res = await api(`/api/scrutineer/round/${r.id}/results`);
-              storedResults[r.id] = res;
-            }
+            const res = await api(`/api/scrutineer/round/${r.id}/results`);
 
             const tableContainer = document.createElement('div');
             tableContainer.className = 'results-table-container';
@@ -778,11 +781,6 @@
     function gradeLabel(g) {
       const map = { 'I': 'I · Gold', 'II': 'II · Silver', 'III': 'III · Bronze' };
       return map[g] || (g || '—');
-    }
-
-    function escapeHtml(str) {
-      if (!str) return '';
-      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     /**

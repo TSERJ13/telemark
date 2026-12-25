@@ -374,6 +374,7 @@
 </style>
   <script src="/ui.js"></script>
   <script src="/i18n.js"></script>
+<script src="/session.js" data-roles="judge"></script>
 </head>
 <body>
 <header id="headerBar">
@@ -497,37 +498,24 @@ const POST = (p, b) => {
   apiQueue = currentPromise.catch(() => {});
   return currentPromise;
 };
+window.onSignedOut = () => logout();
 let me=null, view=null, rdid=null, activeRound=null, socket=null, jobsDoneTimeout=null;
 
 function connectWS(){
-  let host = localStorage.getItem('telemark_server_url');
-  if (!host) {
-    host = location.host;
-    if (!host || location.protocol === 'file:') {
-      host = 'www.telemark.one';
-    }
-  } else {
-    host = host.replace(/^https?:\/\//, '');
-  }
-  
-  const wsProto = host.includes('localhost') || host.includes('192.168.') || host.includes('10.') || host.includes('172.') || host.includes('4000') ? 'ws' : 'wss';
-  socket=new WebSocket(wsProto+'://'+host);
+  socket=tmSocket();
   socket.onopen=()=>document.getElementById('conn').classList.add('on');
-  socket.onclose=()=>{document.getElementById('conn').classList.remove('on');socket=null;};
+  socket.onclose=()=>{
+    document.getElementById('conn').classList.remove('on');
+    socket=null;
+    if (me) setTimeout(()=>{ if (me && !socket) connectWS(); }, 3000);
+  };
   socket.onmessage=(e)=>{
     const {type,payload}=JSON.parse(e.data);
     if(type==='dance:open' || type==='dance:reopened' || type==='judges:updated'){
-      if (!me) { pickJudge(); return; }
-      pollActiveRound();
+      if (me) pollActiveRound();
     }
   };
 }
-
-// Fallback polling for serverless environments (Vercel)
-setInterval(() => {
-  if (document.getElementById('conn').classList.contains('on')) return;
-  if (me) pollActiveRound();
-}, 4000);
 
 function openSettings() {
   let host = localStorage.getItem('telemark_server_url') || '';
@@ -580,7 +568,7 @@ async function sendDiagnostics() {
   const ping = await measurePing();
   socket.send(JSON.stringify({
     type: 'judge:diagnostics',
-    payload: { officialId: me.id, battery, ping }
+    payload: { battery, ping }
   }));
 }
 function startDiagnosticsHeartbeat() {
@@ -591,9 +579,9 @@ function startDiagnosticsHeartbeat() {
 
 function setJudge(j) {
   me = j;
-  localStorage.setItem('telemark_judge_id', j.id);
   document.getElementById('badge').textContent = j.judge_letter || '?';
   document.getElementById('sub').textContent = j.full_name + ' · Judge ' + (j.judge_letter || '');
+  if (!socket) connectWS();
   startPolling();
   startDiagnosticsHeartbeat();
 }
@@ -698,13 +686,8 @@ function renderRoundDashboard(round) {
   }
 }
 
-async function pickJudge(){
-  try {
-    const comp=await api('/api/competition');
-    document.getElementById('title').textContent=comp?comp.name:'Telemark';
-  } catch(e) {
-    document.getElementById('title').textContent='Telemark';
-  }
+function pickJudge(){
+  document.getElementById('title').textContent='Telemark';
   document.getElementById('sub').textContent=t('enter_tablet_code');
   document.getElementById('headerBar').style.display='none'; // Hide header for login
   const main=document.getElementById('main');
@@ -718,6 +701,11 @@ async function pickJudge(){
       '<div class="login-box">' +
         '<div style="font-size:18px;font-weight:700;color:var(--ink);margin-bottom:4px">' + t('tablet_login') + '</div>' +
         '<div style="font-size:13px;color:var(--muted);margin-bottom:12px">' + t('enter_tablet_code') + '</div>' +
+        '<input type="text" id="codeInput" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" ' +
+          'oninput="this.value=this.value.toUpperCase()" value="' + escapeHtml(localStorage.getItem('telemark_code')) + '" ' +
+          'style="width:100%;height:44px;font-family:var(--num);font-size:18px;font-weight:700;text-align:center;letter-spacing:3px;' +
+          'background:rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.1);color:var(--ink);border-radius:12px;outline:none;margin-bottom:10px" ' +
+          'placeholder="' + t('tournament_code') + '" />' +
         '<input type="text" id="pinInput" maxlength="4" readonly ' +
           'style="width:100%;height:48px;font-family:var(--num);font-size:24px;font-weight:800;' +
           'text-align:center;letter-spacing:12px;background:rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.1);' +
@@ -758,31 +746,35 @@ async function submitPin(){
   const btn=document.getElementById('pinSubmit');
   const err=document.getElementById('pinError');
   const pin=inp.value.trim();
+  const code=document.getElementById('codeInput').value.trim().toUpperCase();
+  err.style.display='none';
+  if(!code){
+    err.textContent=t('error_code_required');
+    err.style.display='block';
+    inp.value='';
+    document.getElementById('codeInput').focus();
+    return;
+  }
   if(pin.length !== 4 || !/^\d{4}$/.test(pin)){
     err.textContent=t('pin_four_digits_err');
+    err.style.display='block';
     inp.style.borderColor='#ff7070';
     return;
   }
   btn.disabled=true; btn.textContent='...';
   err.textContent='';
   try{
-    const res=await fetch(getUrl('/api/judges/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});
+    const res=await fetch(getUrl('/api/judges/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,pin})});
     const data=await res.json();
     if(!res.ok) throw new Error(data.error||'error_invalid_pin');
+    localStorage.setItem('telemark_code', code);
     if (data.role === 'chairman') {
-      try {
-        const res2 = await fetch(getUrl('/api/chairman/login'), {
-          method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ pin })
-        });
-        const data2 = await res2.json();
-        if (res2.ok && data2.token) {
-          localStorage.setItem('chairman_token', data2.token);
-          if(data2.full_name) localStorage.setItem('telemark_chairman_name', data2.full_name);
-        }
-      } catch(e) { console.error('Failed to get web portal token', e); }
+      TMSession.set('chairman', data.token);
       window.location.href = '/chairman.html';
       return;
     }
+    TMSession.set('judge', data.token);
+    document.getElementById('title').textContent=data.competition;
     setJudge(data);
     document.getElementById('headerBar').style.display='flex'; // Show header again
   }catch(e){
@@ -791,7 +783,7 @@ async function submitPin(){
     inp.style.borderColor='var(--danger)';
     inp.value='';
   }finally{
-    btn.disabled=false; btn.textContent='Login';
+    btn.disabled=false; btn.textContent=t('log_in');
   }
 }
 
@@ -925,7 +917,7 @@ function updateUI() {
 function gradeRow(c){
   const row=el('div','row grow');
   row.setAttribute('data-entry-id', c.entry_id);
-  row.innerHTML='<span class="bib">'+c.number+'</span><span class="nm">'+(c.name?c.name:'')+'</span>';
+  row.innerHTML='<span class="bib">'+c.number+'</span><span class="nm">'+escapeHtml(c.name)+'</span>';
   const wrap=el('div','places');
   const max = view.gradingScaleMax || 3;
   for(let s=1;s<=max;s++){
@@ -940,7 +932,7 @@ function gradeRow(c){
       try {
         const r = await POST('/api/judge/'+me.id+'/dance/'+rdid+'/score',{entryId:c.entry_id,value:s});
         if (r && !r.ok) { c.grade_score = old; flash(r.error || 'შეცდომა'); updateUI(); }
-      } catch(err) { c.grade_score = old; flash('კავშირის შეცდომა'); updateUI(); }
+      } catch(err) { c.grade_score = old; flash(errText(err)); updateUI(); }
     };
     wrap.appendChild(b);
   }
@@ -980,7 +972,7 @@ function finalRow(c){
       } catch(err) {
         c.place = oldPlace;
         if (conflict) conflict.place = oldConflictPlace;
-        flash('კავშირის შეცდომა');
+        flash(errText(err));
         updateUI();
       }
     };
@@ -1028,7 +1020,7 @@ function interTile(c) {
         }
       } catch (err) {
         c.help = oldVal;
-        flash('კავშირის შეცდომა');
+        flash(errText(err));
         updateUI();
       }
     };
@@ -1057,7 +1049,7 @@ function interTile(c) {
       }
     } catch (err) {
       c.cross = oldCross;
-      flash('კავშირის შეცდომა');
+      flash(errText(err));
       updateUI();
     }
   };
@@ -1160,7 +1152,7 @@ async function adjustComponent(c, key, delta) {
     c.score_mm = oldMm;
     c.score_ps = oldPs;
     c.score_cp = oldCp;
-    flash('კავშირის შეცდომა');
+    flash(errText(err));
     updateUI();
   }
 }
@@ -1170,7 +1162,10 @@ function updateChecksum(){
   const cs=document.getElementById('cs'); const btn=document.getElementById('confirm');
   if (!btn) return;
   let valid,label;
-  if(view.judgingSystem === 'js3.0'){
+  if(view.isGrading){
+    const scored=flat.filter(c=>c.grade_score!=null).length;
+    valid=scored===view.numCouples; label=scored+'/'+view.numCouples;
+  }else if(view.isFinal && view.judgingSystem === 'js3.0'){
     const scoredCouples = flat.filter(c => c.score_tq != null && c.score_mm != null && c.score_ps != null && c.score_cp != null);
     const sum = scoredCouples.reduce((a, b) => a + (b.score_tq + b.score_mm + b.score_ps + b.score_cp), 0);
     valid = scoredCouples.length === view.numCouples;
@@ -1227,7 +1222,7 @@ async function confirmDance(){
     if(!r || !r.ok){ flash('Checksum invalid'); return; }
     loadDance();
   } catch(err) {
-    flash('კავშირის შეცდომა');
+    flash(errText(err));
   }
 }
 
@@ -1243,7 +1238,7 @@ async function unconfirmDance() {
       flash(r.error || 'შეცდომა');
     }
   } catch (err) {
-    flash('კავშირის შეცდომა');
+    flash(errText(err));
   }
 }
 
@@ -1342,7 +1337,7 @@ async function submitSignature() {
       loadDance();
     }
   } catch(err) {
-    flash('კავშირის შეცდომა');
+    flash(errText(err));
     closeSignModal();
   } finally {
     btn.disabled = false; btn.textContent = t('save_signature_btn');
@@ -1350,6 +1345,7 @@ async function submitSignature() {
 }
 
 function el(t,c){const e=document.createElement(t);if(c)e.className=c;return e;}
+const errText = (err) => err.isPermanent ? err.message : 'კავშირის შეცდომა';
 function flash(msg){const f=document.getElementById('cs');const o=f.textContent;f.textContent=msg;setTimeout(()=>f.textContent=o,1200);}
 function danceName(code){return ({W:'Waltz',T:'Tango',VW:'Viennese Waltz',F:'Foxtrot',Q:'Quickstep',
   SB:'Samba',CC:'Cha Cha',RU:'Rumba',PD:'Paso Doble',JI:'Jive'}[code])||code;}
@@ -1373,8 +1369,10 @@ function logout() {
     clearTimeout(jobsDoneTimeout);
     jobsDoneTimeout = null;
   }
-  localStorage.removeItem('telemark_judge_id');
   me = null;
+  rdid = null;
+  TMSession.signOut('judge');
+  if (socket) socket.close();
   if (pollInterval) clearInterval(pollInterval);
   if (diagInterval) clearInterval(diagInterval);
   document.getElementById('headerBar').style.display = 'none';
@@ -1383,37 +1381,29 @@ function logout() {
 }
 
 async function boot() {
-  connectWS();
-
-  // URL PIN Auto-login Check
-  const urlParams = new URLSearchParams(window.location.search);
-  const pinParam = urlParams.get('pin');
-  if (pinParam && /^\d{4}$/.test(pinParam)) {
+  // Sign-in link from the printed QR code: #code=ABC123&pin=1234
+  const link = new URLSearchParams(location.hash.slice(1));
+  if (link.get('code') && /^\d{4}$/.test(link.get('pin') || '')) {
+    history.replaceState({}, document.title, location.pathname);
+    await TMSession.signOut('judge');
     pickJudge();
-    document.getElementById('pinInput').value = pinParam;
+    document.getElementById('codeInput').value = link.get('code');
+    document.getElementById('pinInput').value = link.get('pin');
     submitPin();
-    window.history.replaceState({}, document.title, window.location.pathname);
     return;
   }
 
-  try {
-    const comp = await api('/api/competition');
-    document.getElementById('title').textContent = comp ? comp.name : 'Telemark';
-
-    // Try to restore previously selected judge from localStorage
-    const savedId = localStorage.getItem('telemark_judge_id');
-    if (savedId) {
-      const judges = await api('/api/judges');
-      const found = judges.find(j => String(j.id) === String(savedId));
-      if (found) {
-        setJudge(found);
-        return; // skip picker, go straight to judging
-      }
-      // Judge no longer exists (e.g. after re-pull) — clear and show picker
-      localStorage.removeItem('telemark_judge_id');
+  // Continue the session this tablet already has
+  if (TMSession.token()) {
+    try {
+      const { official } = await api('/api/me');
+      const comp = await api('/api/competition');
+      document.getElementById('title').textContent = comp ? comp.name : 'Telemark';
+      setJudge(official);
+      return;
+    } catch (e) {
+      console.warn('Could not restore the session:', e.message);
     }
-  } catch(e) {
-    console.log("სერვერთან კავშირი ჯერ არ არის, PIN ეკრანი მაინც აქტიურია.");
   }
   pickJudge();
 }

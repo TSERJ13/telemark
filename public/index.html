@@ -158,6 +158,8 @@
       font-weight: 500;
     }
 
+    [hidden] { display: none !important; }
+
     .license-info {
       text-align: center;
       margin-top: 24px;
@@ -203,7 +205,8 @@
     }
   </style>
   <script src="/ui.js"></script>
-<script src="/telemark-config.js"></script>
+  <script src="/i18n.js"></script>
+<script src="/session.js" data-roles="organizer"></script>
 </head>
 <body>
   <div class="container">
@@ -213,86 +216,80 @@
     </div>
 
     <form class="login-box" id="loginForm">
-      <h1>Scrutineer Login</h1>
-      
+      <h1 id="formTitle"></h1>
+
       <div class="error-box" id="errorBox"></div>
 
-      <div class="input-group">
-        <label for="email">Email</label>
-        <input type="email" id="email" required placeholder="Email" />
+      <div class="input-group" id="nameGroup" hidden>
+        <label for="displayName" data-i18n="your_name">Your name</label>
+        <input type="text" id="displayName" autocomplete="name" maxlength="120" />
       </div>
 
       <div class="input-group">
-        <label for="password">Password</label>
-        <input type="password" id="password" required placeholder="Password" />
+        <label for="email" data-i18n="email">Email</label>
+        <input type="email" id="email" required autocomplete="username" />
       </div>
 
-      <button type="submit" class="btn" id="submitBtn">Sign In</button>
+      <div class="input-group">
+        <label for="password" data-i18n="password">Password</label>
+        <input type="password" id="password" required />
+      </div>
+
+      <button type="submit" class="btn" id="submitBtn"></button>
 
       <div class="license-info">
-        Don't have a license? <a href="mailto:contact@telemark.one?subject=Requesting Scrutineer License">Request one</a>
+        <span id="switchText"></span> <a href="#" id="switchLink"></a>
       </div>
     </form>
 
     <div class="judge-link">
-      <a href="/judge.html">Go to Adjudicator Tablet →</a>
+      <a href="/judge.html" data-i18n="judge_tablet_link">Go to Adjudicator Tablet →</a>
     </div>
   </div>
 
   <script>
-    if (localStorage.getItem('telemark_scrutineer_token')) {
-      window.location.href = '/scrutineer.html';
+    if (TMSession.token()) location.replace('/scrutineer.html');
+
+    const $ = (id) => document.getElementById(id);
+    let registering = location.hash === '#register';
+
+    function showForm() {
+      $('formTitle').textContent = t(registering ? 'create_account' : 'organizer_login');
+      $('submitBtn').textContent = t(registering ? 'create_account' : 'log_in');
+      $('switchText').textContent = t(registering ? 'have_account' : 'no_account');
+      $('switchLink').textContent = t(registering ? 'log_in' : 'create_account');
+      $('nameGroup').hidden = !registering;
+      $('password').autocomplete = registering ? 'new-password' : 'current-password';
+      $('password').minLength = registering ? 10 : 0;
+      $('password').placeholder = registering ? t('password_rule') : '';
+      $('errorBox').style.display = 'none';
     }
+    $('switchLink').onclick = (e) => { e.preventDefault(); registering = !registering; showForm(); };
+    window.addEventListener('languageChanged', showForm);
+    showForm();
 
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    $('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      
-      const email = document.getElementById('email').value;
-      const password = document.getElementById('password').value;
-      const btn = document.getElementById('submitBtn');
-      const err = document.getElementById('errorBox');
-      
-      btn.textContent = 'Verifying...';
+      const btn = $('submitBtn');
       btn.disabled = true;
-      err.style.display = 'none';
-
+      $('errorBox').style.display = 'none';
       try {
-        const res = await fetch('/api/auth/login', {
+        const res = await fetch(registering ? '/api/auth/register' : '/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
+          body: JSON.stringify({ email: $('email').value, password: $('password').value, display_name: $('displayName').value }),
         });
-        
         const data = await res.json();
-        
-        if (!res.ok) {
-          throw new Error(data.error || 'Login failed');
-        }
-        
-        // Success
-        localStorage.setItem('telemark_scrutineer_token', data.token);
+        if (!res.ok) throw new Error(data.error || 'Login failed');
+        TMSession.set('organizer', data.token);
         localStorage.setItem('telemark_scrutineer_email', data.email);
-        
-        btn.textContent = 'Success!';
-        btn.style.background = 'var(--ok)';
-        btn.style.color = '#000';
-        
-        setTimeout(() => {
-          window.location.href = '/scrutineer.html';
-        }, 500);
-        
+        location.href = '/scrutineer.html';
       } catch (error) {
-        err.textContent = error.message;
-        err.style.display = 'block';
-        btn.textContent = 'Sign In';
+        $('errorBox').textContent = error.message;
+        $('errorBox').style.display = 'block';
         btn.disabled = false;
       }
     });
   </script>
-<a href="/settings.html" style="position:fixed;bottom:20px;right:20px;
-  width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.08);
-  border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;
-  font-size:20px;text-decoration:none;color:var(--muted);transition:.2s;z-index:99"
-  title="Settings" onmouseover="this.style.color='var(--ink)'" onmouseout="this.style.color='var(--muted)'">⚙</a>
 </body>
 </html>

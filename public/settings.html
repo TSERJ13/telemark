@@ -126,6 +126,8 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
 /* ping indicator */
 #ping-result{font-family:var(--num);font-size:13px;min-height:20px;margin-top:8px}
 </style>
+<script src="/session.js" data-roles="organizer chairman"></script>
+<script>if (!TMSession.token()) location.replace('/');</script>
 </head>
 <body>
 <header>
@@ -136,60 +138,6 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
 </header>
 
 <main>
-
-<!-- ═══ SERVER MODE ═══════════════════════════════════════════════════ -->
-<div class="section-title">🖥 Server Mode</div>
-<div class="card">
-  <div class="card-title">Where is the server running?</div>
-  <div class="mode-cards">
-    <div class="mode-card" id="mode-render" onclick="setMode('render')">
-      <div class="mc-icon">☁️</div>
-      <div class="mc-title">Render / Cloud</div>
-      <div class="mc-sub">Hosted online. Access from anywhere. Requires internet.</div>
-      <div class="mc-check">✓</div>
-    </div>
-    <div class="mode-card" id="mode-local" onclick="setMode('local')">
-      <div class="mc-icon">🏠</div>
-      <div class="mc-title">Local Network</div>
-      <div class="mc-sub">Runs on venue laptop. Judges connect via WiFi. No internet needed.</div>
-      <div class="mc-check">✓</div>
-    </div>
-  </div>
-
-  <div id="local-settings" style="margin-top:16px;display:none">
-    <div class="row">
-      <div class="row-label">
-        <strong>Local Server URL</strong>
-        <span>The IP address of the laptop running Node.js on your venue WiFi</span>
-      </div>
-    </div>
-    <div style="display:flex;gap:8px;margin-top:10px">
-      <input type="url" id="local-url" class="mono" placeholder="http://192.168.1.X:4000" style="flex:1"/>
-      <button class="btn btn-ghost" onclick="pingServer()">⚡ Test</button>
-    </div>
-    <div id="ping-result"></div>
-    <p class="hint">Find the IP in the terminal when you run <code style="background:rgba(255,255,255,.07);padding:1px 6px;border-radius:4px">node index.js</code> — it prints all LAN addresses.</p>
-  </div>
-
-  <div id="render-settings" style="margin-top:16px;display:none">
-    <div class="row">
-      <div class="row-label">
-        <strong>Render URL</strong>
-        <span>Your deployed service URL on render.com</span>
-      </div>
-    </div>
-    <div style="display:flex;gap:8px;margin-top:10px">
-      <input type="url" id="render-url" class="mono" placeholder="https://telemark-xxx.onrender.com" style="flex:1"/>
-      <button class="btn btn-ghost" onclick="pingServer()">⚡ Test</button>
-    </div>
-    <div id="ping-result"></div>
-  </div>
-
-  <div style="display:flex;gap:8px;margin-top:16px">
-    <button class="btn btn-primary" onclick="saveMode()">Save & Switch →</button>
-    <button class="btn btn-ghost" onclick="loadNetworkInfo()">🔄 Detect Local IPs</button>
-  </div>
-</div>
 
 <!-- ═══ NETWORK INFO ══════════════════════════════════════════════════ -->
 <div class="section-title">📡 Network Info</div>
@@ -215,21 +163,15 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
   <div class="card-title">Backup</div>
   <div class="row">
     <div class="row-label">
-      <strong>Create Backup Now</strong>
-      <span>Saves a snapshot of the current database to the backups folder</span>
+      <strong>Download Tournament</strong>
+      <span>Saves everything about the open tournament as one file</span>
     </div>
-    <button class="btn btn-ok" onclick="createBackup()">💾 Backup</button>
+    <button class="btn btn-ok" onclick="downloadBackup()">💾 Download</button>
   </div>
-  <div class="row">
-    <div class="row-label">
-      <strong>Recent Backups</strong>
-      <span>Automatically created after each round is closed</span>
-    </div>
-  </div>
-  <div id="backups-list" style="margin-top:8px;font-size:13px;color:var(--muted)">Loading…</div>
 </div>
 
 <!-- ═══ DANCESPORT.GE ══════════════════════════════════════════════════ -->
+<section id="dancesport" hidden>
 <div class="section-title">🔗 dancesport.ge Sync</div>
 <div class="card">
   <div class="card-title">Connection</div>
@@ -239,6 +181,8 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
     <button class="btn btn-ghost" onclick="pushResults()">⬆ Push Results</button>
   </div>
 </div>
+
+</section>
 
 <!-- ═══ DISPLAY ═══════════════════════════════════════════════════════ -->
 <div class="section-title">🎨 Display</div>
@@ -253,26 +197,8 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
             color:var(--ink);padding:8px 12px;border-radius:8px;font-family:inherit;font-size:13px">
       <option value="en">English</option>
       <option value="ka">ქართული</option>
+      <option value="ru">Русский</option>
     </select>
-  </div>
-  <div class="row">
-    <div class="row-label">
-      <strong>Show Georgian Names</strong>
-      <span>Display name1_ka / name2_ka where available</span>
-    </div>
-    <label class="toggle">
-      <input type="checkbox" id="toggle-ka" onchange="savePref('showKa', this.checked)"/>
-      <div class="toggle-track"></div>
-    </label>
-  </div>
-  <div class="row">
-    <div class="row-label">
-      <strong>Auto-refresh Interval</strong>
-      <span>How often the scrutineer dashboard auto-refreshes (seconds, 0 = off)</span>
-    </div>
-    <input type="number" id="refresh-interval" min="0" max="60" value="10"
-           style="width:80px;text-align:center;font-family:var(--num)"
-           onchange="savePref('refreshInterval', +this.value)"/>
   </div>
 </div>
 
@@ -283,7 +209,7 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
   <div style="font-size:13px;color:var(--muted);line-height:1.8">
     <div>Version: <b style="color:var(--ink)">2.0.0</b></div>
     <div>WDSF Scrutineering Software — Skating System Rules 1–11</div>
-    <div>Node.js + SQLite · WebSockets · dancesport.ge sync</div>
+    <div>Node.js + PostgreSQL · WebSockets</div>
     <div style="margin-top:10px;display:flex;gap:8px">
       <a href="/scrutineer.html" class="btn btn-ghost" style="font-size:12px;padding:7px 14px">Scrutineer</a>
       <a href="/chairman.html" class="btn btn-ghost" style="font-size:12px;padding:7px 14px">Chairman</a>
@@ -299,17 +225,6 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
 <script>
 'use strict';
 
-// ── Settings storage ───────────────────────────────────────────────────
-const SETTINGS_KEY = 'telemark_settings';
-
-function loadSettings() {
-  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); }
-  catch(_) { return {}; }
-}
-function saveSettings(s) {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-}
-
 // ── Toast ──────────────────────────────────────────────────────────────
 function toast(msg, type='ok') {
   const el = document.getElementById('toast');
@@ -319,65 +234,10 @@ function toast(msg, type='ok') {
   el._t = setTimeout(() => el.className = '', 3000);
 }
 
-// ── Determine current server base URL ─────────────────────────────────
-function getBase() {
-  const s = loadSettings();
-  if (s.mode === 'local' && s.localUrl) return s.localUrl.replace(/\/$/, '');
-  if (s.mode === 'render' && s.renderUrl) return s.renderUrl.replace(/\/$/, '');
-  return ''; // same origin
-}
-
-const api = (path) => fetch(getBase() + path).then(async r => {
+const api = (path, o) => fetch(path, o).then(async r => {
   const d = await r.json(); if (!r.ok) throw new Error(d.error || r.statusText); return d;
 });
-const post = (path, body={}) => fetch(getBase() + path, {
-  method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
-}).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || r.statusText); return d; });
-
-// ── Mode selector ──────────────────────────────────────────────────────
-function setMode(mode) {
-  document.getElementById('mode-render').classList.toggle('selected', mode === 'render');
-  document.getElementById('mode-local').classList.toggle('selected', mode === 'local');
-  document.getElementById('render-settings').style.display = mode === 'render' ? '' : 'none';
-  document.getElementById('local-settings').style.display  = mode === 'local'  ? '' : 'none';
-}
-
-function saveMode() {
-  const s = loadSettings();
-  const renderSelected = document.getElementById('mode-render').classList.contains('selected');
-  s.mode = renderSelected ? 'render' : 'local';
-  if (renderSelected) {
-    s.renderUrl = document.getElementById('render-url').value.trim() || window.location.origin;
-  } else {
-    s.localUrl = document.getElementById('local-url').value.trim();
-  }
-  saveSettings(s);
-  // Publish to all pages via BroadcastChannel
-  try { new BroadcastChannel('telemark').postMessage({ type:'settings', settings:s }); } catch(_){}
-  toast('Settings saved! Pages will use the new server.', 'ok');
-  loadNetworkInfo();
-  checkServerStatus();
-}
-
-async function pingServer() {
-  const renderSelected = document.getElementById('mode-render').classList.contains('selected');
-  const url = renderSelected
-    ? document.getElementById('render-url').value.trim()
-    : document.getElementById('local-url').value.trim();
-  const el = document.getElementById('ping-result');
-  if (!url) { el.textContent = '⚠ Enter a URL first'; el.style.color = 'var(--warn)'; return; }
-  el.textContent = '⏳ Pinging…'; el.style.color = 'var(--muted)';
-  const t0 = Date.now();
-  try {
-    await fetch(url + '/api/competition', { signal: AbortSignal.timeout(4000) });
-    const ms = Date.now() - t0;
-    el.textContent = `✅ Online — ${ms}ms`;
-    el.style.color = 'var(--ok)';
-  } catch(e) {
-    el.textContent = `❌ Unreachable — ${e.message}`;
-    el.style.color = 'var(--danger)';
-  }
-}
+const post = (path, body={}) => api(path, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
 
 // ── Network info ───────────────────────────────────────────────────────
 async function loadNetworkInfo() {
@@ -446,27 +306,15 @@ async function loadCompInfo() {
   } catch(_) {}
 }
 
-// ── Backups ────────────────────────────────────────────────────────────
-async function loadBackups() {
+// ── Backup ─────────────────────────────────────────────────────────────
+async function downloadBackup() {
   try {
-    const { backups } = await api('/api/backups');
-    const el = document.getElementById('backups-list');
-    if (!backups || !backups.length) { el.textContent = 'No backups yet.'; return; }
-    const recent = backups.slice(-5).reverse();
-    el.innerHTML = recent.map(b => `
-      <div style="display:flex;align-items:center;justify-content:space-between;
-                  padding:6px 0;border-bottom:1px solid var(--line);font-family:var(--num);font-size:12px">
-        <span style="color:var(--ink)">${esc(b)}</span>
-      </div>`).join('') +
-      (backups.length > 5 ? `<div style="color:var(--muted);font-size:12px;margin-top:6px">+${backups.length-5} more</div>` : '');
-  } catch(_) { document.getElementById('backups-list').textContent = 'Backups unavailable.'; }
-}
-
-async function createBackup() {
-  try {
-    const r = await post('/api/backup');
-    toast('Backup created ✓', 'ok');
-    loadBackups();
+    const data = await api('/api/backup');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    a.download = `telemark-${data.exportedAt.slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   } catch(e) { toast(e.message, 'err'); }
 }
 
@@ -485,40 +333,25 @@ async function testDancesport() {
 async function pushResults() {
   try {
     const r = await post('/api/push-results');
-    toast(`Results pushed: ${r.pushed} entries`, 'ok');
+    toast(`Results pushed: ${r.ok || 0} entries`, 'ok');
   } catch(e) { toast(e.message, 'err'); }
-}
-
-// ── Preferences ───────────────────────────────────────────────────────
-function savePref(key, value) {
-  const s = loadSettings();
-  s[key] = value;
-  saveSettings(s);
-  try { new BroadcastChannel('telemark').postMessage({ type:'settings', settings:s }); } catch(_){}
-  toast('Preference saved', 'ok');
 }
 
 function copyText(text) {
   navigator.clipboard.writeText(text).then(() => toast('Copied! ' + text, 'ok')).catch(() => toast('Copy failed', 'err'));
 }
 
-function esc(s){ return String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+const esc = escapeHtml;
 
 // ── Init ───────────────────────────────────────────────────────────────
 (function init(){
-  const s = loadSettings();
-  const mode = s.mode || 'render';
-  setMode(mode);
-  if (s.localUrl)  document.getElementById('local-url').value  = s.localUrl;
-  if (s.renderUrl) document.getElementById('render-url').value = s.renderUrl;
-  document.getElementById('toggle-ka').checked = !!s.showKa;
-  document.getElementById('refresh-interval').value = s.refreshInterval ?? 10;
-  document.getElementById('lang-select').value = s.lang || 'en';
-  document.getElementById('lang-select').onchange = () => savePref('lang', document.getElementById('lang-select').value);
+  const lang = document.getElementById('lang-select');
+  lang.value = localStorage.getItem('tm_lang') || 'en';
+  lang.onchange = () => { localStorage.setItem('tm_lang', lang.value); toast('Language saved', 'ok'); };
   checkServerStatus();
   loadNetworkInfo();
   loadCompInfo();
-  loadBackups();
+  api('/api/me').then((me) => { document.getElementById('dancesport').hidden = !me.isAdmin; }).catch(() => {});
 })();
 
 // ── Referrer-based back navigation ───────────────────────────────────
@@ -543,11 +376,7 @@ function esc(s){ return String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt
   }
 
   if (targetUrl === '/') {
-    if (localStorage.getItem('telemark_scrutineer_token')) {
-      targetUrl = '/scrutineer.html';
-    } else if (localStorage.getItem('chairman_token')) {
-      targetUrl = '/chairman.html';
-    }
+    targetUrl = TMSession.role() === 'chairman' ? '/chairman.html' : '/scrutineer.html';
   }
 
   backBtn.href = targetUrl;

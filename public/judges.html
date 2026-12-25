@@ -346,6 +346,16 @@
     flex-direction: column;
     gap: 6px;
   }
+  .form-group input, .form-group select {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    padding: 10px 12px;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 14px;
+  }
+  .form-group select option { background: #111; }
   .form-group.full {
     grid-column: span 2;
   }
@@ -400,7 +410,8 @@
 </style>
   <script src="/ui.js"></script>
   <script src="/i18n.js"></script>
-<script src="/telemark-config.js"></script>
+<script src="/session.js" data-roles="organizer chairman"></script>
+<script>if (!TMSession.token()) location.replace('/');</script>
 </head>
 <body>
 
@@ -465,7 +476,7 @@ let selectedId = null; // Can be official ID or Category ID depending on current
 let currentViewMode = 'judge'; // 'judge' or 'category'
 
 function connectWS(){
-  const ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host);
+  const ws=tmSocket();
   ws.onopen=()=>document.getElementById('conn').classList.add('on');
   ws.onclose=()=>{document.getElementById('conn').classList.remove('on');setTimeout(connectWS,1500);};
   ws.onmessage=async()=>{
@@ -554,8 +565,8 @@ function renderLeftList() {
       card.innerHTML = `
         <div class="card-icon">${letter}</div>
         <div class="card-main">
-          <div class="card-title">${j.full_name}</div>
-          <div class="card-subtitle">${sub} ${j.studio_name ? '&middot; 🏠 ' + j.studio_name : ''}</div>
+          <div class="card-title">${escapeHtml(j.full_name)}</div>
+          <div class="card-subtitle">${sub} ${j.studio_name ? '&middot; 🏠 ' + escapeHtml(j.studio_name) : ''}</div>
         </div>
         <div class="card-badge">${j.pin || '----'}</div>
       `;
@@ -579,7 +590,7 @@ function renderLeftList() {
       card.innerHTML = `
         <div class="card-icon">🏆</div>
         <div class="card-main">
-          <div class="card-title">${c.name}</div>
+          <div class="card-title">${escapeHtml(c.name)}</div>
           <div class="card-subtitle">${c.entry_count} წყვილი &middot; ${assignedJudges.length} მსაჯი</div>
         </div>
       `;
@@ -612,9 +623,9 @@ function renderDetails() {
     };
     
     let headersHtml = activeJudges.map(j => `
-      <th style="padding:12px 8px; border:1px solid var(--line); text-align:center; min-width:90px;" title="${j.full_name}">
+      <th style="padding:12px 8px; border:1px solid var(--line); text-align:center; min-width:90px;" title="${escapeHtml(j.full_name)}">
         <div style="font-weight:800; color:var(--accent); font-family:var(--num); font-size:15px; margin-bottom:2px;">${j.judge_letter || '?'}</div>
-        <div style="font-size:12px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px;">${j.full_name.split(' ')[0]}</div>
+        <div style="font-size:12px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px;">${escapeHtml(j.full_name.split(' ')[0])}</div>
         <div style="font-size:11px; color:var(--warn); font-family:var(--num); font-weight:700; margin-top:2px; background:var(--warn-bg); border-radius:4px; padding:1px 4px; display:inline-block;">${j.pin || '----'}</div>
       </th>
     `).join('');
@@ -637,7 +648,7 @@ function renderDetails() {
       return `
         <tr style="border-bottom:1px solid var(--line); transition: background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
           <td style="padding:12px 16px; text-align:left; font-weight:600; border:1px solid var(--line); position:sticky; left:0; background:${color.bg}; border-left:4px solid ${color.border}; z-index:5; box-shadow: 2px 0 5px rgba(0,0,0,0.3);">
-            <div style="font-size:14px; color:${color.text}; font-weight:700">${c.name}</div>
+            <div style="font-size:14px; color:${color.text}; font-weight:700">${escapeHtml(c.name)}</div>
             <div style="font-size:11px; color:var(--muted); font-weight:500; margin-top:2px;">${c.entry_count} წყვილი</div>
           </td>
           ${cellsHtml}
@@ -714,11 +725,11 @@ function renderDetails() {
       <div class="edit-form-grid">
         <div class="form-group full">
           <label>Full Name (Latin)</label>
-          <input type="text" id="editName" value="${judge.full_name}" />
+          <input type="text" id="editName" value="${escapeHtml(judge.full_name)}" />
         </div>
         <div class="form-group full">
           <label>Studio</label>
-          <input type="text" id="editStudio" value="${judge.studio_name || ''}" placeholder="Optional (e.g. Tedo Studio)" />
+          <input type="text" id="editStudio" value="${escapeHtml(judge.studio_name)}" placeholder="Optional (e.g. Tedo Studio)" />
         </div>
         <div class="form-group">
           <label>Tournament Role</label>
@@ -755,11 +766,9 @@ function renderDetails() {
     const qrContainer = document.getElementById('pinQrContainer');
     if (qrContainer) {
       if (judge.pin && judge.pin.trim().length === 4) {
-        const protocol = window.location.protocol;
-        const host = window.location.host || 'telemark.one';
-        const qrUrl = `${protocol}//${host}/judge.html?pin=${judge.pin}`;
-        const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=64x64&data=${encodeURIComponent(qrUrl)}`;
-        qrContainer.innerHTML = `<img src="${qrSrc}" width="48" height="48" style="border-radius:4px" alt="QR" title="Scan to Login" />`;
+        api(`/api/judges/${judge.id}/qr`).then(({ src }) => {
+          qrContainer.innerHTML = `<a href="${src}" download="judge-${judge.judge_letter || judge.id}.png" title="QR"><img src="${src}" width="52" height="52" style="border-radius:4px" alt="QR" /></a>`;
+        }).catch(() => {});
       } else {
         qrContainer.innerHTML = `<span style="font-size:16px; color:var(--muted)" title="No PIN">❓</span>`;
       }
@@ -777,7 +786,7 @@ function renderDetails() {
         const row = document.createElement('div');
         row.className = 'switch-row' + (isAssigned ? ' active' : '');
         row.innerHTML = `
-          <div class="switch-label">${c.name} <span>(${c.entry_count} წყვილი)</span></div>
+          <div class="switch-label">${escapeHtml(c.name)} <span>(${c.entry_count} წყვილი)</span></div>
           <label class="switch">
             <input type="checkbox" ${isAssigned ? 'checked' : ''} />
             <span class="slider"></span>
@@ -789,10 +798,10 @@ function renderDetails() {
           cb.disabled = true;
           try {
             if (cb.checked) {
-              await fetch(`/api/categories/${c.id}/judges/${judge.id}`, { method: 'POST' });
+              await api(`/api/categories/${c.id}/judges/${judge.id}`, { method: 'POST' });
               row.classList.add('active');
             } else {
-              await fetch(`/api/categories/${c.id}/judges/${judge.id}`, { method: 'DELETE' });
+              await api(`/api/categories/${c.id}/judges/${judge.id}`, { method: 'DELETE' });
               row.classList.remove('active');
             }
             await loadData();
@@ -816,7 +825,7 @@ function renderDetails() {
     
     pane.innerHTML = `
       <h2>კატეგორიის მსაჯთა პანელი</h2>
-      <div class="sub">კატეგორია: <strong style="color:var(--accent)">${cat.name}</strong> (${cat.entry_count} წყვილი)</div>
+      <div class="sub">კატეგორია: <strong style="color:var(--accent)">${escapeHtml(cat.name)}</strong> (${cat.entry_count} წყვილი)</div>
       
       <!-- Random Panel Select Toolbar -->
       <div class="random-toolbar">
@@ -856,7 +865,7 @@ function renderDetails() {
       const row = document.createElement('div');
       row.className = 'switch-row' + (isAssigned ? ' active' : '');
       row.innerHTML = `
-        <div class="switch-label">${j.judge_letter || '?'} - ${j.full_name} <span>(პინი: ${j.pin || '----'}${j.studio_name ? ' | 🏠 ' + j.studio_name : ''})</span></div>
+        <div class="switch-label">${j.judge_letter || '?'} - ${escapeHtml(j.full_name)} <span>(პინი: ${j.pin || '----'}${j.studio_name ? ' | 🏠 ' + escapeHtml(j.studio_name) : ''})</span></div>
         <label class="switch">
           <input type="checkbox" ${isAssigned ? 'checked' : ''} />
           <span class="slider"></span>
@@ -868,10 +877,10 @@ function renderDetails() {
         cb.disabled = true;
         try {
           if (cb.checked) {
-            await fetch(`/api/categories/${cat.id}/judges/${j.id}`, { method: 'POST' });
+            await api(`/api/categories/${cat.id}/judges/${j.id}`, { method: 'POST' });
             row.classList.add('active');
           } else {
-            await fetch(`/api/categories/${cat.id}/judges/${j.id}`, { method: 'DELETE' });
+            await api(`/api/categories/${cat.id}/judges/${j.id}`, { method: 'DELETE' });
             row.classList.remove('active');
           }
           await loadData();
@@ -892,9 +901,9 @@ async function toggleGridAssignment(catId, judgeId, cb) {
   cb.disabled = true;
   try {
     if (cb.checked) {
-      await fetch(`/api/categories/${catId}/judges/${judgeId}`, { method: 'POST' });
+      await api(`/api/categories/${catId}/judges/${judgeId}`, { method: 'POST' });
     } else {
-      await fetch(`/api/categories/${catId}/judges/${judgeId}`, { method: 'DELETE' });
+      await api(`/api/categories/${catId}/judges/${judgeId}`, { method: 'DELETE' });
     }
     // Silent reload data to keep variables updated without rebuilding the DOM
     judges = await api('/api/judges/assignments');
@@ -960,8 +969,7 @@ async function addJudge() {
     // Auto-select the newly added judge
     const added = judges.find(j => j.full_name === name);
     if (added) {
-      selectedId = added.id;
-      renderDetails();
+      selectItem(added.id);
     }
     input.focus();
   } catch(e) {
@@ -1053,10 +1061,10 @@ async function checkConflicts(catId) {
       let html = '<div style="font-weight:700; font-size:14px; display:flex; align-items:center; gap:6px"><span>⚠️</span> ინტერესთა კონფლიქტი:</div>';
       conflicts.forEach(c => {
         html += `<div style="padding-left:12px">
-          <strong>მსაჯი ${c.judgeLetter || ''} (${c.judgeName})</strong> და წყვილები არიან ერთი სტუდიიდან (<u>${c.studio}</u>):
+          <strong>მსაჯი ${c.judgeLetter || ''} (${escapeHtml(c.judgeName)})</strong> და წყვილები არიან ერთი სტუდიიდან (<u>${escapeHtml(c.studio)}</u>):
           <ul style="margin:4px 0 0 0; padding-left:20px; line-height:1.6">`;
         c.entries.forEach(e => {
-          html += `<li>წყვილი #${e.startNumber} (${e.couple}) - სტუდია: <u>${e.studio}</u></li>`;
+          html += `<li>წყვილი #${e.startNumber} (${escapeHtml(e.couple)}) - სტუდია: <u>${escapeHtml(e.studio)}</u></li>`;
         });
         html += '</ul></div>';
       });

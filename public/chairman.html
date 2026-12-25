@@ -231,7 +231,7 @@ input:focus{outline:none;border-color:var(--accent)}
 .modal{background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:24px;width:460px;max-height:80vh;overflow-y:auto}
 .modal h3{font-size:16px;font-weight:700;margin-bottom:14px}
 </style>
-<script src="/telemark-config.js"></script>
+<script src="/session.js" data-roles="chairman organizer"></script>
 </head>
 <body>
 
@@ -241,7 +241,8 @@ input:focus{outline:none;border-color:var(--accent)}
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
       Chairman Portal
     </div>
-    <div class="auth-sub" id="auth-sub">Enter your PIN to access the chairman portal.</div>
+    <div class="auth-sub" id="auth-sub">Enter the tournament code and your PIN.</div>
+    <input type="text" id="codeInput" placeholder="Tournament code" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false" oninput="this.value=this.value.toUpperCase()" style="margin-bottom:10px;text-align:center;letter-spacing:2px" />
     <input type="text" class="pin-display" id="pinDisplay" readonly placeholder="····" autocomplete="off" style="margin-bottom:12px" />
     <div class="numpad">
       <button class="numpad-btn" onclick="pinDigit(1)">1</button>
@@ -315,17 +316,15 @@ input:focus{outline:none;border-color:var(--accent)}
 'use strict';
 let BASE = localStorage.getItem('telemark_server_url') || '';
 BASE = BASE.replace(/\/$/, '');
-let TOKEN = localStorage.getItem('chairman_token') || '';
 let liveInterval = null;
 let currentTab = 'categories';
 
 // ── API helpers ────────────────────────────────────────────────────────
-const api = (url) => fetch(BASE+url, {headers:{'x-chairman-token':TOKEN}}).then(async r=>{
-  if (r.status===401){TOKEN='';localStorage.removeItem('chairman_token');showAuth();throw new Error('Session expired');}
+window.onSignedOut = () => showAuth();
+const api = (url, o) => fetch(BASE+url, o).then(async r=>{
   const d=await r.json(); if(!r.ok) throw new Error(d.error||r.statusText); return d;
 });
-const post = (url,body={}) => fetch(BASE+url,{method:'POST',headers:{'Content-Type':'application/json','x-chairman-token':TOKEN},body:JSON.stringify(body)}).then(async r=>{
-  if(r.status===401){TOKEN='';localStorage.removeItem('chairman_token');showAuth();throw new Error('Session expired');}
+const post = (url,body={}) => fetch(BASE+url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(async r=>{
   const d=await r.json(); if(!r.ok) throw new Error(d.error||r.statusText); return d;
 });
 
@@ -349,29 +348,30 @@ function pinDel()   { _pin = _pin.slice(0,-1); document.getElementById('pinDispl
 function showAuth(){ document.getElementById('auth-overlay').style.display='flex'; }
 function hideAuth(){ document.getElementById('auth-overlay').style.display='none'; }
 
+const PIN_ERRORS={error_code_required:'Enter the tournament code',error_invalid_pin:'Wrong code or PIN'};
 async function doAuth(){
   const pin=_pin;
+  const code=document.getElementById('codeInput').value.trim();
   const btn=document.getElementById('auth-btn');
   const err=document.getElementById('auth-err');
   err.textContent=''; btn.disabled=true; btn.textContent='…';
   try{
-    const res=await fetch(BASE+'/api/chairman/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})}).then(async r=>{
+    const res=await fetch(BASE+'/api/chairman/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,pin})}).then(async r=>{
       const d=await r.json(); if(!r.ok) throw new Error(d.error); return d;
     });
-    TOKEN=res.token; localStorage.setItem('chairman_token',TOKEN);
-    if(res.full_name) localStorage.setItem('telemark_chairman_name', res.full_name);
+    TMSession.set('chairman', res.token); localStorage.setItem('telemark_code', code); pinClear();
     hideAuth(); boot();
-  }catch(e){ err.textContent=e.message; }
+  }catch(e){ err.textContent=PIN_ERRORS[e.message]||e.message; pinClear(); }
   finally{ btn.disabled=false; btn.textContent='Enter →'; }
 }
 
 // ── Boot ──────────────────────────────────────────────────────────────
 async function boot(){
-  if(!TOKEN){ showAuth(); return; }
+  if(!TMSession.token()){ showAuth(); return; }
   try{
     const [status,comp] = await Promise.all([
-      fetch('/api/chairman/status',{headers:{'x-chairman-token':TOKEN}}).then(r=>r.json()),
-      fetch('/api/competition',{headers:{'x-chairman-token':TOKEN}}).then(r=>r.json()),
+      fetch('/api/chairman/status').then(r=>r.json()),
+      fetch('/api/competition').then(r=>r.json()),
     ]);
     if(!status || status.error){ showAuth(); return; }
     hideAuth();
@@ -443,7 +443,7 @@ async function renderDashboard(){
               <div class="judge-info">
                 <div class="judge-name">${esc(j.full_name)}</div>
                 <div class="judge-status">${j.online
-                  ? (j.battery != null ? \`🔋\${j.battery}%\` : '✓ Online')
+                  ? (j.battery != null ? `🔋${j.battery}%` : '✓ Online')
                   : 'Offline'}</div>
               </div>
             </div>`).join('')}
@@ -484,12 +484,12 @@ async function renderDashboard(){
           </div>
           <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Start Numbers</div>
           <div class="numbers-grid">
-            ${ac.entries.map(e => \`<div class="num-chip">\${e.start_number ?? '—'}</div>\`).join('')}
+            ${ac.entries.map(e => `<div class="num-chip">${e.start_number ?? '—'}</div>`).join('')}
           </div>
         </div>
       </div>`;
     } else {
-      html += \`<div class="card"><div class="card-header"><span class="card-icon">🎯</span><span class="card-title">Active Category</span></div><div class="waiting"><div class="pulse-ring"></div><p>No active category</p></div></div>\`;
+      html += `<div class="card"><div class="card-header"><span class="card-icon">🎯</span><span class="card-title">Active Category</span></div><div class="waiting"><div class="pulse-ring"></div><p>No active category</p></div></div>`;
     }
 
     // ── 3. Next Category ──
@@ -529,17 +529,17 @@ async function renderDashboard(){
           <div class="call-out-box">
             <div class="call-out-title">📣 Call Out</div>
             <div class="call-out-letters">${callLetters || '—'}</div>
-          </div>` : \`<div style="font-size:13px;color:var(--muted);margin-top:8px">All judges are staying</div>\`}
-          ${nc.judges.length === 0 ? \`<div style="font-size:13px;color:var(--muted)">Judges not assigned yet</div>\` : ''}
+          </div>` : `<div style="font-size:13px;color:var(--muted);margin-top:8px">All judges are staying</div>`}
+          ${nc.judges.length === 0 ? `<div style="font-size:13px;color:var(--muted)">Judges not assigned yet</div>` : ''}
         </div>
       </div>`;
     } else if (!ac) {
-      html += \`<div class="card"><div class="card-header"><span class="card-icon">⏭️</span><span class="card-title">Next Category</span></div><div class="waiting"><p>No next category</p></div></div>\`;
+      html += `<div class="card"><div class="card-header"><span class="card-icon">⏭️</span><span class="card-title">Next Category</span></div><div class="waiting"><p>No next category</p></div></div>`;
     }
 
     main.innerHTML = html;
   } catch(e) {
-    main.innerHTML = \`<div class="waiting"><p style="color:var(--danger)">Failed to load dashboard</p></div>\`;
+    main.innerHTML = `<div class="waiting"><p style="color:var(--danger)">Failed to load dashboard</p></div>`;
   }
 }
 
@@ -728,7 +728,6 @@ async function renderJudges(){
         <a href="/judges.html" target="_blank" class="btn btn-ghost" style="border-color:var(--accent);color:var(--accent)">⚖ Manage Judges</a>
         <a href="/print/judges-summary" target="_blank" class="btn btn-ghost">📋 Print Summary</a>
         <a href="/print/judges-slips" target="_blank" class="btn btn-ghost">✂️ Print Slips</a>
-        <button class="btn btn-ghost" onclick="openPinReset()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>Reset PIN</button>
         <a href="/print/pins" target="_blank" class="btn btn-ghost"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print All PINs</a>
       </div>
     `;
@@ -740,9 +739,9 @@ async function toggleChairmanGridAssignment(catId, judgeId, cb) {
   cb.disabled = true;
   try {
     if (cb.checked) {
-      await fetch(`/api/categories/${catId}/judges/${judgeId}`, { method: 'POST', headers:{'x-chairman-token':TOKEN} });
+      await api(`/api/categories/${catId}/judges/${judgeId}`, { method: 'POST' });
     } else {
-      await fetch(`/api/categories/${catId}/judges/${judgeId}`, { method: 'DELETE', headers:{'x-chairman-token':TOKEN} });
+      await api(`/api/categories/${catId}/judges/${judgeId}`, { method: 'DELETE' });
     }
     // Highlight cells dynamically
     const cell = cb.closest('td');
@@ -779,13 +778,6 @@ async function addJudgeChairman() {
     const b = document.getElementById('chJudgeAddBtn');
     if (b) { b.disabled = false; b.textContent = '+ Add Adjudicator'; }
   }
-}
-
-function openPinReset(){
-  if(!confirm('Reset the chairman PIN? You will need to set a new one at next login.')) return;
-  fetch('/api/chairman/reset-pin',{method:'POST',headers:{'x-chairman-token':TOKEN,'Content-Type':'application/json'}})
-    .then(r=>r.json()).then(d=>{ if(d.ok){ toast('PIN reset. Logging out.'); setTimeout(()=>{logout();},1500); } else toast(d.error,true); })
-    .catch(e=>toast(e.message,true));
 }
 
 // ── LIVE TAB ────────────────────────────────────────────────────────────
@@ -930,9 +922,10 @@ async function renderPrint(){
 
 // ── SETTINGS TAB ───────────────────────────────────────────────────────
 async function renderSettings(){
+  const isChairman=TMSession.role()==='chairman';
   const el=document.getElementById('tab-settings');
   try{
-    const status=await fetch('/api/chairman/status',{headers:{'x-chairman-token':TOKEN}}).then(r=>r.json());
+    const status=await fetch('/api/chairman/status').then(r=>r.json());
     el.innerHTML=`
     <div class="section-header">Settings</div>
     <div class="card" style="max-width:420px">
@@ -949,17 +942,17 @@ async function renderSettings(){
     </div>
     <div class="card" style="max-width:420px">
       <div class="card-title">Chairman PIN</div>
-      <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Change your PIN:</p>
-      <input type="password" id="old-pin" placeholder="Current PIN" style="margin-bottom:8px"/>
-      <input type="password" id="new-pin" placeholder="New PIN (min 4 digits)" style="margin-bottom:8px"/>
-      <button class="btn btn-primary" onclick="changePin()">Change PIN</button>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:14px">${isChairman?'Change your PIN:':'Set the PIN the chairman signs in with:'}</p>
+      ${isChairman?'<input type="password" id="old-pin" placeholder="Current PIN" style="margin-bottom:8px"/>':''}
+      <input type="password" id="new-pin" placeholder="New PIN (4–8 digits)" inputmode="numeric" style="margin-bottom:8px"/>
+      <button class="btn btn-primary" onclick="changePin()">${isChairman?'Change PIN':'Set PIN'}</button>
     </div>`;
   }catch(e){ el.innerHTML=`<div class="empty" style="color:var(--danger)">${esc(e.message)}</div>`; }
 }
 
 async function toggleLock(){
   try{
-    const status=await fetch('/api/chairman/status',{headers:{'x-chairman-token':TOKEN}}).then(r=>r.json());
+    const status=await fetch('/api/chairman/status').then(r=>r.json());
     const url=status.locked?'/api/chairman/unlock':'/api/chairman/lock';
     await post(url);
     toast(status.locked?'Competition unlocked':'Competition locked');
@@ -968,32 +961,30 @@ async function toggleLock(){
 }
 
 async function changePin(){
+  const isChairman=TMSession.role()==='chairman';
   const oldPin=document.getElementById('old-pin')?.value;
-  const newPin=document.getElementById('new-pin')?.value;
-  if(!oldPin||!newPin){toast('Enter both PINs',true);return;}
+  const newPin=document.getElementById('new-pin').value;
+  if(!newPin||(isChairman&&!oldPin)){toast('Enter the PIN',true);return;}
   try{
-    await post('/api/chairman/change-pin',{currentPin:oldPin,newPin});
-    toast('PIN changed successfully ✓');
-    document.getElementById('old-pin').value='';
-    document.getElementById('new-pin').value='';
+    if(isChairman) await post('/api/chairman/change-pin',{currentPin:oldPin,newPin});
+    else await post('/api/chairman/setup',{pin:newPin});
+    toast('PIN saved ✓');
+    renderSettings();
   }catch(e){ toast(e.message,true); }
 }
 
 function logout(){
-  TOKEN=''; localStorage.removeItem('chairman_token'); location.reload();
+  if (TMSession.role()==='chairman') TMSession.signOut().then(()=>location.reload());
+  else location.href='/scrutineer.html';
 }
 
-function esc(s){ return String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function esc(s){ return escapeHtml(s); }
 
 // ── Init ───────────────────────────────────────────────────────────────
-(async()=>{
-  const status=await fetch('/api/chairman/status').then(r=>r.json()).catch(()=>null);
-  if(status && !status.pinSet){
-    document.getElementById('auth-sub').textContent='First time setup: choose a chairman PIN (min 4 digits).';
-    document.getElementById('auth-btn').textContent='Set PIN & Enter →';
-  }
-  if(TOKEN) boot();
-})();
+document.getElementById('codeInput').value=localStorage.getItem('telemark_code')||'';
+const startTab=TMSession.token() && document.querySelector(`.nav-btn[data-tab="${CSS.escape(location.hash.slice(1))}"]`);
+if(startTab) startTab.click();
+boot();
 </script>
 </body>
 </html>

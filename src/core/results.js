@@ -258,6 +258,7 @@ async function computeGradingResults(db, roundId, ctx) {
       await upd.run(g.grade, g.average, i + 1, g.entry_id);
     }
     await db.prepare("UPDATE round SET status='closed' WHERE id=?").run(roundId);
+    await db.prepare("UPDATE category SET status='finished' WHERE id=(SELECT category_id FROM round WHERE id=?)").run(roundId);
   });
 
   await audit(db, 'scrutineer', 'grading.compute', { roundId, count: graded.length });

@@ -969,5 +969,5 @@ module.exports = {
   checksumReport, resultsSkating, resultsQualification,
   officialsList, missingList, droppedOutList,
   judgesPinSheet, judgesSessionSheet, resultsAllRounds,
-  judgesSummaryList, judgesSlips,
+  judgesSummaryList, judgesSlips, loginQr,
 };

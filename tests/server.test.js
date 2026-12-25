@@ -150,3 +150,39 @@ test('bad input gets a clear answer, not a crash', async () => {
   assert.strictEqual(broken.status, 400);
   await t.srv.close();
 });
+
+test('points category: the semifinal is judged with crosses, the category status follows', async () => {
+  const t = await play({ couples: 8, category: { judging_system: 'js3.0' } });
+  const round = await t.lastRound();
+  assert.strictEqual(round.kind, 'semifinal');
+  assert.strictEqual((await t.cat()).status, 'running');
+  await t.judgeRound(round, (n) => n <= 6); // confirming works without component scores
+  await t.srv.close();
+});
+
+test('grading closes the category', async () => {
+  const t = await play({ couples: 3, category: { judging_system: 'grading' } });
+  await t.judgeRound(await t.lastRound());
+  assert.strictEqual((await t.cat()).status, 'finished');
+  await t.srv.close();
+});
+
+test('a couple added after the start gets the next number, others keep theirs', async () => {
+  const t = await play({ couples: 4 });
+  const late = (await t.ok(t.org.post('/api/categories', { name: 'Late', dances: 'W' }))).id;
+  await t.ok(t.org.post(`/api/categories/${late}/entries`, { name1: 'Late One' }));
+  await t.ok(t.org.post(`/api/chairman/category/${late}/confirm-structure`));
+  await t.ok(t.org.post('/api/scrutineer/numbering'));
+  const numbers = async (id) => (await t.ok(t.org.get(`/api/categories/${id}/entries`))).map((e) => e.start_number);
+  assert.deepStrictEqual(await numbers(late), [5]);
+  assert.deepStrictEqual(await numbers(t.catId), [1, 2, 3, 4]);
+  await t.srv.close();
+});
+
+test('the sign-in QR is made here and only for staff', async () => {
+  const t = await play({ couples: 2, judges: 1 });
+  const url = `/api/judges/${t.panel[0].id}/qr`;
+  assert.match((await t.ok(t.org.get(url))).src, /^data:image\/png/);
+  assert.strictEqual((await t.srv.call('GET', url)).status, 401);
+  await t.srv.close();
+});

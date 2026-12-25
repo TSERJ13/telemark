@@ -4,6 +4,7 @@
  * Start-number generation.
  * Continuous across categories ordered by (session_number, category_order, name).
  * If session_number is passed, only numbers for that session's categories are generated.
+ * With onlyMissing, existing numbers stay and new couples continue from the highest one.
  */
 
 const { audit, getActiveCompetition } = require('../db');
@@ -26,7 +27,7 @@ async function generateStartNumbers(db, opts = {}) {
   // Determine starting counter: if numbering a specific session, continue from
   // the highest existing number across the whole competition.
   let counter = startFrom;
-  if (sessionNum != null) {
+  if (sessionNum != null || opts.onlyMissing) {
     const maxNum = (await db.prepare('SELECT MAX(start_number) n FROM entry WHERE competition_id=?').get(comp.id)).n;
     if (maxNum != null) counter = maxNum + 1;
   }
@@ -46,7 +47,8 @@ async function generateStartNumbers(db, opts = {}) {
   if (!categories.length) return { startFrom: counter, lastNumber: counter - 1, categories: [] };
 
   const selectEntries = db.prepare(
-    `SELECT id FROM entry WHERE category_id=? AND status != 'withdrawn' ${orderSql}`
+    `SELECT id FROM entry WHERE category_id=? AND status != 'withdrawn'
+     ${opts.onlyMissing ? 'AND start_number IS NULL' : ''} ${orderSql}`
   );
   const setNumber = db.prepare('UPDATE entry SET start_number=? WHERE id=?');
 
@@ -65,7 +67,7 @@ async function generateStartNumbers(db, opts = {}) {
     await audit(db, 'system', 'numbering.generate', {
       startFrom, sessionNum,
       lastNumber: counter - 1, order: opts.order || 'studio',
-  });
+    });
   });
 
   return { startFrom, lastNumber: counter - 1, categories: summary };

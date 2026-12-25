@@ -325,6 +325,7 @@ async function createServer(rootDb, opts = {}) {
       const created = await createRound(db, categoryId, { ordinal, ...round });
       if (judgesLimit) await db.prepare('UPDATE round SET active_judges_limit=? WHERE id=?').run(judgesLimit, created.id);
       const draw = await drawRound(db, created.id);
+      await db.prepare("UPDATE category SET status='running' WHERE id=?").run(categoryId);
       broadcast(db, 'round:created', { categoryId, roundId: created.id, kind: round.kind });
       return { id: created.id, numHeats: draw.numHeats };
     });
@@ -509,6 +510,13 @@ async function createServer(rootDb, opts = {}) {
     if (kind === 'chairman') setSessionCookie(req, res, kind, token);
     const { id, full_name, role, judge_letter } = official;
     res.json({ id, full_name, role, judge_letter, token, competition: comp.name });
+  }));
+
+  /** Sign-in QR for one judge's tablet. */
+  app.get('/api/judges/:judgeId/qr', staff, wrap(async (req, res, db) => {
+    const { pin } = await db.prepare('SELECT pin FROM official WHERE id=?').get(+req.params.judgeId);
+    if (!pin) throw new UserError('This judge has no PIN yet', 404);
+    res.json({ src: await printouts.loginQr(originOf(req), await getActiveCompetition(db), pin) });
   }));
 
   app.delete('/api/judges/:judgeId', staff, wrap(async (req, res, db) => {
@@ -1517,9 +1525,9 @@ async function createServer(rootDb, opts = {}) {
       `SELECT 1 FROM round r JOIN category c ON c.id=r.category_id
        WHERE c.competition_id=? AND (?::int IS NULL OR c.session_number=?::int) LIMIT 1`
     ).get(comp.id, session_number, session_number);
-    if (started) throw new UserError('Rounds have already started, so numbers can no longer change.', 409);
-
-    const r = await db.lockTx(`numbers:${comp.id}`, () => generateStartNumbers(db, { session_number }));
+    // couples added after the start get the next free numbers
+    const r = await db.lockTx(`numbers:${comp.id}`, () => generateStartNumbers(db, { session_number, onlyMissing: !!started }));
+    if (started && !r.categories.some((c) => c.count)) throw new UserError('Rounds have already started, so numbers can no longer change.', 409);
     if (!r.categories.length) throw new UserError('No confirmed categories. The chairman confirms the structure first.');
     broadcast(db, 'numbering:done', r);
     res.json(r);

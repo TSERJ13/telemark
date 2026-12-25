@@ -26,6 +26,7 @@ style.textContent = `
   box-shadow: 0 8px 24px rgba(0,0,0,0.5);
   font-family: inherit;
   font-size: 14px;
+  white-space: pre-line;
   min-width: 280px;
   max-width: 400px;
   pointer-events: auto;
@@ -84,6 +85,7 @@ style.textContent = `
   color: var(--ink, #fff);
   margin-bottom: 24px;
   line-height: 1.5;
+  white-space: pre-line;
 }
 
 .tm-modal-actions {
@@ -139,7 +141,7 @@ window.showToast = function(msg, type = 'default') {
 
   const toast = document.createElement('div');
   toast.className = 'tm-toast ' + type;
-  toast.innerHTML = msg;
+  toast.textContent = msg;
   
   if (!document.getElementById('tm-toast-container')) {
     document.body.appendChild(toastContainer);
@@ -164,7 +166,7 @@ window.asyncConfirm = function(msg) {
     
     const text = document.createElement('div');
     text.className = 'tm-modal-msg';
-    text.innerHTML = msg;
+    text.textContent = msg;
     
     const actions = document.createElement('div');
     actions.className = 'tm-modal-actions';
