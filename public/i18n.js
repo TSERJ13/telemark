@@ -544,7 +544,7 @@ function updatePageTranslations() {
     }
   }
   
-  walkAndTranslate(document.body);
+  if (!window.proText) walkAndTranslate(document.body); // pro-i18n.js does this on its pages
 }
 
 // Georgian has no upper case in running text; browsers would show rare capital glyphs

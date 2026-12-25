@@ -43,6 +43,8 @@ input:focus{outline:none;border-color:var(--accent)}
 .toast.show{opacity:1}
 .hint{color:var(--muted);font-size:13px;margin-top:10px;line-height:1.5}
 </style>
+<script src="/i18n.js"></script>
+<script src="/pro-i18n.js"></script>
 <script src="/session.js" data-roles="organizer chairman"></script>
 <script>if (!TMSession.token()) location.replace('/');</script>
 <link rel="stylesheet" href="/pro.css" />
@@ -54,6 +56,7 @@ input:focus{outline:none;border-color:var(--accent)}
   <a class="navlink" href="/criteria-score.html">criteria შეფასება</a>
   <a class="navlink" href="/judges.html">მსაჯები</a>
   <a class="navlink" href="/scrutineer.html">მთავარი</a>
+  <span data-lang-slot></span>
 </header>
 
 <main>

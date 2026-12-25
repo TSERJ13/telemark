@@ -6,8 +6,8 @@
 const Setup = (() => {
   'use strict';
   const DANCE_GROUPS = [
-    ['Standard', ['W', 'T', 'VW', 'F', 'Q']],
-    ['Latin', ['SB', 'CC', 'RU', 'PD', 'JI']],
+    ['st_standard', ['W', 'T', 'VW', 'F', 'Q']],
+    ['st_latin', ['SB', 'CC', 'RU', 'PD', 'JI']],
   ];
   const SYSTEMS = [
     ['skating', 'Skating System'],
@@ -63,7 +63,7 @@ const Setup = (() => {
     if (f.type === 'dances') {
       return `<span style="${LABEL_CSS}">${escapeHtml(f.label)}</span>` + DANCE_GROUPS.map(([group, codes]) => `
         <fieldset style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 8px">
-          <legend style="font-size:11px;color:var(--muted)">${group}</legend>
+          <legend style="font-size:11px;color:var(--muted)">${t(group)}</legend>
           <div style="display:flex;flex-wrap:wrap;gap:6px 14px">
           ${codes.map((c) => `<label style="font-size:13px;display:inline-flex;gap:6px;align-items:center;cursor:pointer">
             <input type="checkbox" name="${f.name}" value="${c}" ${f.value.includes(c) ? 'checked' : ''} /> ${danceName(c)}</label>`).join('')}

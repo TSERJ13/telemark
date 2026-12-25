@@ -225,6 +225,8 @@ input:focus{outline:none;border-color:var(--accent)}
 .modal{background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:24px;width:460px;max-height:80vh;overflow-y:auto}
 .modal h3{font-size:16px;font-weight:700;margin-bottom:14px}
 </style>
+<script src="/i18n.js"></script>
+<script src="/pro-i18n.js"></script>
 <script src="/session.js" data-roles="chairman organizer"></script>
 <link rel="stylesheet" href="/pro.css" />
 </head>
@@ -258,6 +260,7 @@ input:focus{outline:none;border-color:var(--accent)}
     <div style="margin-top:16px;display:flex;justify-content:center">
       <a href="/judge.html" style="color:var(--muted);font-size:13px">← Back to main</a>
     </div>
+    <div class="auth-langs"><button onclick="setLanguage('en')">English</button><button onclick="setLanguage('ka')">ქართული</button><button onclick="setLanguage('ru')">Русский</button></div>
   </div>
 </div>
 
@@ -294,6 +297,7 @@ input:focus{outline:none;border-color:var(--accent)}
   <span id="comp-name" style="font-size:13px;color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:12px;font-weight:700"></span>
   <span id="lock-chip" class="chip chip-muted" onclick="toggleLock()" title="Toggle lock" style="margin-right:12px"></span>
   <button class="btn btn-ghost" style="font-size:13px" onclick="logout()">Logout</button>
+  <span data-lang-slot></span>
 </header>
 
 <main>

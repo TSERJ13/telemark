@@ -24,6 +24,9 @@ aside { background: none !important; }
 td.bib { font: 800 26px/1 var(--bib) !important; color: var(--ink) !important; }
 h2 { font-size: 28px; }
 
+.auth-langs { display: flex; justify-content: center; margin-top: 8px; }
+.auth-langs button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+
 /* Panes scroll, the page does not: the header and the list of categories stay in reach on a tablet */
 body:has(> .wrap) { height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 body > header { flex: none; }
@@ -40,7 +43,7 @@ body > .wrap-single > main { max-height: none; overflow: visible; }
 #compname, #comp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 header .btn { white-space: nowrap; height: auto !important; min-height: 44px; }
 header .dot { flex: none; }
-@media (max-width: 1280px) {
+@media (max-width: 1500px) {
   header:has(.top-nav), header:has(.mode-switch) { flex-wrap: wrap; row-gap: 4px; padding: 8px 20px !important; }
   header > .top-nav, header > .mode-switch { order: 9; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 0 !important; }
   header > .top-nav > *, header > .mode-switch > * { flex: 1 0 auto; justify-content: center; }

@@ -117,6 +117,8 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
 /* ping indicator */
 #ping-result{font-family:var(--num);font-size:13px;min-height:20px;margin-top:8px}
 </style>
+<script src="/i18n.js"></script>
+<script src="/pro-i18n.js"></script>
 <script src="/session.js" data-roles="organizer chairman"></script>
 <script>if (!TMSession.token()) location.replace('/');</script>
 <link rel="stylesheet" href="/pro.css" />
@@ -127,6 +129,7 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
   <div class="sp"></div>
   <div id="server-status" class="badge badge-muted"><span class="dot"></span> Checking…</div>
   <a href="/" id="back-btn" class="btn btn-ghost" style="margin-left:8px;font-size:13px;padding:7px 14px">← Back</a>
+  <span data-lang-slot></span>
 </header>
 
 <main>
@@ -339,7 +342,8 @@ const esc = escapeHtml;
 (function init(){
   const lang = document.getElementById('lang-select');
   lang.value = localStorage.getItem('tm_lang') || 'en';
-  lang.onchange = () => { localStorage.setItem('tm_lang', lang.value); toast('Language saved', 'ok'); };
+  lang.onchange = () => { setLanguage(lang.value); toast('Language saved', 'ok'); };
+  window.addEventListener('languageChanged', () => { lang.value = currentLang; });
   checkServerStatus();
   loadNetworkInfo();
   loadCompInfo();
