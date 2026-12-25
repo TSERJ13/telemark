@@ -34,20 +34,22 @@
     </form>
 
     <section>
-      <h2 data-i18n="st_host_title"></h2>
+      <h1 data-i18n="st_host_title"></h1>
       <p data-i18n="st_host_hint"></p>
-      <button class="btn outline big" id="createBtn" data-i18n="st_create"></button>
-      <button class="btn link" id="loginBtn" data-i18n="st_have_account"></button>
+      <button class="btn paper big" id="createBtn" data-i18n="create_account"></button>
+      <button class="btn big" id="loginBtn" data-i18n="log_in"></button>
     </section>
   </div>
 
   <form id="accountForm" hidden>
     <h1 id="formTitle"></h1>
+    <p id="formHint" style="margin-top:6px"></p>
     <label class="field" id="nameField" style="margin-top:16px"><span data-i18n="your_name"></span>
       <input type="text" id="displayName" autocomplete="name" maxlength="120" /></label>
     <label class="field"><span data-i18n="email"></span>
       <input type="email" id="email" required autocomplete="username" /></label>
     <label class="field"><span data-i18n="password"></span>
+      <small id="passwordHint" data-i18n="password_rule"></small>
       <input type="password" id="password" required /></label>
     <p class="error" role="alert" id="accountError"></p>
     <button class="btn paper big" style="margin-top:20px" id="submitBtn"></button>
@@ -71,7 +73,9 @@
     $('nameField').hidden = !registering;
     $('password').autocomplete = registering ? 'new-password' : 'current-password';
     $('password').minLength = registering ? 10 : 0;
-    $('password').placeholder = registering ? t('password_rule') : '';
+    $('passwordHint').hidden = !registering;
+    $('displayName').required = registering;
+    $('formHint').textContent = t(registering ? 'st_register_hint' : 'st_login_hint');
     $('passcode').setAttribute('aria-label', t('st_passcode'));
     $('accountError').textContent = '';
   }
@@ -90,6 +94,11 @@
     location.href = judgeLink(code);
   };
 
+  const ERRORS = {
+    'Invalid email or password': 'st_bad_login', 'Enter a valid email address': 'st_bad_email',
+    'Too many attempts. Try again in 15 minutes.': 'st_too_many', 'Registration is closed': 'st_registration_closed',
+    'An account with this email already exists': 'st_email_taken',
+  };
   $('accountForm').onsubmit = async (e) => {
     e.preventDefault();
     $('submitBtn').disabled = true;
@@ -106,7 +115,7 @@
       localStorage.setItem('telemark_scrutineer_email', data.email);
       location.href = '/studio.html';
     } catch (error) {
-      $('accountError').textContent = error.message;
+      $('accountError').textContent = ERRORS[error.message] ? t(ERRORS[error.message]) : error.message;
       $('submitBtn').disabled = false;
     }
   };
