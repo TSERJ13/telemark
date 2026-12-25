@@ -4,367 +4,11 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>Telemark · Judge</title>
+<link rel="stylesheet" href="/theme.css" />
 <link rel="icon" type="image/png" href="/logo_telemark.png" />
 <link rel="apple-touch-icon" href="/logo_telemark.png" />
 <link rel="manifest" href="/manifest.json" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
-<style>
-  :root {
-    --bg: #09080d;
-    --surface: #13111a;
-    --surface-hover: #1c1926;
-    --surface-active: #242030;
-    --ink: #ece9f0;
-    --muted: #8d899a;
-    --line: rgba(255, 255, 255, 0.08);
-    --accent: #f06a37;
-    --accent-glow: rgba(240, 106, 55, 0.15);
-    --accent-ink: #fff;
-    --ok: #3ec896;
-    --ok-bg: rgba(62, 200, 150, 0.1);
-    --warn: #f3b73e;
-    --warn-bg: rgba(243, 183, 62, 0.1);
-    --danger: #ff5252;
-    --danger-bg: rgba(255, 82, 82, 0.1);
-    --num: 'JetBrains Mono', ui-monospace, monospace;
-  }
-  .spin {
-    animation: spin 1.2s linear infinite;
-    display: inline-block;
-  }
-  #lockedBanner {
-    background: rgba(255, 82, 82, 0.15);
-    color: #ff5252;
-    border-bottom: 1px solid rgba(255, 82, 82, 0.25);
-    padding: 12px 20px;
-    font-weight: 700;
-    text-align: center;
-    font-size: 15px;
-    letter-spacing: 0.02em;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    position: relative;
-    z-index: 4;
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-  html, body { margin: 0; height: 100%; }
-  body {
-    background: var(--bg);
-    color: var(--ink);
-    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 16px;
-    line-height: 1.4;
-    display: flex;
-    flex-direction: column;
-    min-height: 100dvh;
-    position: relative;
-    overflow-x: hidden;
-  }
-
-  .login-box {
-    background: rgba(19, 17, 26, 0.6);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 20px;
-    padding: 24px;
-    width: 100%;
-    max-width: 360px;
-    margin: 0 auto;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255,255,255,0.05);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    position: relative;
-    z-index: 10;
-  }
-
-  header {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 20px;
-    background: rgba(19, 17, 26, 0.8);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-bottom: 1px solid var(--line);
-    position: sticky;
-    top: 0;
-    z-index: 5;
-  }
-  .badge {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: linear-gradient(135deg, var(--accent) 30%, #f18c5e 100%);
-    color: var(--accent-ink);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 800;
-    font-size: 22px;
-    flex: 0 0 auto;
-    box-shadow: 0 4px 12px var(--accent-glow);
-  }
-  .htxt { flex: 1; min-width: 0; }
-  .htxt h1 { margin: 0; font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .htxt p { margin: 4px 0 0 0; font-size: 13px; color: var(--muted); font-weight: 500; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: #444; flex: 0 0 auto; transition: background 0.3s; }
-  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-  main { flex: 1; padding: 20px 16px 120px; max-width: 560px; margin: 0 auto; width: 100%; }
-  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 16px; padding: 15vh 20px; color: var(--muted); }
-  .pulse { width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: spin 1s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .pick { display: grid; gap: 12px; margin-top: 8px; }
-  .pick button {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--ink);
-    border-radius: 16px;
-    font-size: 17px;
-    text-align: left;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    font-weight: 600;
-  }
-  .pick button:hover { background: var(--surface-hover); border-color: rgba(255,255,255,0.15); transform: translateY(-1px); }
-  .pick button:active { transform: scale(.98); }
-  /* ---- Final round rows (places) ---- */
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px;
-    padding: 16px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    margin-bottom: 12px;
-  }
-  .bib { font-family: var(--num); font-weight: 800; font-size: 26px; min-width: 54px; text-align: center; color: var(--accent); }
-  .nm { display: none; }
-  .studio .nm { display: block; font-weight: 600; overflow-wrap: anywhere; }
-  .studio .row .nm { flex: 1; min-width: 120px; }
-  .studio .row .places { flex-basis: 100%; margin-left: 0; gap: 6px; flex-wrap: wrap; }
-  @media (max-width: 480px) { .studio .row .pl { width: 44px; height: 48px; } }
-  .studio .tile-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-  .studio .tile .nm { font-size: 15px; text-align: center; }
-  .studio .tile.on .nm { color: #06281b; }
-  .studio .tile.on .tile-num { color: #06281b; text-shadow: none; }
-  .studio .tile-dots { display: none; }
-  .studio .comp-header { gap: 12px; justify-content: flex-start; }
-  .studio .comp-total { margin-left: auto; }
-  .places { flex: 1; display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-start; margin-left: 10px; }
-  .pl {
-    font-family: var(--num);
-    font-weight: 800;
-    width: 56px;
-    height: 56px;
-    border-radius: 14px;
-    background: var(--surface-active);
-    border: 1px solid var(--line);
-    color: var(--ink);
-    font-size: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .pl:hover:not(:disabled) { border-color: rgba(255,255,255,0.2); color: var(--ink); }
-  .pl.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); box-shadow: 0 4px 12px var(--accent-glow); }
-
-  /* ---- Intermediate round: tile grid ---- */
-  .tile-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-    gap: 10px;
-    padding: 4px 0 8px;
-  }
-  .tile {
-    background: var(--surface);
-    border: 2px solid var(--line);
-    border-radius: 18px;
-    padding: 16px 8px 12px;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
-    -webkit-tap-highlight-color: transparent;
-    user-select: none;
-  }
-  .tile:active { transform: scale(0.95); }
-  .tile.on {
-    border-color: var(--ok);
-    background: var(--ok);
-    box-shadow: 0 4px 15px rgba(62, 200, 150, 0.4);
-  }
-  .tile:disabled { pointer-events: none; opacity: 0.6; }
-  .tile-num {
-    font-family: var(--num);
-    font-size: 30px;
-    font-weight: 800;
-    color: var(--muted);
-    transition: color 0.15s;
-    line-height: 1;
-  }
-
-  .tile.on .tile-num { color: #ffffff; text-shadow: 0 1px 2px rgba(0,0,0,0.25); }
-  .tile-dots {
-    display: flex;
-    gap: 7px;
-    align-items: center;
-    height: 18px;
-  }
-  .pdot {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--surface-active);
-    border: 1.5px solid rgba(255,255,255,0.18);
-    transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .pdot.on {
-    background: var(--warn);
-    border-color: var(--warn);
-    box-shadow: 0 0 6px rgba(243,183,62,0.4);
-  }
-  .heat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin: 20px 4px 8px; font-weight: 700; }
-  footer {
-    position: sticky;
-    bottom: 0;
-    background: rgba(19, 17, 26, 0.95);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-top: 1px solid var(--line);
-    padding: 16px 20px;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    max-width: 560px;
-    margin: 0 auto;
-    width: 100%;
-  }
-  .cs { font-family: var(--num); font-weight: 700; font-size: 18px; padding: 8px 16px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(243,183,62,0.2); }
-  .cs.ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(62,200,150,0.2); }
-  .grow { flex: 1; }
-  .confirm {
-    padding: 14px 28px;
-    border-radius: 14px;
-    border: none;
-    background: var(--accent);
-    color: #fff;
-    font-weight: 700;
-    font-size: 17px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 4px 12px var(--accent-glow);
-  }
-  .confirm:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(240, 106, 55, 0.25); }
-  .confirm:active:not(:disabled) { transform: translateY(0); }
-  .confirm:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
-  .signed { color: var(--ok); font-weight: 700; display: flex; align-items: center; gap: 8px; font-size: 17px; }
-  #settingsBtn:hover { color: var(--ink) !important; }
-
-  /* ---- JS 3.0 points scoring styles ---- */
-  .comp-card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    padding: 20px;
-    margin-bottom: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .comp-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 12px;
-  }
-  .comp-bib {
-    font-family: var(--num);
-    font-weight: 800;
-    font-size: 24px;
-    color: var(--accent);
-  }
-  .comp-name {
-    font-size: 16px;
-    font-weight: 600;
-  }
-  .comp-total {
-    font-family: var(--num);
-    font-weight: 700;
-    font-size: 18px;
-    color: var(--ok);
-    background: var(--ok-bg);
-    padding: 4px 10px;
-    border-radius: 8px;
-  }
-  .comp-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .comp-label {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--muted);
-    flex: 1;
-  }
-  .comp-controls {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
-  .comp-btn {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    border: 1px solid var(--line);
-    background: var(--surface-active);
-    color: var(--ink);
-    font-size: 20px;
-    font-weight: 700;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s ease;
-  }
-  .comp-btn:hover { border-color: rgba(255,255,255,0.2); }
-  .comp-btn:active { transform: scale(0.92); }
-  .comp-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-  .comp-val {
-    font-family: var(--num);
-    font-size: 18px;
-    font-weight: 700;
-    width: 56px;
-    text-align: center;
-    color: var(--ink);
-  }
-  /* Hide language switcher on this page */
-  #language-switcher-widget,
-  div[style*="position:fixed"][style*="z-index:999999"],
-  div[style*="position: fixed"][style*="z-index: 999999"] {
-    display: none !important;
-  }
-</style>
+<link rel="stylesheet" href="/judge.css" />
   <script src="/ui.js"></script>
   <script src="/i18n.js"></script>
   <script src="/studio-i18n.js"></script>
@@ -384,8 +28,8 @@
 </div>
 
 <!-- Settings Modal -->
-<div class="modal-overlay" id="settingsOverlay" onclick="if(event.target===this)closeSettings()" style="display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,0.7);backdrop-filter:blur(6px);align-items:center;justify-content:center">
-  <div class="modal" style="background:#1a1724;border:1px solid var(--line);border-radius:20px;padding:28px 32px;width:380px;max-width:90vw;box-shadow:0 24px 80px rgba(0,0,0,0.6);display:flex;flex-direction:column;gap:16px">
+<div class="modal-overlay" id="settingsOverlay" onclick="if(event.target===this)closeSettings()" style="display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,0.7);align-items:center;justify-content:center">
+  <div class="modal" style="background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px 32px;width:380px;max-width:90vw;box-shadow:0 24px 80px rgba(0,0,0,0.6);display:flex;flex-direction:column;gap:16px">
     <h2 style="margin:0;font-size:18px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       სერვერის პარამეტრები
@@ -397,7 +41,7 @@
     </div>
     <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px">
       <button onclick="closeSettings()" style="background:transparent;border:1px solid var(--line);color:var(--ink);padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer">გაუქმება</button>
-      <button onclick="saveSettings()" style="background:var(--accent);color:#fff;border:none;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px var(--accent-glow)">შენახვა</button>
+      <button onclick="saveSettings()" style="background:#fff;color:#101b3b;border:none;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px var(--accent-glow)">შენახვა</button>
     </div>
   </div>
 </div>
@@ -405,13 +49,13 @@
 <footer id="footer" style="display:none">
   <span class="cs" id="cs">–</span>
   <span class="grow"></span>
-  <button id="editMarksBtn" class="confirm" style="display:none; background:transparent; border:1px solid var(--line); color:var(--muted); margin-right:8px;" data-i18n="edit_marks_btn">Edit Marks</button>
+  <button id="editMarksBtn" class="confirm quiet" style="display:none" data-i18n="edit_marks_btn">Edit Marks</button>
   <button class="confirm" id="confirm" disabled>Confirm</button>
 </footer>
 
 <!-- Signature Modal -->
-<div id="signModal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);align-items:flex-end;justify-content:center">
-  <div style="background:#1a1724;border:1px solid var(--line);border-top-left-radius:24px;border-top-right-radius:24px;padding:28px 24px 40px;width:100%;max-width:560px;display:flex;flex-direction:column;gap:20px">
+<div id="signModal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.8);align-items:flex-end;justify-content:center">
+  <div style="background:var(--surface);border:1px solid var(--line);border-top-left-radius:24px;border-top-right-radius:24px;padding:28px 24px 40px;width:100%;max-width:560px;display:flex;flex-direction:column;gap:20px">
     <div style="display:flex;align-items:center;justify-content:space-between">
       <div>
         <div style="font-size:17px;font-weight:700;color:var(--ink)">ხელმოწერა</div>
@@ -489,7 +133,7 @@ const POST = (p, b) => {
   return currentPromise;
 };
 window.onSignedOut = () => logout();
-let studio=false, me=null, view=null, rdid=null, activeRound=null, socket=null;
+let competitionName='Telemark', studio=false, me=null, view=null, rdid=null, activeRound=null, socket=null;
 
 function connectWS(){
   socket=tmSocket();
@@ -570,7 +214,7 @@ function startDiagnosticsHeartbeat() {
 function setJudge(j) {
   me = j;
   document.getElementById('badge').textContent = j.judge_letter || '?';
-  document.getElementById('sub').textContent = j.full_name + ' · ' + tf('st_j_judge', { letter: j.judge_letter || '' });
+  document.getElementById('sub').textContent = j.full_name;
   if (!socket) connectWS();
   startPolling();
   startDiagnosticsHeartbeat();
@@ -639,7 +283,8 @@ function showScreen(html) {
 
 function renderRoundDashboard(round) {
   const kindText = roundName(round.kind);
-  document.getElementById('sub').textContent = round.categoryName + ' · ' + kindText + ' · ' + me.full_name + ' · ' + tf('st_j_judge', { letter: me.judge_letter || '' });
+  document.getElementById('sub').textContent = me.full_name;
+  document.getElementById('title').textContent = competitionName;
   document.getElementById('footer').style.display = 'none';
   const main = document.getElementById('main');
   
@@ -649,13 +294,12 @@ function renderRoundDashboard(round) {
   if (pendingDance) {
     const nextDanceName = danceName(pendingDance.dance_code);
     showScreen(`<div class="center">
-      <div style="font-size:22px;font-weight:700;color:var(--ink)">${escapeHtml(round.categoryName)}</div>
-      <button class="confirm" style="width:100%;min-height:64px;font-size:20px" onclick="rdid=${pendingDance.id};loadDance()">${escapeHtml(tf('st_j_start', { dance: nextDanceName }))}</button>
+      <strong>${escapeHtml(round.categoryName)}</strong><span>${escapeHtml(kindText)}</span>
+      <button class="confirm" onclick="rdid=${pendingDance.id};loadDance()">${escapeHtml(tf('st_j_start', { dance: nextDanceName }))}</button>
     </div>`);
   } else {
     showScreen(`<div class="center">
-      <div style="font-size:28px;font-weight:800;color:var(--ok)">✓ ${t('st_j_done')}</div>
-      <div style="font-size:17px">${t('st_j_wait')}</div>
+      <strong>${t('st_j_done')}</strong><span>${t('st_j_wait')}</span>
     </div>`);
   }
 }
@@ -666,23 +310,19 @@ function pickJudge(){
   document.getElementById('headerBar').style.display='none';
   // Only the installed app needs to be told where the server is
   const settings = window.Capacitor
-    ? '<button onclick="openSettings()" aria-label="Server" style="position:absolute;top:20px;right:20px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--muted);width:44px;height:44px;border-radius:12px;font-size:18px;cursor:pointer;z-index:50">⚙</button>' : '';
-  document.getElementById('main').innerHTML = settings + `
-    <div style="display:flex;flex-direction:column;align-items:center;padding-top:8vh;width:100%;max-width:400px;margin:0 auto">
-      <div style="font-size:44px;font-weight:800;letter-spacing:-0.04em;color:#fff;margin-bottom:24px">tele<b style="color:var(--accent)">mark</b></div>
-      <form class="login-box" id="passcodeForm" style="max-width:none;align-items:stretch">
-        <label for="passcodeInput" style="font-size:20px;font-weight:700">${t('st_judge_title')}</label>
-        <div style="font-size:15px;color:var(--muted);margin:4px 0 16px">${t('st_judge_hint')}</div>
-        <input type="text" id="passcodeInput" maxlength="16" required placeholder="ABC123-4567" autocapitalize="characters" autocomplete="off" spellcheck="false"
-          style="width:100%;height:60px;font-family:var(--num);font-size:24px;font-weight:700;text-align:center;letter-spacing:.08em;text-transform:uppercase!important;background:#0c0b11;border:1px solid rgba(255,255,255,.2);color:var(--ink);border-radius:12px" />
-        <div id="passcodeError" role="alert" style="color:var(--danger);font-weight:600;margin-top:12px"></div>
-        <button class="confirm" id="passcodeSubmit" style="margin-top:12px;min-height:56px">${t('st_enter')}</button>
+    ? '<button onclick="openSettings()">⚙ Server</button>' : '';
+  document.getElementById('main').innerHTML = `<div class="login">
+      <div class="wordmark">telemark <span>judging</span></div>
+      <form id="passcodeForm">
+        <h1><label for="passcodeInput">${t('st_judge_title')}</label></h1>
+        <p>${t('st_judge_hint')}</p>
+        <input type="text" class="bib-paper passcode-paper" id="passcodeInput" maxlength="16" required placeholder="ABC123-4567" autocapitalize="characters" autocomplete="off" spellcheck="false" />
+        <button class="confirm" id="passcodeSubmit">${t('st_enter')}</button>
+        <div class="error" id="passcodeError" role="alert"></div>
       </form>
-      <div style="display:flex;gap:8px;margin-top:20px">
-        ${[['en', 'English'], ['ka', 'ქართული'], ['ru', 'Русский']].map(([l, name]) => `<button onclick="setLanguage('${l}');pickJudge()"
-          style="min-height:44px;padding:0 14px;background:none;border:none;font:inherit;font-size:15px;cursor:pointer;color:${l === currentLang ? 'var(--ink)' : 'var(--muted)'}">${name}</button>`).join('')}
-      </div>
-      <a href="/" style="color:var(--muted);font-size:15px;padding:12px">${t('st_back')}</a>
+      <nav>${[['en', 'English'], ['ka', 'ქართული'], ['ru', 'Русский']].map(([l, name]) =>
+        `<button onclick="setLanguage('${l}');pickJudge()" ${l === currentLang ? 'aria-current="true"' : ''}>${name}</button>`).join('')}</nav>
+      <nav><a href="/">${t('st_back')}</a>${settings}</nav>
     </div>`;
   document.getElementById('passcodeForm').onsubmit = (e) => { e.preventDefault(); signIn(document.getElementById('passcodeInput').value); };
 }
@@ -702,7 +342,7 @@ async function signIn(passcode){
       return;
     }
     TMSession.set('judge', data.token);
-    document.getElementById('title').textContent=data.competition;
+    document.getElementById('title').textContent=competitionName=data.competition;
     document.getElementById('headerBar').style.display='flex';
     setJudge(data);
   }catch(e){
@@ -723,17 +363,18 @@ async function loadDance(){
 
 function render(){
   const kindText = roundName(view.kind);
-  document.getElementById('sub').textContent = kindText + ' · ' + danceName(view.dance) + ' · ' + me.full_name + ' · ' + tf('st_j_judge', { letter: me.judge_letter || '' });
+  document.getElementById('title').textContent = danceName(view.dance);
+  document.getElementById('sub').textContent = [activeRound?.categoryName, kindText].filter(Boolean).join(', ');
   const main=document.getElementById('main'); main.innerHTML=''; screenHtml=null;
 
   const backBtn = document.createElement('button');
-  backBtn.style.cssText='width:100%;margin-bottom:15px;height:40px;border-radius:10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);cursor:pointer;font-weight:600;font-size:14px;font-family:inherit';
+  backBtn.className = 'back';
   backBtn.textContent = t('back_to_dances_btn');
   backBtn.onclick = () => { rdid = null; pollActiveRound(); };
   main.appendChild(backBtn);
 
   const help = document.createElement('p');
-  help.style.cssText = 'margin:0 0 16px;font-size:17px;font-weight:600';
+  help.className = 'help';
   help.textContent = view.isGrading ? t('st_j_grade') : !view.isFinal ? tf('st_j_choose', { n: view.target })
     : t(view.judgingSystem === 'js3.0' ? 'st_j_points' : 'st_j_place');
   main.appendChild(help);
@@ -766,7 +407,7 @@ function render(){
     if (view.judgingSystem === 'js3.0') {
       flat.forEach(([h,couples])=>{
         if(flat.length>1){const l=document.createElement('div');l.className='heat-label';l.textContent=tf('st_j_group',{n:h});main.appendChild(l);}
-        couples.forEach(c=>main.appendChild(componentCard(c)));
+        const cards=el('div','cards'); couples.forEach(c=>cards.appendChild(componentCard(c))); main.appendChild(cards);
       });
     } else {
       flat.forEach(([h,couples])=>{
@@ -777,7 +418,7 @@ function render(){
   }
 
   document.getElementById('footer').style.display='flex';
-  updateChecksum();
+  updateUI();
 }
 
 function updateUI() {
@@ -797,7 +438,7 @@ function updateUI() {
       // Intermediate round tile updates
       const tile = document.querySelector(`.tile[data-entry-id="${c.entry_id}"]`);
       if (tile) {
-        tile.className = 'tile' + (c.cross ? ' on' : '');
+        tile.className = 'tile bib-paper' + (c.cross ? ' on' : '');
         // Update dots
         for (let i = 1; i <= 2; i++) {
           const dot = tile.querySelector(`.pdot[data-dot-index="${i}"]`);
@@ -833,7 +474,7 @@ function updateUI() {
           for (let p = 1; p <= view.numCouples; p++) {
             const b = row.querySelector(`button[data-place="${p}"]`);
             if (b) {
-              b.className = 'pl' + (c.place === p ? ' on' : '');
+              b.className = 'pl' + (c.place === p ? ' on' : flat.some(x => x.place === p) ? ' used' : '');
             }
           }
         }
@@ -846,9 +487,10 @@ function updateUI() {
 function gradeRow(c){
   const row=el('div','row grow');
   row.setAttribute('data-entry-id', c.entry_id);
-  row.innerHTML='<span class="bib">'+c.number+'</span><span class="nm">'+escapeHtml(c.name)+'</span>';
+  row.innerHTML='<span class="bib bib-paper">'+c.number+'</span>';
   const wrap=el('div','places');
   const max = view.gradingScaleMax || 3;
+  wrap.style.setProperty('--n', max); wrap.style.setProperty('--per-row', max);
   for(let s=1;s<=max;s++){
     const b=el('button','pl'+(c.grade_score===s?' on':''));b.textContent=s;
     b.setAttribute('data-score', s);
@@ -871,8 +513,9 @@ function gradeRow(c){
 function finalRow(c){
   const row=el('div','row');
   row.setAttribute('data-entry-id', c.entry_id);
-  row.innerHTML='<span class="bib">'+c.number+'</span><span class="nm">'+escapeHtml(c.name)+'</span>';
+  row.innerHTML='<span class="bib bib-paper">'+c.number+'</span>';
   const wrap=el('div','places');
+  wrap.style.setProperty('--n', view.numCouples); wrap.style.setProperty('--per-row', view.numCouples <= 6 ? view.numCouples : 4);
   for(let p=1;p<=view.numCouples;p++){
     const b=el('button','pl'+(c.place===p?' on':''));b.textContent=p;
     b.setAttribute('data-place', p);
@@ -912,7 +555,7 @@ function finalRow(c){
 
 function interTile(c) {
   const tile = document.createElement('div');
-  tile.className = 'tile' + (c.cross ? ' on' : '');
+  tile.className = 'tile bib-paper' + (c.cross ? ' on' : '');
   tile.setAttribute('data-entry-id', c.entry_id);
   if (view.confirmed) tile.style.pointerEvents = 'none';
 
@@ -921,9 +564,6 @@ function interTile(c) {
   num.className = 'tile-num';
   num.textContent = c.number;
   tile.appendChild(num);
-  const who = el('div', 'nm');
-  who.textContent = c.name;
-  tile.appendChild(who);
 
   // Priority dots
   const dotsWrap = document.createElement('div');
@@ -1003,7 +643,7 @@ function componentCard(c) {
   const sum = hasScores ? (c.score_tq + c.score_mm + c.score_ps + c.score_cp) : 0;
   
   const header = el('div', 'comp-header');
-  header.innerHTML = `<span class="comp-bib">${c.number}</span><span class="nm">${escapeHtml(c.name)}</span>` +
+  header.innerHTML = `<span class="bib bib-paper">${c.number}</span>` +
     `<span class="comp-total">${hasScores ? sum.toFixed(2) : '—'}</span>`;
   card.appendChild(header);
   
@@ -1093,6 +733,7 @@ function updateChecksum(){
   const flat=Object.values(view.heats).flat();
   const cs=document.getElementById('cs'); const btn=document.getElementById('confirm');
   if (!btn) return;
+  btn.classList.toggle('done', !!view.signed);
   let valid,label;
   if(view.isGrading){
     const scored=flat.filter(c=>c.grade_score!=null).length;
@@ -1127,24 +768,14 @@ function updateChecksum(){
 
   if(view.confirmed){ 
     btn.disabled=true; btn.textContent='✓ ' + t('confirmed_status');
-    btn.style.background = 'var(--ok)';
-    btn.style.boxShadow = '0 4px 12px rgba(62,200,150,0.1)';
-    btn.style.color = '#000';
     if(view.signed){ 
       btn.textContent='✓ ' + t('signed_status'); btn.disabled=true;
-      btn.style.background='var(--ok)'; btn.style.boxShadow='0 4px 12px rgba(62,200,150,0.25)';
-      btn.style.color = '#000';
       btn.onclick=null;
     } else { 
       btn.disabled=false; btn.textContent=t('sign_btn'); btn.onclick=openSignModal;
-      btn.style.background='var(--ok)'; btn.style.boxShadow='0 4px 12px rgba(62,200,150,0.25)';
-      btn.style.color = '#000';
     }
   } else { 
     btn.disabled=!valid; btn.textContent=t('st_j_confirm'); btn.onclick=confirmDance; 
-    btn.style.background = valid ? 'var(--ok)' : 'var(--surface-active)'; 
-    btn.style.boxShadow = valid ? '0 4px 12px rgba(62,200,150,0.25)' : 'none';
-    btn.style.color = valid ? '#000' : 'var(--muted)';
   }
 }
 
@@ -1197,7 +828,7 @@ function openSignModal() {
   sigCtx.lineWidth = 2.5;
   sigCtx.lineCap = 'round';
   sigCtx.lineJoin = 'round';
-  sigCtx.strokeStyle = '#ece9f0';
+  sigCtx.strokeStyle = '#ffffff';
   sigHasStrokes = false;
   clearSignature();
   attachSigEvents(canvas);
@@ -1250,7 +881,7 @@ async function submitSignature() {
   if (!sigHasStrokes) {
     document.getElementById('sigHint').style.opacity = '1';
     document.getElementById('sigHint').textContent = t('please_sign_first_err');
-    document.getElementById('sigHint').style.color = '#ff7070';
+    document.getElementById('sigHint').style.color = 'var(--danger)';
     return;
   }
   const canvas = document.getElementById('sigCanvas');
@@ -1326,7 +957,7 @@ async function boot() {
     try {
       const { official } = await api('/api/me');
       const comp = await api('/api/competition');
-      document.getElementById('title').textContent = comp ? comp.name : 'Telemark';
+      document.getElementById('title').textContent = competitionName = comp ? comp.name : 'Telemark';
       setJudge(official);
       return;
     } catch (e) {

@@ -23,9 +23,9 @@ style.textContent = `
   border-left: 4px solid var(--accent, #646cff);
   padding: 14px 20px;
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.2);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   white-space: pre-line;
   min-width: 280px;
   max-width: 400px;
@@ -52,8 +52,7 @@ style.textContent = `
 #tm-modal-overlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0,0,0,0.7);
-  backdrop-filter: blur(4px);
+  background: rgba(16,27,59,.6);
   z-index: 100000;
   display: flex;
   align-items: center;
@@ -64,13 +63,13 @@ style.textContent = `
 
 /* Modal Box */
 .tm-modal {
-  background: var(--bg, #0f0f0f);
+  background: var(--surface, #fff);
   border: 1px solid var(--line, rgba(255,255,255,0.1));
   border-radius: 16px;
   padding: 24px;
   width: 90%;
   max-width: 400px;
-  box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+  box-shadow: 0 16px 40px rgba(16,27,59,.3);
   transform: scale(0.95) translateY(10px);
   transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   text-align: center;
@@ -97,7 +96,7 @@ style.textContent = `
 .tm-modal-btn {
   padding: 10px 20px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   border: none;
@@ -106,16 +105,16 @@ style.textContent = `
 }
 
 .tm-modal-btn.cancel {
-  background: rgba(255,255,255,0.1);
+  background: var(--surface-active);
   color: var(--ink, #fff);
 }
 
 .tm-modal-btn.cancel:hover {
-  background: rgba(255,255,255,0.15);
+  background: var(--line);
 }
 
 .tm-modal-btn.confirm {
-  background: var(--accent, #646cff);
+  background: #2446b8;
   color: #fff;
 }
 

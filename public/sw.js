@@ -1,10 +1,22 @@
-const CACHE_NAME = 'telemark-v4';
+const CACHE_NAME = 'telemark-v5';
 const ASSETS = [
   '/',
   '/judge.html',
   '/studio.html',
   '/studio.js',
   '/studio.css',
+  '/theme.css',
+  '/judge.css',
+  '/fonts/number-800.woff2',
+  '/fonts/firago-latin-400-normal.woff2',
+  '/fonts/firago-latin-600-normal.woff2',
+  '/fonts/firago-latin-700-normal.woff2',
+  '/fonts/firago-georgian-400-normal.woff2',
+  '/fonts/firago-georgian-600-normal.woff2',
+  '/fonts/firago-georgian-700-normal.woff2',
+  '/fonts/firago-cyrillic-400-normal.woff2',
+  '/fonts/firago-cyrillic-600-normal.woff2',
+  '/fonts/firago-cyrillic-700-normal.woff2',
   '/studio-i18n.js',
   '/session.js',
   '/ui.js',

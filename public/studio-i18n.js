@@ -340,6 +340,10 @@ Object.assign(translations.ru, {
 window.tf = (key, values) => t(key).replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
 /** Name of a round kind in the page language. */
 window.roundName = (kind) => {
+  kind = { final: 'final', '1/2 final': 'semifinal', '1/4 final': 'quarterfinal' }[String(kind).toLowerCase()] || String(kind);
+  const label = /^1\/(\d+) final$/i.exec(kind);
+  if (label) kind = `r${label[1]}`;
+  if (!t(`st_r_${kind}`) || (t(`st_r_${kind}`) === `st_r_${kind}` && !/^r\d+$/.test(kind))) return kind;
   const small = /^r(\d+)$/.exec(kind);
   return small ? `1/${small[1]} ${t('st_r_final')}` : t(`st_r_${kind}`);
 };

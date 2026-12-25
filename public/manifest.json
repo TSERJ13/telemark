@@ -4,8 +4,8 @@
   "description": "Run a dance competition: create it, judge it on phones, see the results",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#110e1a",
-  "theme_color": "#110e1a",
+  "background_color": "#101b3b",
+  "theme_color": "#101b3b",
   "icons": [
     {
       "src": "/logo_telemark.png",

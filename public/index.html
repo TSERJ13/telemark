@@ -4,49 +4,41 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Telemark Judging</title>
+<link rel="stylesheet" href="/theme.css" />
 <meta name="description" content="Run a dance competition: create it, judge it on phones, see the results." />
 <link rel="icon" type="image/png" href="/logo_telemark.png" />
 <link rel="apple-touch-icon" href="/logo_telemark.png" />
 <link rel="manifest" href="/manifest.json" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/studio.css" />
 <script src="/ui.js"></script>
 <script src="/i18n.js"></script>
 <script src="/studio-i18n.js"></script>
 <script src="/session.js" data-roles="organizer"></script>
 </head>
-<body>
-<main class="start">
-  <div class="row">
-    <div>
-      <div class="logo">tele<b>mark</b> <span>judging</span></div>
-      <p class="muted" data-i18n="st_tagline"></p>
-    </div>
-    <div data-lang-slot></div>
-  </div>
+<body class="night">
+<main class="start on-night">
+  <div class="row top"><div class="wordmark">telemark <span>judging</span></div><div data-lang-slot></div></div>
 
-  <div id="home">
-    <form class="card" id="judgeForm">
-      <h2 data-i18n="st_judge_title"></h2>
-      <p class="muted" data-i18n="st_judge_hint"></p>
-      <input type="text" class="passcode" id="passcode" placeholder="ABC123-4567" maxlength="16" required
-        autocapitalize="characters" autocomplete="off" spellcheck="false" data-label="st_passcode" />
+  <div id="home" class="doors">
+    <form id="judgeForm">
+      <h1 data-i18n="st_judge_title"></h1>
+      <p data-i18n="st_judge_hint"></p>
+      <input type="text" class="bib-paper passcode-paper" id="passcode" placeholder="ABC123-4567" maxlength="16" required
+        autocapitalize="characters" autocomplete="off" spellcheck="false" />
+      <button class="btn paper big" data-i18n="st_enter"></button>
       <p class="error" role="alert" id="judgeError"></p>
-      <button class="btn judge big" style="margin-top:12px" data-i18n="st_enter"></button>
     </form>
 
-    <section class="card">
+    <section>
       <h2 data-i18n="st_host_title"></h2>
-      <p class="muted" data-i18n="st_host_hint"></p>
-      <button class="btn main big" style="margin-top:16px" id="createBtn" data-i18n="st_create"></button>
-      <button class="btn link" style="width:100%;margin-top:8px" id="loginBtn" data-i18n="st_have_account"></button>
+      <p data-i18n="st_host_hint"></p>
+      <button class="btn outline big" id="createBtn" data-i18n="st_create"></button>
+      <button class="btn link" id="loginBtn" data-i18n="st_have_account"></button>
     </section>
   </div>
 
-  <form class="card" id="accountForm" hidden>
-    <h2 id="formTitle"></h2>
+  <form id="accountForm" hidden>
+    <h1 id="formTitle"></h1>
     <label class="field" id="nameField" style="margin-top:16px"><span data-i18n="your_name"></span>
       <input type="text" id="displayName" autocomplete="name" maxlength="120" /></label>
     <label class="field"><span data-i18n="email"></span>
@@ -54,7 +46,7 @@
     <label class="field"><span data-i18n="password"></span>
       <input type="password" id="password" required /></label>
     <p class="error" role="alert" id="accountError"></p>
-    <button class="btn main big" style="margin-top:20px" id="submitBtn"></button>
+    <button class="btn paper big" style="margin-top:20px" id="submitBtn"></button>
     <button type="button" class="btn link" style="width:100%;margin-top:8px" id="switchBtn"></button>
     <button type="button" class="btn link" style="width:100%" id="backBtn" data-i18n="st_back"></button>
   </form>

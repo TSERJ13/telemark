@@ -3,38 +3,18 @@
 <head>
 <meta charset="utf-8" />
 <title>telemark · Judge Management</title>
+<link rel="stylesheet" href="/theme.css" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="icon" type="image/png" href="/logo_telemark.png" />
 <link rel="apple-touch-icon" href="/logo_telemark.png" />
 <link rel="manifest" href="/manifest.json" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
 <style>
-  :root {
-    --bg: #09080d;
-    --surface: rgba(22, 19, 32, 0.5);
-    --surface2: rgba(30, 26, 44, 0.6);
-    --surface-active: rgba(45, 39, 66, 0.8);
-    --line: rgba(255,255,255,0.06);
-    --accent: #f06a37;
-    --accent-glow: rgba(240, 106, 55, 0.12);
-    --ink: #f5f4f7;
-    --muted: #9590a8;
-    --ok: #3ec896;
-    --ok-bg: rgba(62, 200, 150, 0.1);
-    --warn: #f3b73e;
-    --warn-bg: rgba(243, 183, 62, 0.1);
-    --danger: #ff5c5c;
-    --danger-bg: rgba(255, 92, 92, 0.1);
-    --num: 'JetBrains Mono', ui-monospace, monospace;
-  }
-  * { box-sizing: border-box; }
+    * { box-sizing: border-box; }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--ink);
-    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font);
     font-size: 15px;
     height: 100vh;
     display: flex;
@@ -47,9 +27,9 @@
     align-items: center;
     gap: 16px;
     padding: 16px 24px;
-    background: rgba(9, 8, 13, 0.85);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    background: var(--night);
+    
+    
     border-bottom: 1px solid var(--line);
     flex: 0 0 auto;
     z-index: 10;
@@ -58,7 +38,7 @@
     font-weight: 800;
     font-size: 22px;
     letter-spacing: -0.02em;
-    background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+    background: linear-gradient(#fff, #fff);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }
@@ -71,9 +51,9 @@
   .btn:hover:not(:disabled) { transform: translateY(-1px); }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .btn.primary { background: var(--accent); color: #fff; box-shadow: 0 4px 12px var(--accent-glow); }
-  .btn.primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(240, 106, 55, 0.25); }
-  .btn.danger { background: var(--danger); color: #fff; box-shadow: 0 4px 12px rgba(255,92,92,0.15); }
-  .btn.danger:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(255,92,92,0.3); }
+  .btn.primary:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(36, 70, 184, 0.25); }
+  .btn.danger { background: var(--danger); color: #fff; box-shadow: 0 4px 12px rgba(179, 38, 30, 0.15); }
+  .btn.danger:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(179, 38, 30, 0.3); }
   .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
   .btn.ghost:hover { background: var(--surface-active); }
 
@@ -113,7 +93,7 @@
   }
   
   .left-pane {
-    background: rgba(19, 17, 26, 0.4);
+    background: var(--surface);
     border-right: 1px solid var(--line);
     padding: 24px;
     display: flex;
@@ -134,16 +114,16 @@
   .sub { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
   
   .add-box {
-    background: rgba(19, 17, 26, 0.6);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
+    background: var(--surface);
+    
+    
     border: 1px solid var(--line);
     border-radius: 16px;
     padding: 20px;
     display: flex;
     flex-direction: column;
     gap: 14px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    box-shadow: 0 8px 32px rgba(16, 27, 59, 0.14);
   }
   .add-box input, .edit-box input, .edit-box select {
     width: 100%;
@@ -167,7 +147,7 @@
     cursor: pointer;
   }
   .edit-box select option {
-    background: #111;
+    background: #fff;
     color: #fff;
   }
 
@@ -190,7 +170,7 @@
     transition: all 0.2s ease;
   }
   .list-card:hover {
-    border-color: rgba(255, 255, 255, 0.12);
+    border-color: rgba(16, 27, 59, 0.12);
     background: var(--surface2);
   }
   .list-card.active {
@@ -214,7 +194,7 @@
   }
   .list-card.active .card-icon {
     background: var(--accent-glow);
-    border-color: rgba(240,106,55,0.3);
+    border-color: rgba(36, 70, 184, 0.3);
     color: var(--accent);
   }
   .card-main {
@@ -228,7 +208,7 @@
     font-size: 14px;
   }
   .card-subtitle {
-    font-size: 11px;
+    font-size:13px;
     color: var(--muted);
   }
   .card-badge {
@@ -237,7 +217,7 @@
     font-weight: 700;
     color: var(--warn);
     background: var(--warn-bg);
-    border: 1px solid rgba(243,183,62,0.15);
+    border: 1px solid rgba(141, 90, 0, 0.15);
     padding: 4px 8px;
     border-radius: 8px;
   }
@@ -274,19 +254,19 @@
     transition: all 0.2s ease;
   }
   .switch-row:hover {
-    border-color: rgba(255,255,255,0.12);
+    border-color: rgba(16, 27, 59, 0.12);
     background: var(--surface2);
   }
   .switch-row.active {
-    border-color: rgba(62, 200, 150, 0.25);
-    background: rgba(62, 200, 150, 0.02);
+    border-color: rgba(11, 122, 78, 0.25);
+    background: rgba(11, 122, 78, 0.02);
   }
   .switch-label {
     font-weight: 600;
     font-size: 14px;
   }
   .switch-label span {
-    font-size: 12px;
+    font-size:13px;
     color: var(--muted);
     margin-left: 8px;
   }
@@ -347,7 +327,7 @@
     gap: 6px;
   }
   .form-group input, .form-group select {
-    background: rgba(255,255,255,0.05);
+    background: rgba(16, 27, 59, 0.05);
     border: 1px solid var(--line);
     color: var(--ink);
     padding: 10px 12px;
@@ -355,13 +335,13 @@
     font: inherit;
     font-size: 14px;
   }
-  .form-group select option { background: #111; }
+  .form-group select option { background: #fff; }
   .form-group.full {
     grid-column: span 2;
   }
   .form-group label {
-    font-size: 11px;
-    text-transform: uppercase;
+    font-size:13px;
+    
     letter-spacing: 1px;
     color: var(--muted);
     font-weight: 700;
@@ -370,7 +350,7 @@
   /* Random panel drawer styling */
   .random-toolbar {
     background: var(--accent-glow);
-    border: 1px solid rgba(240,106,55,0.2);
+    border: 1px solid rgba(36, 70, 184, 0.2);
     border-radius: 16px;
     padding: 16px 20px;
     margin-bottom: 24px;
@@ -394,11 +374,11 @@
   }
   .random-btns button {
     background: var(--surface2);
-    border: 1px solid rgba(255,255,255,0.06);
+    border: 1px solid rgba(16, 27, 59, 0.06);
     color: var(--ink);
     padding: 6px 12px;
     border-radius: 8px;
-    font-size: 12px;
+    font-size:13px;
     font-weight: 700;
     cursor: pointer;
     transition: all 0.2s;
@@ -424,7 +404,7 @@
   </div>
   <span class="sp"></span>
   <span id="compname" style="color:var(--muted);font-size:13px;margin-right:15px;font-weight:700"></span>
-  <a href="/scrutineer.html" class="btn ghost" style="padding:6px 12px;font-size:12px;border-radius:6px;height:29px;display:flex;align-items:center;gap:6px">
+  <a href="/scrutineer.html" class="btn ghost" style="padding:6px 12px;font-size:13px;border-radius:6px;height:29px;display:flex;align-items:center;gap:6px">
     ◀ უკან
   </a>
   <span class="dot" id="conn"></span>
@@ -613,20 +593,20 @@ function renderDetails() {
     
     const getCatColor = (name) => {
       const n = name.toLowerCase();
-      if (n.includes('juvenile') || n.includes('ბავშვ')) return { bg: 'rgba(76, 175, 80, 0.15)', border: '#4caf50', text: '#a5d6a7' };
-      if (n.includes('junior') || n.includes('იუნიორ')) return { bg: 'rgba(255, 235, 59, 0.12)', border: '#fbc02d', text: '#ffe082' };
-      if (n.includes('youth') || n.includes('ახალგაზრდ')) return { bg: 'rgba(255, 152, 0, 0.12)', border: '#f57c00', text: '#ffcc80' };
-      if (n.includes('under 21') || n.includes('21-მდე') || n.includes('u21') || n.includes('u-21')) return { bg: 'rgba(244, 67, 54, 0.12)', border: '#e53935', text: '#ef9a9a' };
-      if (n.includes('adult') || n.includes('დიდებ') || n.includes('seniors') || n.includes('senior') || n.includes('სენიორ')) return { bg: 'rgba(33, 150, 243, 0.15)', border: '#1e88e5', text: '#90caf9' };
-      if (n.includes('pro-am') || n.includes('proam') || n.includes('პრო-ამ')) return { bg: 'rgba(156, 39, 176, 0.12)', border: '#8e24aa', text: '#ce93d8' };
-      return { bg: '#09080d', border: 'var(--line)', text: 'var(--ink)' };
+      if (n.includes('juvenile') || n.includes('ბავშვ')) return { bg: 'rgba(11, 122, 78, 0.15)', border: '#4caf50', text: '#0b7a4e' };
+      if (n.includes('junior') || n.includes('იუნიორ')) return { bg: 'rgba(141, 90, 0, 0.12)', border: '#fbc02d', text: '#7a5600' };
+      if (n.includes('youth') || n.includes('ახალგაზრდ')) return { bg: 'rgba(141, 90, 0, 0.12)', border: '#f57c00', text: '#a04a00' };
+      if (n.includes('under 21') || n.includes('21-მდე') || n.includes('u21') || n.includes('u-21')) return { bg: 'rgba(179, 38, 30, 0.12)', border: '#e53935', text: '#b3261e' };
+      if (n.includes('adult') || n.includes('დიდებ') || n.includes('seniors') || n.includes('senior') || n.includes('სენიორ')) return { bg: 'rgba(36, 70, 184, 0.15)', border: '#1e88e5', text: '#1b5fae' };
+      if (n.includes('pro-am') || n.includes('proam') || n.includes('პრო-ამ')) return { bg: 'rgba(156, 39, 176, 0.12)', border: '#8e24aa', text: '#7b1f96' };
+      return { bg: '#fff', border: 'var(--line)', text: 'var(--ink)' };
     };
     
     let headersHtml = activeJudges.map(j => `
       <th style="padding:12px 8px; border:1px solid var(--line); text-align:center; min-width:90px;" title="${escapeHtml(j.full_name)}">
         <div style="font-weight:800; color:var(--accent); font-family:var(--num); font-size:15px; margin-bottom:2px;">${j.judge_letter || '?'}</div>
-        <div style="font-size:12px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px;">${escapeHtml(j.full_name.split(' ')[0])}</div>
-        <div style="font-size:11px; color:var(--warn); font-family:var(--num); font-weight:700; margin-top:2px; background:var(--warn-bg); border-radius:4px; padding:1px 4px; display:inline-block;">${j.pin || '----'}</div>
+        <div style="font-size:13px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:110px;">${escapeHtml(j.full_name.split(' ')[0])}</div>
+        <div style="font-size:13px; color:var(--warn); font-family:var(--num); font-weight:700; margin-top:2px; background:var(--warn-bg); border-radius:4px; padding:1px 4px; display:inline-block;">${j.pin || '----'}</div>
       </th>
     `).join('');
 
@@ -637,7 +617,7 @@ function renderDetails() {
       let cellsHtml = activeJudges.map(j => {
         const isAssigned = assignedIds.includes(j.id);
         return `
-          <td style="text-align:center; padding:8px; border:1px solid var(--line); background:${isAssigned ? 'rgba(62,200,150,0.03)' : 'transparent'}">
+          <td style="text-align:center; padding:8px; border:1px solid var(--line); background:${isAssigned ? 'rgba(11, 122, 78, 0.03)' : 'transparent'}">
             <input type="checkbox" ${isAssigned ? 'checked' : ''} 
               onchange="toggleGridAssignment(${c.id}, ${j.id}, this)" 
               style="width:22px; height:22px; cursor:pointer; accent-color:var(--ok);" />
@@ -646,10 +626,10 @@ function renderDetails() {
       }).join('');
 
       return `
-        <tr style="border-bottom:1px solid var(--line); transition: background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
-          <td style="padding:12px 16px; text-align:left; font-weight:600; border:1px solid var(--line); position:sticky; left:0; background:${color.bg}; border-left:4px solid ${color.border}; z-index:5; box-shadow: 2px 0 5px rgba(0,0,0,0.3);">
+        <tr style="border-bottom:1px solid var(--line); transition: background 0.15s;" onmouseover="this.style.background='rgba(16, 27, 59, 0.02)'" onmouseout="this.style.background=''">
+          <td style="padding:12px 16px; text-align:left; font-weight:600; border:1px solid var(--line); position:sticky; left:0; background:${color.bg}; border-left:4px solid ${color.border}; z-index:5; box-shadow: 2px 0 5px rgba(16, 27, 59, 0.10);">
             <div style="font-size:14px; color:${color.text}; font-weight:700">${escapeHtml(c.name)}</div>
-            <div style="font-size:11px; color:var(--muted); font-weight:500; margin-top:2px;">${c.entry_count} წყვილი</div>
+            <div style="font-size:13px; color:var(--muted); font-weight:500; margin-top:2px;">${c.entry_count} წყვილი</div>
           </td>
           ${cellsHtml}
         </tr>
@@ -662,11 +642,11 @@ function renderDetails() {
 
       <!-- Action buttons for printing -->
       <div style="display:flex; gap:12px; margin-bottom:24px;">
-        <a href="/print/judges-summary" target="_blank" class="btn ghost" style="padding:10px 16px; font-size:13px; font-weight:700; border-color:rgba(255,255,255,0.15); color:var(--ink); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+        <a href="/print/judges-summary" target="_blank" class="btn ghost" style="padding:10px 16px; font-size:13px; font-weight:700; border-color:rgba(16, 27, 59, 0.15); color:var(--ink); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           📋 ბეჭდვა ერთად (PIN და კატეგორიები)
         </a>
-        <a href="/print/judges-slips" target="_blank" class="btn ghost" style="padding:10px 16px; font-size:13px; font-weight:700; border-color:rgba(255,255,255,0.15); color:var(--ink); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+        <a href="/print/judges-slips" target="_blank" class="btn ghost" style="padding:10px 16px; font-size:13px; font-weight:700; border-color:rgba(16, 27, 59, 0.15); color:var(--ink); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           ✂️ ბეჭდვა ცალ-ცალკე (ბარათები)
         </a>
@@ -683,11 +663,11 @@ function renderDetails() {
         <button class="btn primary" id="gridJudgeAddBtn" onclick="addJudgeFromGrid()" style="padding:10px 16px; font-weight:700; white-space:nowrap;">+ მსაჯის დამატება</button>
       </div>
 
-      <div style="width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:16px; background:rgba(19, 17, 26, 0.4); box-shadow:0 8px 32px rgba(0,0,0,0.3);">
+      <div style="width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:0 8px 32px rgba(16, 27, 59, 0.10);">
         <table style="width:100%; border-collapse:collapse; font-size:13px; border-style: hidden;">
           <thead>
             <tr style="background:var(--surface2);">
-              <th style="text-align:left; padding:16px; border:1px solid var(--line); position:sticky; left:0; background:#1e1a2c; z-index:6; min-width:200px; box-shadow: 2px 0 5px rgba(0,0,0,0.3);">კატეგორია</th>
+              <th style="text-align:left; padding:16px; border:1px solid var(--line); position:sticky; left:0; background:var(--surface2); z-index:6; min-width:200px; box-shadow: 2px 0 5px rgba(16, 27, 59, 0.10);">კატეგორია</th>
               ${headersHtml}
             </tr>
           </thead>
@@ -830,7 +810,7 @@ function renderDetails() {
       <!-- Random Panel Select Toolbar -->
       <div class="random-toolbar">
         <div class="random-toolbar-title">🎲 მსაჯთა პანელის ავტომატური შერჩევა (რანდომულად)</div>
-        <div style="font-size:12px; color:var(--muted)">აირჩიეთ მსაჯების რაოდენობა არსებული პანელიდან</div>
+        <div style="font-size:13px; color:var(--muted)">აირჩიეთ მსაჯების რაოდენობა არსებული პანელიდან</div>
         <div class="random-btns">
           <button onclick="assignRandomJudges(${cat.id}, 5)">5 მსაჯი</button>
           <button onclick="assignRandomJudges(${cat.id}, 7)">7 მსაჯი</button>
@@ -913,7 +893,7 @@ async function toggleGridAssignment(catId, judgeId, cb) {
     // Highlight cells dynamically
     const cell = cb.closest('td');
     if (cell) {
-      cell.style.background = cb.checked ? 'rgba(62,200,150,0.03)' : 'transparent';
+      cell.style.background = cb.checked ? 'rgba(11, 122, 78, 0.03)' : 'transparent';
     }
   } catch (err) {
     cb.checked = !cb.checked;
@@ -1056,7 +1036,7 @@ async function checkConflicts(catId) {
     const { conflicts } = await api(`/api/categories/${catId}/judge-conflicts`);
     if (conflicts && conflicts.length > 0) {
       const box = document.createElement('div');
-      box.style.cssText = 'background:var(--danger-bg); border:1px solid rgba(255,92,92,0.25); color:var(--danger); border-radius:12px; padding:16px; font-size:13px; display:flex; flex-direction:column; gap:10px;';
+      box.style.cssText = 'background:var(--danger-bg); border:1px solid rgba(179, 38, 30, 0.25); color:var(--danger); border-radius:12px; padding:16px; font-size:13px; display:flex; flex-direction:column; gap:10px;';
       
       let html = '<div style="font-weight:700; font-size:14px; display:flex; align-items:center; gap:6px"><span>⚠️</span> ინტერესთა კონფლიქტი:</div>';
       conflicts.forEach(c => {

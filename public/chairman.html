@@ -4,40 +4,28 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Telemark · Chairman</title>
+<link rel="stylesheet" href="/theme.css" />
 <link rel="icon" type="image/png" href="/logo_telemark.png"/>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet"/>
 <style>
-:root {
-  --bg:#09080d; --surface:rgba(19,17,26,.75); --surface2:rgba(28,25,38,.9);
-  --ink:#ece9f0; --muted:#8d899a; --line:rgba(255,255,255,.08);
-  --accent:#00e5ff; --glow:rgba(0,229,255,.15);
-  --ok:#00e676; --ok-bg:rgba(0,230,118,.1);
-  --warn:#ffd600; --warn-bg:rgba(255,214,0,.1);
-  --danger:#ff5252; --danger-bg:rgba(255,82,82,.1);
-  --blue:#4da6ff; --blue-bg:rgba(77,166,255,.12);
-  --num:'JetBrains Mono',ui-monospace,monospace;
-}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--ink);font-family:'Outfit',-apple-system,sans-serif;font-size:15px;min-height:100vh}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;min-height:100vh}
 
 /* ── header ── */
 header{display:flex;align-items:center;gap:14px;padding:10px 20px;
-       background:rgba(19, 17, 26, 0.8);backdrop-filter:blur(20px);
+       background:var(--night);
        border-bottom:1px solid var(--line);position:sticky;top:0;z-index:100}
 .logo {
   font-weight: 800;
   font-size: 22px;
   letter-spacing: -0.02em;
-  background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+  background: linear-gradient(#fff, #fff);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   cursor: pointer;
 }
 .logo b { color: var(--accent); }
 .sp{flex:1}
-.chip{font-size:12px;font-weight:600;padding:4px 10px;border-radius:20px;border:1px solid;cursor:pointer;transition:.2s}
+.chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:20px;border:1px solid;cursor:pointer;transition:.2s}
 .chip-ok{border-color:var(--ok);color:var(--ok);background:var(--ok-bg)}
 .chip-danger{border-color:var(--danger);color:var(--danger);background:var(--danger-bg)}
 .chip-muted{border-color:var(--line);color:var(--muted)}
@@ -46,7 +34,7 @@ header{display:flex;align-items:center;gap:14px;padding:10px 20px;
 .top-nav {
   display: flex;
   gap: 6px;
-  background: rgba(0, 0, 0, 0.25);
+  background: rgba(16, 27, 59, 0.09);
   padding: 4px;
   border-radius: 10px;
   border: 1px solid var(--line);
@@ -68,13 +56,13 @@ header{display:flex;align-items:center;gap:14px;padding:10px 20px;
 }
 .nav-btn:hover {
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(16, 27, 59, 0.03);
 }
 .nav-btn.active {
   color: #fff;
   background: var(--glow);
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  box-shadow: 0 0 12px rgba(0, 229, 255, 0.1);
+  border: 1px solid rgba(36, 70, 184, 0.25);
+  box-shadow: 0 0 12px rgba(36, 70, 184, 0.1);
 }
 
 /* ── main layout ── */
@@ -82,16 +70,16 @@ main{padding:20px;max-width:1100px;margin:0 auto}
 
 /* ── cards ── */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;
-      padding:18px 20px;margin-bottom:14px;backdrop-filter:blur(10px)}
+      padding:18px 20px;margin-bottom:14px;}
 .card-title{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.06em;
-            text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+            margin-bottom:14px;display:flex;align-items:center;gap:8px}
 .card-title::before{content:'';display:block;width:3px;height:14px;
                     background:var(--accent);border-radius:2px}
 
 /* ── section group ── */
 .section-header{font-size:18px;font-weight:700;margin:24px 0 12px;
                 display:flex;align-items:center;gap:10px}
-.badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:10px;
+.badge{font-size:13px;font-weight:700;padding:3px 9px;border-radius:10px;
        background:var(--surface2);border:1px solid var(--line)}
 .badge-ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
 .badge-warn{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
@@ -101,13 +89,13 @@ main{padding:20px;max-width:1100px;margin:0 auto}
 .cat-row{display:flex;align-items:center;gap:10px;padding:12px 14px;
          border-bottom:1px solid var(--line);transition:.15s;flex-wrap:wrap}
 .cat-row:last-child{border-bottom:none}
-.cat-row:hover{background:rgba(255,255,255,.02)}
+.cat-row:hover{background:rgba(16, 27, 59, 0.02)}
 .cat-row.confirmed{border-left:3px solid var(--ok)}
-.bib{width:38px;height:38px;border-radius:8px;background:rgba(240,106,55,.12);
-     border:1px solid rgba(240,106,55,.25);display:flex;align-items:center;justify-content:center;
+.bib{width:38px;height:38px;border-radius:8px;background:rgba(36, 70, 184, 0.12);
+     border:1px solid rgba(36, 70, 184, 0.25);display:flex;align-items:center;justify-content:center;
      font-family:var(--num);font-weight:700;font-size:13px;color:var(--accent);flex-shrink:0}
 .cat-name{font-weight:600;font-size:14px;flex:1;min-width:160px}
-.cat-meta{font-size:12px;color:var(--muted)}
+.cat-meta{font-size:13px;color:var(--muted)}
 .cat-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
 /* ── select ── */
@@ -120,13 +108,13 @@ select:focus{outline:none;border-color:var(--accent)}
      font-weight:600;font-size:13px;cursor:pointer;border:none;transition:.2s;font-family:inherit}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .btn-primary{background:var(--accent);color:#fff}
-.btn-primary:hover:not(:disabled){background:#d95a2b}
+.btn-primary:hover:not(:disabled){background:#1b3796}
 .btn-ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok)}
-.btn-ok:hover:not(:disabled){background:rgba(62,200,150,.2)}
+.btn-ok:hover:not(:disabled){background:rgba(11, 122, 78, 0.2)}
 .btn-danger{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger)}
-.btn-danger:hover:not(:disabled){background:rgba(255,82,82,.2)}
+.btn-danger:hover:not(:disabled){background:rgba(179, 38, 30, 0.2)}
 .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
-.btn-ghost:hover:not(:disabled){color:var(--ink);border-color:rgba(255,255,255,.2)}
+.btn-ghost:hover:not(:disabled){color:var(--ink);border-color:rgba(16, 27, 59, 0.2)}
 .btn-blue{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue)}
 
 /* ── live monitor ── */
@@ -135,44 +123,44 @@ select:focus{outline:none;border-color:var(--accent)}
             background:var(--surface2);text-align:center;transition:.3s}
 .judge-cell.outlier{border-color:var(--danger);background:var(--danger-bg);animation:pulse 2s infinite}
 .judge-letter{font-size:24px;font-weight:800;font-family:var(--num);color:var(--accent)}
-.judge-name{font-size:11px;color:var(--muted);margin-top:2px}
-.judge-dev{font-size:12px;font-weight:700;color:var(--danger);margin-top:4px}
-@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,82,82,.3)}50%{box-shadow:0 0 0 6px rgba(255,82,82,0)}}
+.judge-name{font-size:13px;color:var(--muted);margin-top:2px}
+.judge-dev{font-size:13px;font-weight:700;color:var(--danger);margin-top:4px}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(179, 38, 30, 0.3)}50%{box-shadow:0 0 0 6px rgba(179, 38, 30, 0)}}
 
 /* ── live marks table ── */
-.marks-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
-.marks-table th{background:rgba(255,255,255,.05);padding:6px 10px;text-align:left;
-                font-size:11px;color:var(--muted);letter-spacing:.05em}
+.marks-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+.marks-table th{background:rgba(16, 27, 59, 0.05);padding:6px 10px;text-align:left;
+                font-size:13px;color:var(--muted);letter-spacing:.05em}
 .marks-table td{padding:7px 10px;border-bottom:1px solid var(--line);
                 font-family:var(--num);text-align:center}
-.marks-table td.name{text-align:left;font-family:inherit;font-size:12px}
+.marks-table td.name{text-align:left;font-family:inherit;font-size:13px}
 .mark-hi{color:var(--ok);font-weight:700}
 .mark-lo{color:var(--danger);font-weight:700}
 
 /* ── auth overlay ── */
-#auth-overlay{position:fixed;inset:0;background:rgba(9,8,13,.95);
-              display:flex;align-items:center;justify-content:center;z-index:999;backdrop-filter:blur(8px)}
+#auth-overlay{position:fixed;inset:0;background:rgba(16, 27, 59, 0.6);
+              display:flex;align-items:center;justify-content:center;z-index:999;}
 .auth-card{background:var(--surface2);border:1px solid var(--line);border-radius:20px;
-           padding:36px;width:360px;box-shadow:0 24px 64px rgba(0,0,0,.5)}
+           padding:36px;width:360px;box-shadow:0 24px 64px rgba(16, 27, 59, 0.17)}
 .auth-title{font-size:22px;font-weight:800;margin-bottom:6px}
 .auth-sub{font-size:13px;color:var(--muted);margin-bottom:24px}
-input[type=password],input[type=text]{width:100%;background:rgba(255,255,255,.05);
+input[type=password],input[type=text]{width:100%;background:rgba(16, 27, 59, 0.05);
   border:1px solid var(--line);color:var(--ink);padding:12px 14px;border-radius:10px;
   font-size:15px;font-family:var(--num);letter-spacing:.15em;margin-bottom:12px}
 input:focus{outline:none;border-color:var(--accent)}
 .err{color:var(--danger);font-size:13px;margin-bottom:10px;min-height:18px}
 
 /* ── PIN numpad ── */
-.pin-display{width:100%;height:52px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.1);border-radius:12px;font-family:var(--num);font-size:28px;font-weight:800;text-align:center;letter-spacing:14px;color:var(--ink);caret-color:transparent;outline:none}
+.pin-display{width:100%;height:52px;background:rgba(16, 27, 59, 0.07);border:1px solid rgba(16, 27, 59, 0.1);border-radius:12px;font-family:var(--num);font-size:28px;font-weight:800;text-align:center;letter-spacing:14px;color:var(--ink);caret-color:transparent;outline:none}
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;margin-bottom:16px}
 .numpad-btn{height:58px;border-radius:14px;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-size:20px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .15s,transform .1s}
 .numpad-btn:active{transform:scale(.94);background:var(--surface2)}
 
 /* ── DASHBOARD (app) ── */
 .card{background:var(--surface2);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:16px}
-.card-header{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(0,0,0,0.1)}
+.card-header{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);background:rgba(16, 27, 59, 0.03)}
 .card-icon{font-size:16px}
-.card-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.card-title{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
 .card-body{padding:14px 16px}
 
 .judges-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
@@ -180,17 +168,17 @@ input:focus{outline:none;border-color:var(--accent)}
 .judge-chip.online{border-color:var(--ok)}
 .judge-chip.offline{opacity:.55}
 .judge-chip .judge-letter{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:var(--num);font-size:13px;font-weight:800;background:var(--accent);color:#fff;flex-shrink:0}
-.judge-chip.online .judge-letter{background:var(--ok);color:#000}
-.judge-chip.offline .judge-letter{background:rgba(255,255,255,.08)}
+.judge-chip.online .judge-letter{background:var(--ok);color:#fff}
+.judge-chip.offline .judge-letter{background:rgba(16, 27, 59, 0.08)}
 .judge-chip .judge-info{min-width:0}
-.judge-chip .judge-name{font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
-.judge-chip .judge-status{font-size:10px;color:var(--muted)}
+.judge-chip .judge-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.judge-chip .judge-status{font-size:13px;color:var(--muted)}
 .judge-chip.online .judge-status{color:var(--ok)}
 
 .cat-stats{display:flex;gap:10px;margin-bottom:14px}
 .stat-box{flex:1;background:var(--bg);border-radius:12px;padding:12px;text-align:center;border:1px solid var(--line)}
 .stat-num{font-size:28px;font-weight:800;font-family:var(--num);color:var(--ink)}
-.stat-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+.stat-lbl{font-size:13px;color:var(--muted);letter-spacing:.05em;margin-top:2px}
 
 .numbers-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
 .num-chip{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 6px;text-align:center;font-family:var(--num);font-size:16px;font-weight:800;color:var(--ink)}
@@ -198,12 +186,12 @@ input:focus{outline:none;border-color:var(--accent)}
 .next-cat-name{font-size:16px;font-weight:700;margin-bottom:12px;color:var(--ink)}
 .judge-row-list{display:flex;flex-direction:column;gap:6px}
 .judge-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
-.judge-row .badge{font-family:var(--num);font-size:12px;font-weight:800;padding:3px 8px;border-radius:6px;min-width:28px;text-align:center}
-.badge-stay{background:rgba(34,211,165,.15);color:var(--ok);border:1px solid rgba(34,211,165,.3)}
-.badge-new{background:rgba(124,58,237,.2);color:#a78bfa;border:1px solid rgba(124,58,237,.35)}
-.section-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:10px 0 6px}
-.call-out-box{background:rgba(243,183,62,.08);border:1px solid rgba(243,183,62,.25);border-radius:12px;padding:12px 14px;margin-top:10px}
-.call-out-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--warn);margin-bottom:6px}
+.judge-row .badge{font-family:var(--num);font-size:13px;font-weight:800;padding:3px 8px;border-radius:6px;min-width:28px;text-align:center}
+.badge-stay{background:rgba(11, 122, 78, 0.15);color:var(--ok);border:1px solid rgba(11, 122, 78, 0.3)}
+.badge-new{background:rgba(36, 70, 184, 0.2);color:var(--accent);border:1px solid rgba(36, 70, 184, 0.35)}
+.section-lbl{font-size:13px;font-weight:700;letter-spacing:.07em;color:var(--muted);margin:10px 0 6px}
+.call-out-box{background:rgba(141, 90, 0, 0.08);border:1px solid rgba(141, 90, 0, 0.25);border-radius:12px;padding:12px 14px;margin-top:10px}
+.call-out-title{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--warn);margin-bottom:6px}
 .call-out-letters{font-size:24px;font-weight:800;font-family:var(--num);color:var(--gold);letter-spacing:4px}
 .waiting{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;gap:12px;text-align:center}
 .pulse-ring{width:48px;height:48px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin 1s linear infinite}
@@ -223,11 +211,11 @@ input:focus{outline:none;border-color:var(--accent)}
 .empty{text-align:center;color:var(--muted);padding:32px;font-size:14px}
 
 /* ── progress bar ── */
-.prog-bar{height:4px;border-radius:2px;background:rgba(255,255,255,.08);margin-top:6px;overflow:hidden}
+.prog-bar{height:4px;border-radius:2px;background:rgba(16, 27, 59, 0.08);margin-top:6px;overflow:hidden}
 .prog-fill{height:100%;border-radius:2px;background:var(--ok);transition:.4s}
 
 /* modal */
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.modal-bg{position:fixed;inset:0;background:rgba(16, 27, 59, 0.70);z-index:500;display:flex;align-items:center;justify-content:center;}
 .modal{background:var(--surface2);border:1px solid var(--line);border-radius:16px;padding:24px;width:460px;max-height:80vh;overflow-y:auto}
 .modal h3{font-size:16px;font-weight:700;margin-bottom:14px}
 </style>
@@ -298,7 +286,7 @@ input:focus{outline:none;border-color:var(--accent)}
   <span class="sp"></span>
   <span id="comp-name" style="font-size:13px;color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:12px;font-weight:700"></span>
   <span id="lock-chip" class="chip chip-muted" onclick="toggleLock()" title="Toggle lock" style="margin-right:12px"></span>
-  <button class="btn btn-ghost" style="font-size:12px" onclick="logout()">Logout</button>
+  <button class="btn btn-ghost" style="font-size:13px" onclick="logout()">Logout</button>
 </header>
 
 <main>
@@ -467,7 +455,7 @@ async function renderDashboard(){
         </div>
         <div class="card-body">
           <div style="font-size:17px;font-weight:700;margin-bottom:12px">${esc(ac.name)}</div>
-          <div style="font-size:12px;color:var(--muted);margin-bottom:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em">${kindLabel}</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:12px;font-weight:600;letter-spacing:.05em">${kindLabel}</div>
           <div class="cat-stats">
             <div class="stat-box">
               <div class="stat-num">${ac.entry_count}</div>
@@ -482,7 +470,7 @@ async function renderDashboard(){
               <div class="stat-lbl">Judges</div>
             </div>
           </div>
-          <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Start Numbers</div>
+          <div style="font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin-bottom:8px">Start Numbers</div>
           <div class="numbers-grid">
             ${ac.entries.map(e => `<div class="num-chip">${e.start_number ?? '—'}</div>`).join('')}
           </div>
@@ -513,7 +501,7 @@ async function renderDashboard(){
               <div class="judge-row">
                 <span class="badge badge-stay">${j.judge_letter || '?'}</span>
                 <span style="font-size:13px;font-weight:600">${esc(j.full_name)}</span>
-                <span style="margin-left:auto;font-size:11px;color:var(--ok)">Staying</span>
+                <span style="margin-left:auto;font-size:13px;color:var(--ok)">Staying</span>
               </div>`).join('')}
           </div>` : ''}
           ${nc.newJudges.length > 0 ? `
@@ -523,7 +511,7 @@ async function renderDashboard(){
               <div class="judge-row">
                 <span class="badge badge-new">${j.judge_letter || '?'}</span>
                 <span style="font-size:13px;font-weight:600">${esc(j.full_name)}</span>
-                <span style="margin-left:auto;font-size:11px;color:#a78bfa">New</span>
+                <span style="margin-left:auto;font-size:13px;color:var(--accent)">New</span>
               </div>`).join('')}
           </div>
           <div class="call-out-box">
@@ -565,7 +553,7 @@ async function renderCategories(){
       html+=`<div class="section-header">
         Session ${sess} ${sessTime?`<span style="font-size:14px;color:var(--muted)">${esc(sessTime)}</span>`:''}
         <span class="badge ${allDone?'badge-ok':'badge-warn'}">${confirmed}/${total} confirmed</span>
-        ${allDone?`<button class="btn btn-ok" style="font-size:12px;padding:5px 12px;display:inline-flex;align-items:center" onclick="generateNumbers(${sess})"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>Generate Numbers</button>`:''}
+        ${allDone?`<button class="btn btn-ok" style="font-size:13px;padding:5px 12px;display:inline-flex;align-items:center" onclick="generateNumbers(${sess})"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;vertical-align:middle"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>Generate Numbers</button>`:''}
       </div>
       <div class="card" style="padding:0">`;
       for(const cat of list){
@@ -585,8 +573,8 @@ function renderCatRow(cat){
   let roundSelectHtml = '';
   if (cat.starting_round_options && cat.starting_round_options.length > 1) {
     roundSelectHtml = `
-      <label style="font-size:12px;color:var(--muted);margin-left:12px">Round 1</label>
-      <select id="frk-${cat.id}" style="background:var(--surface-active);border:1px solid var(--line);color:var(--ink);padding:4px 8px;border-radius:6px;font-size:12px;cursor:pointer;outline:none">
+      <label style="font-size:13px;color:var(--muted);margin-left:12px">Round 1</label>
+      <select id="frk-${cat.id}" style="background:var(--surface-active);border:1px solid var(--line);color:var(--ink);padding:4px 8px;border-radius:6px;font-size:13px;cursor:pointer;outline:none">
         ${cat.starting_round_options.map(o => `<option value="${o.kind}" ${currentKind === o.kind ? 'selected' : ''}>${o.label}</option>`).join('')}
       </select>
     `;
@@ -608,7 +596,7 @@ function renderCatRow(cat){
       ${roundSelectHtml}
       ${cat.chairman_confirmed
         ? `<span class="badge badge-ok">✓ Confirmed</span>
-           <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="unconfirmCat(${cat.id})">Undo</button>`
+           <button class="btn btn-ghost" style="font-size:13px;padding:4px 10px" onclick="unconfirmCat(${cat.id})">Undo</button>`
         : `<button class="btn btn-ok" onclick="confirmCat(${cat.id})">✓ Confirm</button>`
       }
     </div>
@@ -655,20 +643,20 @@ async function renderJudges(){
 
     const getCatColor = (name) => {
       const n = name.toLowerCase();
-      if (n.includes('juvenile') || n.includes('ბავშვ')) return { bg: 'rgba(76, 175, 80, 0.15)', border: '#4caf50', text: '#a5d6a7' };
-      if (n.includes('junior') || n.includes('იუნიორ')) return { bg: 'rgba(255, 235, 59, 0.12)', border: '#fbc02d', text: '#ffe082' };
-      if (n.includes('youth') || n.includes('ახალგაზრდ')) return { bg: 'rgba(255, 152, 0, 0.12)', border: '#f57c00', text: '#ffcc80' };
-      if (n.includes('under 21') || n.includes('21-მდე') || n.includes('u21') || n.includes('u-21')) return { bg: 'rgba(244, 67, 54, 0.12)', border: '#e53935', text: '#ef9a9a' };
-      if (n.includes('adult') || n.includes('დიდებ') || n.includes('seniors') || n.includes('senior') || n.includes('სენიორ')) return { bg: 'rgba(33, 150, 243, 0.15)', border: '#1e88e5', text: '#90caf9' };
-      if (n.includes('pro-am') || n.includes('proam') || n.includes('პრო-ამ')) return { bg: 'rgba(156, 39, 176, 0.12)', border: '#8e24aa', text: '#ce93d8' };
-      return { bg: 'rgba(255, 255, 255, 0.03)', border: 'var(--line)', text: 'var(--ink)' };
+      if (n.includes('juvenile') || n.includes('ბავშვ')) return { bg: 'rgba(11, 122, 78, 0.15)', border: '#4caf50', text: '#0b7a4e' };
+      if (n.includes('junior') || n.includes('იუნიორ')) return { bg: 'rgba(141, 90, 0, 0.12)', border: '#fbc02d', text: '#7a5600' };
+      if (n.includes('youth') || n.includes('ახალგაზრდ')) return { bg: 'rgba(141, 90, 0, 0.12)', border: '#f57c00', text: '#a04a00' };
+      if (n.includes('under 21') || n.includes('21-მდე') || n.includes('u21') || n.includes('u-21')) return { bg: 'rgba(179, 38, 30, 0.12)', border: '#e53935', text: '#b3261e' };
+      if (n.includes('adult') || n.includes('დიდებ') || n.includes('seniors') || n.includes('senior') || n.includes('სენიორ')) return { bg: 'rgba(36, 70, 184, 0.15)', border: '#1e88e5', text: '#1b5fae' };
+      if (n.includes('pro-am') || n.includes('proam') || n.includes('პრო-ამ')) return { bg: 'rgba(156, 39, 176, 0.12)', border: '#8e24aa', text: '#7b1f96' };
+      return { bg: 'rgba(16, 27, 59, 0.03)', border: 'var(--line)', text: 'var(--ink)' };
     };
 
     let headersHtml = activeJudges.map(j => `
       <th style="padding:12px 8px; border:1px solid var(--line); text-align:center; min-width:80px;" title="${esc(j.full_name)}">
         <div style="font-weight:800; color:var(--accent); font-family:var(--num); font-size:15px; margin-bottom:2px;">${esc(j.judge_letter || '?')}</div>
-        <div style="font-size:11px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100px;">${esc(j.full_name.split(' ')[0])}</div>
-        <div style="font-size:10px; color:var(--warn); font-family:var(--num); font-weight:700; margin-top:2px; background:var(--warn-bg); border-radius:4px; padding:1px 4px; display:inline-block;">${esc(j.pin || '----')}</div>
+        <div style="font-size:13px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100px;">${esc(j.full_name.split(' ')[0])}</div>
+        <div style="font-size:13px; color:var(--warn); font-family:var(--num); font-weight:700; margin-top:2px; background:var(--warn-bg); border-radius:4px; padding:1px 4px; display:inline-block;">${esc(j.pin || '----')}</div>
       </th>
     `).join('');
 
@@ -679,7 +667,7 @@ async function renderJudges(){
       let cellsHtml = activeJudges.map(j => {
         const isAssigned = assignedIds.includes(j.id);
         return `
-          <td style="text-align:center; padding:8px; border:1px solid var(--line); background:${isAssigned ? 'rgba(0, 229, 255, 0.05)' : 'transparent'}">
+          <td style="text-align:center; padding:8px; border:1px solid var(--line); background:${isAssigned ? 'rgba(36, 70, 184, 0.05)' : 'transparent'}">
             <input type="checkbox" ${isAssigned ? 'checked' : ''} 
               onchange="toggleChairmanGridAssignment(${c.id}, ${j.id}, this)" 
               style="width:20px; height:20px; cursor:pointer; accent-color:var(--accent);" />
@@ -688,10 +676,10 @@ async function renderJudges(){
       }).join('');
 
       return `
-        <tr style="border-bottom:1px solid var(--line); transition: background 0.15s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background=''">
-          <td style="padding:12px 16px; text-align:left; font-weight:600; border:1px solid var(--line); position:sticky; left:0; background:${color.bg}; border-left:4px solid ${color.border}; z-index:5; box-shadow: 2px 0 5px rgba(0,0,0,0.3);">
+        <tr style="border-bottom:1px solid var(--line); transition: background 0.15s;" onmouseover="this.style.background='rgba(16, 27, 59, 0.02)'" onmouseout="this.style.background=''">
+          <td style="padding:12px 16px; text-align:left; font-weight:600; border:1px solid var(--line); position:sticky; left:0; background:${color.bg}; border-left:4px solid ${color.border}; z-index:5; box-shadow: 2px 0 5px rgba(16, 27, 59, 0.10);">
             <div style="font-size:13.5px; color:${color.text}; font-weight:700">${esc(c.name)}</div>
-            <div style="font-size:11px; color:var(--muted); font-weight:500; margin-top:2px;">${c.entry_count} couples</div>
+            <div style="font-size:13px; color:var(--muted); font-weight:500; margin-top:2px;">${c.entry_count} couples</div>
           </td>
           ${cellsHtml}
         </tr>
@@ -708,13 +696,13 @@ async function renderJudges(){
           <input type="text" id="chJudgeStudio" placeholder="Studio (Optional)"
             onkeydown="if(event.key==='Enter')addJudgeChairman()"
             style="flex:1; min-width:180px; padding:9px 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface2); color:var(--ink); font-size:14px;" />
-          <button class="btn" id="chJudgeAddBtn" onclick="addJudgeChairman()" style="padding:9px 16px; font-weight:700; white-space:nowrap; background:var(--accent); color:#06222a; border:none; border-radius:10px; cursor:pointer;">+ Add Adjudicator</button>
+          <button class="btn" id="chJudgeAddBtn" onclick="addJudgeChairman()" style="padding:9px 16px; font-weight:700; white-space:nowrap; background:var(--accent); color:#fff; border:none; border-radius:10px; cursor:pointer;">+ Add Adjudicator</button>
         </div>
-        <div style="width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:12px; background:rgba(0,0,0,0.2); margin-top:8px;">
+        <div style="width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:12px; background:rgba(16, 27, 59, 0.07); margin-top:8px;">
           <table style="width:100%; border-collapse:collapse; font-size:13px;">
             <thead>
               <tr style="background:var(--surface2);">
-                <th style="text-align:left; padding:16px; border:1px solid var(--line); position:sticky; left:0; background:#1c1926; z-index:6; min-width:200px; box-shadow: 2px 0 5px rgba(0,0,0,0.3);">კატეგორია / Category</th>
+                <th style="text-align:left; padding:16px; border:1px solid var(--line); position:sticky; left:0; background:var(--surface2); z-index:6; min-width:200px; box-shadow: 2px 0 5px rgba(16, 27, 59, 0.10);">კატეგორია / Category</th>
                 ${headersHtml}
               </tr>
             </thead>
@@ -746,7 +734,7 @@ async function toggleChairmanGridAssignment(catId, judgeId, cb) {
     // Highlight cells dynamically
     const cell = cb.closest('td');
     if (cell) {
-      cell.style.background = cb.checked ? 'rgba(0, 229, 255, 0.05)' : 'transparent';
+      cell.style.background = cb.checked ? 'rgba(36, 70, 184, 0.05)' : 'transparent';
     }
     toast('Assignment updated');
   } catch (err) {
@@ -902,16 +890,16 @@ async function renderPrint(){
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
             <div class="bib">${cat.entry_count}</div>
             <div><div style="font-weight:700">${esc(cat.name)}</div>
-            <div style="font-size:12px;color:var(--muted)">${cat.rounds?.length||0} rounds</div></div>
+            <div style="font-size:13px;color:var(--muted)">${cat.rounds?.length||0} rounds</div></div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
-            <a href="/print/couples/${cat.id}" target="_blank" class="btn btn-ghost" style="font-size:12px">Start List</a>
-            <a href="/print/all-rounds/${cat.id}" target="_blank" class="btn btn-ghost" style="font-size:12px">All Rounds</a>`;
+            <a href="/print/couples/${cat.id}" target="_blank" class="btn btn-ghost" style="font-size:13px">Start List</a>
+            <a href="/print/all-rounds/${cat.id}" target="_blank" class="btn btn-ghost" style="font-size:13px">All Rounds</a>`;
         for(const r of cat.rounds||[]){
           html+=`
-            <a href="/print/draw/${r.id}" target="_blank" class="btn btn-ghost" style="font-size:12px">R${r.ordinal} Draw</a>
-            <a href="/print/results-full/${r.id}" target="_blank" class="btn btn-ghost" style="font-size:12px">R${r.ordinal} Results</a>
-            <a href="/print/checksum/${r.id}" target="_blank" class="btn btn-ghost" style="font-size:12px">R${r.ordinal} Checksum</a>`;
+            <a href="/print/draw/${r.id}" target="_blank" class="btn btn-ghost" style="font-size:13px">R${r.ordinal} Draw</a>
+            <a href="/print/results-full/${r.id}" target="_blank" class="btn btn-ghost" style="font-size:13px">R${r.ordinal} Results</a>
+            <a href="/print/checksum/${r.id}" target="_blank" class="btn btn-ghost" style="font-size:13px">R${r.ordinal} Checksum</a>`;
         }
         html+=`</div></div>`;
       }

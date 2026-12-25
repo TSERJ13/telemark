@@ -143,11 +143,11 @@
     if (!r) return '';
     if (r.kind === 'recall') {
       return `<p style="margin-top:12px;font-weight:600">${h(t('st_goes_on'))}</p><ul class="list">
-        ${r.rows.filter((x) => x.recalled).map((x) => `<li><span class="entry"><span class="num">${x.number}</span>${h(nameOf(x))}</span></li>`).join('')}</ul>`;
+        ${r.rows.filter((x) => x.recalled).map((x) => `<li><span class="entry"><span class="num bib-paper">${x.number}</span>${h(nameOf(x))}</span></li>`).join('')}</ul>`;
     }
     const mark = (x) => (r.kind === 'grading' ? (x.grade ? t(`st_medal_${x.grade}`) : '—') : x.place);
     return `<ul class="list">${r.rows.map((x) => `<li><span class="entry"><span class="place ${x.place === 1 || x.grade === 'I' ? 'first' : ''}" ${r.kind === 'grading' ? 'style="font-size:16px;min-width:5.5em"' : ''}>${h(mark(x))}</span>${h(nameOf(x))}</span>
-      <span class="num" style="text-align:right">${x.number}</span></li>`).join('')}</ul>`;
+      <span class="num bib-paper">${x.number}</span></li>`).join('')}</ul>`;
   }
 
   const firstRound = (c) => (c.judging_system === 'grading' ? 'grading'
@@ -188,7 +188,7 @@
       <p class="state ${cls}" style="margin-top:8px">${h(t(status))}${running ? ` · ${h(roundName(round.kind))}` : ''}</p>
       ${body}
       <details data-key="dancers-${c.id}" ${opened.has(`dancers-${c.id}`) ? 'open' : ''}><summary>${h(tf('st_count', { n: c.dancers.length }))}</summary>
-        <ul class="list" style="margin-top:0">${c.dancers.map((d) => `<li><span class="entry"><span class="num">${d.start_number ?? ''}</span>${h(nameOf(d))}</span>
+        <ul class="list" style="margin-top:0">${c.dancers.map((d) => `<li><span class="entry"><span class="num bib-paper">${d.start_number ?? ''}</span>${h(nameOf(d))}</span>
           ${round ? '' : `<button class="btn x" data-do="drop-dancer" data-id="${d.id}" aria-label="${h(`${t('delete')}: ${nameOf(d)}`)}">✕</button>`}</li>`).join('')}</ul>
         ${round ? '' : `<button class="btn" style="margin-top:12px" data-do="add-dancers" data-id="${c.id}">+ ${h(t('st_add_dancers'))}</button>`}
       </details></section>`;

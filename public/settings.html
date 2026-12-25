@@ -4,29 +4,18 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Telemark · Settings</title>
+<link rel="stylesheet" href="/theme.css" />
 <link rel="icon" type="image/png" href="/logo_telemark.png"/>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet"/>
 <style>
-:root{
-  --bg:#09080d;--surface:rgba(19,17,26,.78);--surface2:rgba(28,25,38,.92);
-  --ink:#ece9f0;--muted:#8d899a;--line:rgba(255,255,255,.08);
-  --accent:#00e5ff;--glow:rgba(0,229,255,.15);
-  --ok:#3ec896;--ok-bg:rgba(62,200,150,.12);
-  --warn:#ffd600;--warn-bg:rgba(255,214,0,.12);
-  --danger:#ff5252;--danger-bg:rgba(255,82,82,.12);
-  --num:'JetBrains Mono',ui-monospace,monospace;
-}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--ink);font-family:'Outfit',-apple-system,sans-serif;
+body{background:var(--bg);color:var(--ink);font-family:var(--font);
      font-size:15px;min-height:100vh}
 
 header{display:flex;align-items:center;gap:14px;padding:10px 20px;
-       background:rgba(10,9,14,.88);backdrop-filter:blur(20px);
+       background:var(--night);
        border-bottom:1px solid var(--line);position:sticky;top:0;z-index:100}
 .logo{font-weight:800;font-size:20px;letter-spacing:-.02em;text-decoration:none;
-      background:linear-gradient(135deg,#fff 30%,var(--accent));
+      background:linear-gradient(#fff, #fff);
       -webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .sp{flex:1}
 
@@ -34,9 +23,9 @@ main{max-width:780px;margin:0 auto;padding:28px 20px}
 
 /* cards */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;
-      padding:22px 24px;margin-bottom:18px;backdrop-filter:blur(10px)}
-.card-title{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.07em;
-            text-transform:uppercase;margin-bottom:18px;display:flex;align-items:center;gap:8px}
+      padding:22px 24px;margin-bottom:18px;}
+.card-title{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.07em;
+            margin-bottom:18px;display:flex;align-items:center;gap:8px}
 .card-title::before{content:'';display:block;width:3px;height:14px;
                     background:var(--accent);border-radius:2px}
 .row{display:flex;align-items:center;gap:14px;padding:12px 0;
@@ -44,22 +33,22 @@ main{max-width:780px;margin:0 auto;padding:28px 20px}
 .row:last-child{border-bottom:none;padding-bottom:0}
 .row-label{flex:1}
 .row-label strong{display:block;font-size:14px;font-weight:600}
-.row-label span{font-size:12px;color:var(--muted)}
+.row-label span{font-size:13px;color:var(--muted)}
 
 /* toggle switch */
 .toggle{position:relative;width:48px;height:26px;flex-shrink:0}
 .toggle input{opacity:0;width:0;height:0}
-.toggle-track{position:absolute;inset:0;border-radius:13px;background:rgba(255,255,255,.1);
+.toggle-track{position:absolute;inset:0;border-radius:13px;background:rgba(16, 27, 59, 0.1);
               border:1px solid var(--line);cursor:pointer;transition:.25s}
 .toggle input:checked+.toggle-track{background:var(--ok);border-color:var(--ok)}
 .toggle-track::after{content:'';position:absolute;width:20px;height:20px;
                      border-radius:50%;background:#fff;top:2px;left:2px;
-                     transition:.25s;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+                     transition:.25s;box-shadow:0 1px 4px rgba(16, 27, 59, 0.14)}
 .toggle input:checked+.toggle-track::after{left:24px}
 
 /* inputs */
 input[type=text],input[type=number],input[type=url],input[type=password]{
-  background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);
+  background:rgba(16, 27, 59, 0.05);border:1px solid var(--line);color:var(--ink);
   padding:9px 13px;border-radius:9px;font-size:13.5px;font-family:inherit;width:100%}
 input:focus{outline:none;border-color:var(--accent)}
 input.mono{font-family:var(--num);letter-spacing:.05em}
@@ -68,31 +57,31 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
 .mode-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
 .mode-card{border:2px solid var(--line);border-radius:12px;padding:14px 16px;
            cursor:pointer;transition:.2s;position:relative}
-.mode-card:hover{border-color:rgba(255,255,255,.2)}
+.mode-card:hover{border-color:rgba(16, 27, 59, 0.2)}
 .mode-card.selected{border-color:var(--accent);background:var(--glow)}
 .mode-card .mc-icon{font-size:26px;margin-bottom:6px}
 .mode-card .mc-title{font-weight:700;font-size:14px}
-.mode-card .mc-sub{font-size:12px;color:var(--muted);margin-top:3px}
+.mode-card .mc-sub{font-size:13px;color:var(--muted);margin-top:3px}
 .mode-card .mc-check{position:absolute;top:10px;right:12px;font-size:18px;
                       color:var(--accent);display:none}
 .mode-card.selected .mc-check{display:block}
 
 /* network info */
 .net-row{display:flex;align-items:center;justify-content:space-between;
-         padding:8px 12px;background:rgba(255,255,255,.03);border-radius:8px;
+         padding:8px 12px;background:rgba(16, 27, 59, 0.03);border-radius:8px;
          margin-bottom:6px;font-size:13px}
 .net-row .addr{font-family:var(--num);font-size:13px;color:var(--accent)}
 .net-row .copy-btn{background:transparent;border:1px solid var(--line);color:var(--muted);
-                   font-size:11px;padding:3px 9px;border-radius:6px;cursor:pointer;
+                   font-size:13px;padding:3px 9px;border-radius:6px;cursor:pointer;
                    font-family:inherit}
-.net-row .copy-btn:hover{color:var(--ink);border-color:rgba(255,255,255,.25)}
+.net-row .copy-btn:hover{color:var(--ink);border-color:rgba(16, 27, 59, 0.25)}
 
 /* buttons */
 .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:10px;
      font-weight:600;font-size:13px;cursor:pointer;border:none;transition:.2s;
      font-family:inherit}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.btn-primary{background:var(--accent);color:#000}
+.btn-primary{background:var(--accent);color:#fff}
 .btn-primary:hover:not(:disabled){filter:brightness(1.1)}
 .btn-ok{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok)}
 .btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
@@ -100,11 +89,11 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
 .btn-danger{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger)}
 
 /* status badge */
-.badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;
        padding:4px 10px;border-radius:20px;border:1px solid}
 .badge-ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
 .badge-warn{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
-.badge-muted{background:rgba(255,255,255,.05);border-color:var(--line);color:var(--muted)}
+.badge-muted{background:rgba(16, 27, 59, 0.05);border-color:var(--line);color:var(--muted)}
 .badge-danger{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
 .dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
 
@@ -121,7 +110,7 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
                display:flex;align-items:center;gap:10px}
 .section-title:first-child{margin-top:0}
 
-.hint{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.5}
+.hint{font-size:13px;color:var(--muted);margin-top:5px;line-height:1.5}
 
 /* ping indicator */
 #ping-result{font-family:var(--num);font-size:13px;min-height:20px;margin-top:8px}
@@ -134,7 +123,7 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
   <a class="logo" id="logo-link" href="/">telemark<span style="-webkit-text-fill-color:var(--accent)">.</span>one</a>
   <div class="sp"></div>
   <div id="server-status" class="badge badge-muted"><span class="dot"></span> Checking…</div>
-  <a href="/" id="back-btn" class="btn btn-ghost" style="margin-left:8px;font-size:12px;padding:7px 14px">← Back</a>
+  <a href="/" id="back-btn" class="btn btn-ghost" style="margin-left:8px;font-size:13px;padding:7px 14px">← Back</a>
 </header>
 
 <main>
@@ -193,7 +182,7 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
       <strong>Language</strong>
       <span>Interface language (UI only — data stays in original language)</span>
     </div>
-    <select id="lang-select" style="background:rgba(255,255,255,.05);border:1px solid var(--line);
+    <select id="lang-select" style="background:rgba(16, 27, 59, 0.05);border:1px solid var(--line);
             color:var(--ink);padding:8px 12px;border-radius:8px;font-family:inherit;font-size:13px">
       <option value="en">English</option>
       <option value="ka">ქართული</option>
@@ -211,10 +200,10 @@ input.mono{font-family:var(--num);letter-spacing:.05em}
     <div>WDSF Scrutineering Software — Skating System Rules 1–11</div>
     <div>Node.js + PostgreSQL · WebSockets</div>
     <div style="margin-top:10px;display:flex;gap:8px">
-      <a href="/scrutineer.html" class="btn btn-ghost" style="font-size:12px;padding:7px 14px">Scrutineer</a>
-      <a href="/chairman.html" class="btn btn-ghost" style="font-size:12px;padding:7px 14px">Chairman</a>
-      <a href="/judges.html" class="btn btn-ghost" style="font-size:12px;padding:7px 14px">Judges</a>
-      <a href="/results.html" class="btn btn-ghost" style="font-size:12px;padding:7px 14px">Results</a>
+      <a href="/scrutineer.html" class="btn btn-ghost" style="font-size:13px;padding:7px 14px">Scrutineer</a>
+      <a href="/chairman.html" class="btn btn-ghost" style="font-size:13px;padding:7px 14px">Chairman</a>
+      <a href="/judges.html" class="btn btn-ghost" style="font-size:13px;padding:7px 14px">Judges</a>
+      <a href="/results.html" class="btn btn-ghost" style="font-size:13px;padding:7px 14px">Results</a>
     </div>
   </div>
 </div>
@@ -259,10 +248,10 @@ async function loadNetworkInfo() {
     if (base) {
       ql.innerHTML = `
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
-          <a href="${base}/judge.html" target="_blank" class="btn btn-ghost" style="font-size:12px">📱 Judge Tablet</a>
-          <a href="${base}/scrutineer.html" target="_blank" class="btn btn-ghost" style="font-size:12px">🖥 Scrutineer</a>
-          <a href="${base}/chairman.html" target="_blank" class="btn btn-ghost" style="font-size:12px">🎯 Chairman</a>
-          <a href="${base}/results.html" target="_blank" class="btn btn-ghost" style="font-size:12px">📊 Results Board</a>
+          <a href="${base}/judge.html" target="_blank" class="btn btn-ghost" style="font-size:13px">📱 Judge Tablet</a>
+          <a href="${base}/scrutineer.html" target="_blank" class="btn btn-ghost" style="font-size:13px">🖥 Scrutineer</a>
+          <a href="${base}/chairman.html" target="_blank" class="btn btn-ghost" style="font-size:13px">🎯 Chairman</a>
+          <a href="${base}/results.html" target="_blank" class="btn btn-ghost" style="font-size:13px">📊 Results Board</a>
         </div>`;
     } else {
       ql.innerHTML = '<div style="font-size:13px;color:var(--muted)">Links available when running locally.</div>';
@@ -295,7 +284,7 @@ async function loadCompInfo() {
     if (!comp) { el.innerHTML = '<span style="color:var(--muted)">No competition loaded.</span>'; return; }
     el.innerHTML = `
       <div style="font-size:16px;font-weight:700;color:var(--ink)">${esc(comp.name)}</div>
-      <div style="font-size:12px;color:var(--muted);margin-top:4px">
+      <div style="font-size:13px;color:var(--muted);margin-top:4px">
         ${comp.event_date ? comp.event_date + ' · ' : ''}${esc(comp.location||'')}
       </div>
       <div style="margin-top:10px;display:flex;gap:8px">
