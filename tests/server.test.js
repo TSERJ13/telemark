@@ -1,91 +1,152 @@
 'use strict';
 
-const test = require('node:test');
+const { test } = require('node:test');
 const assert = require('node:assert');
-const WebSocket = require('ws');
-const { openDb } = require('../src/db');
-const { createRound, drawRound } = require('../src/core/draw');
-const { createServer } = require('../src/server');
+const { emptyDb, startServer, as, organizer } = require('./helpers');
 
-/* build: competition + final category (6 couples) + 3 judges + drawn round */
-function seed() {
-  const db = openDb(':memory:');
-  db.prepare("INSERT INTO competition (src_id,name) VALUES ('C','Cup')").run();
-  const compId = db.prepare('SELECT id FROM competition').get().id;
-  db.prepare("INSERT INTO category (src_id,competition_id,name,dances) VALUES ('CAT',?,'Adults Std','W')").run(compId);
-  const catId = db.prepare('SELECT id FROM category').get().id;
-  for (let i = 1; i <= 6; i++)
-    db.prepare("INSERT INTO entry (src_id,competition_id,category_id,start_number,name1) VALUES (?,?,?,?,?)")
-      .run('E' + i, compId, catId, i, 'Couple ' + i);
-  for (const L of ['A', 'B', 'C'])
-    db.prepare("INSERT INTO official (src_id,competition_id,full_name,role,judge_letter) VALUES (?,?,?,'judge',?)")
-      .run('J' + L, compId, 'Judge ' + L, L);
+/** Plays a whole tournament through the API, the way the pages do. */
+async function play({ couples, judges = 3, category = {} }) {
+  const db = await emptyDb();
+  const srv = await startServer(db);
+  const org = await organizer(srv);
+  const ok = async (p) => { const r = await p; assert.ok(r.status < 300, JSON.stringify(r)); return r.body; };
+  await ok(org.post('/api/competitions', { name: 'Tbilisi Open', event_date: '2026-07-01' }));
+  const catId = (await ok(org.post('/api/categories', { name: 'Adults Latin', dances: 'SB,CC', ...category }))).id;
+  for (let i = 1; i <= couples; i++) await ok(org.post(`/api/categories/${catId}/entries`, { name1: `C${String(i).padStart(2, '0')}` }));
+  const panel = [];
+  for (let i = 1; i <= judges; i++) panel.push(await ok(org.post('/api/judges', { full_name: `Judge ${i}` })));
+  assert.strictEqual((await org.post('/api/scrutineer/numbering')).status, 400); // structure not confirmed yet
+  await ok(org.post(`/api/chairman/category/${catId}/confirm-structure`, {}));
+  await ok(org.post('/api/scrutineer/numbering'));
+  await ok(org.post(`/api/scrutineer/category/${catId}/init-round`, {}));
 
-  db.prepare("UPDATE competition SET is_locked = 0").run();
+  assert.strictEqual((await org.post('/api/scrutineer/numbering')).status, 409); // numbers are fixed once a round is drawn
 
-  createRound(db, catId, { ordinal: 1, kind: 'final', dances: ['W'], drawMode: 'fixed_heats' });
-  const roundId = db.prepare('SELECT id FROM round WHERE category_id=?').get(catId).id;
-  drawRound(db, roundId, { numHeats: 1 });
-  const rdId = db.prepare('SELECT id FROM round_dance WHERE round_id=?').get(roundId).id;
-  const judges = db.prepare("SELECT id, judge_letter FROM official WHERE role='judge' ORDER BY judge_letter").all();
-  const entries = db.prepare('SELECT id, start_number FROM entry ORDER BY start_number').all();
-  return { db, catId, roundId, rdId, judges, entries };
+  const cat = async () => (await ok(org.get('/api/scrutineer/overview'))).categories[0];
+  const lastRound = async () => (await cat()).rounds.at(-1);
+
+  /** crossesFor(number, judgeIndex) -> true to recall. For finals couples are placed by number. */
+  async function judgeRound(round, crossesFor) {
+    for (const d of round.dances) {
+      await ok(org.post(`/api/scrutineer/dance/${d.id}/open`));
+      for (const [ji, j] of panel.entries()) {
+        const url = `/api/judge/${j.id}/dance/${d.id}`;
+        const view = await ok(org.get(url));
+        const list = Object.values(view.heats).flat().sort((x, y) => x.number - y.number);
+        for (const [i, c] of list.entries()) {
+          if (round.kind === 'final') await ok(org.post(`${url}/place`, { entryId: c.entry_id, place: i + 1 }));
+          else if (round.kind === 'grading') await ok(org.post(`${url}/score`, { entryId: c.entry_id, value: 1 + (i % 3) }));
+          else if (crossesFor(c.number, ji)) assert.strictEqual((await ok(org.post(`${url}/cross`, { entryId: c.entry_id, value: 1 }))).ok, true);
+        }
+        const c = await ok(org.post(`${url}/confirm`));
+        assert.strictEqual(c.ok, true, JSON.stringify(c));
+      }
+    }
+    return ok(org.post(`/api/scrutineer/round/${round.id}/${['final', 'grading'].includes(round.kind) ? 'final' : 'recall'}`));
+  }
+  return { db, srv, org, ok, cat, catId, lastRound, judgeRound, panel };
 }
 
-const post = (base, path, body) =>
-  fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then((r) => r.json());
+test('18 couples: 1/4 final, 1/2 final, final, results', async () => {
+  const t = await play({ couples: 18 });
+  let round = await t.lastRound();
+  assert.strictEqual(round.kind, 'quarterfinal');
+  assert.strictEqual(round.recall_count, 12);
+  assert.deepStrictEqual(round.dances.map((d) => d.dance_code), ['SB', 'CC']); // from the category, not its name
+  await t.judgeRound(round, (n) => n <= 12);
 
-test('full real-time flow: open -> mark -> confirm -> compute final', async () => {
-  const { db, roundId, rdId, judges, entries } = seed();
-  const { server, close } = createServer(db);
-  await new Promise((r) => server.listen(0, r));
-  const port = server.address().port;
-  const base = `http://127.0.0.1:${port}`;
+  const next = await t.ok(t.org.post(`/api/scrutineer/round/${round.id}/next-round`));
+  assert.strictEqual(next.recalledCount, 12);
+  round = await t.lastRound();
+  assert.strictEqual(round.kind, 'semifinal');
+  await t.judgeRound(round, (n) => n <= 6);
+  await t.ok(t.org.post(`/api/scrutineer/round/${round.id}/next-round`));
 
-  // collect WS events (scrutineer screen)
-  const events = [];
-  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
-  await new Promise((r) => ws.on('open', r));
-  ws.on('message', (d) => events.push(JSON.parse(d.toString())));
+  round = await t.lastRound();
+  assert.strictEqual(round.kind, 'final');
+  const fin = await t.judgeRound(round);
+  assert.deepStrictEqual(fin.final.map((r) => r.number), [1, 2, 3, 4, 5, 6]);
+  assert.strictEqual((await t.cat()).status, 'finished');
+  assert.strictEqual((await t.org.post(`/api/scrutineer/round/${round.id}/next-round`)).status, 400);
+  // a closed round no longer takes marks
+  const late = await t.org.post(`/api/judge/${t.panel[0].id}/dance/${round.dances[0].id}/place`, { entryId: 1, place: 1 });
+  assert.strictEqual(late.status, 409);
+  // an earlier round cannot be replaced once the next has marks
+  const first = (await t.cat()).rounds[0];
+  assert.strictEqual((await t.org.post(`/api/scrutineer/round/${first.id}/next-round`)).status, 409);
+  await t.srv.close();
+});
 
-  // scrutineer opens the dance
-  const opened = await post(base, `/api/scrutineer/dance/${rdId}/open`);
-  assert.strictEqual(opened.ok, true);
+test('tie at the cut: redance fills the places still open, then the final', async () => {
+  const t = await play({ couples: 8, judges: 2 });
+  let round = await t.lastRound();
+  assert.strictEqual(round.kind, 'semifinal');
+  // both judges take 1-4; then judge 1 takes 5,6 and judge 2 takes 7,8 -> four tied for two places
+  await t.judgeRound(round, (n, j) => n <= 4 || (j === 0 ? n <= 6 : n >= 7));
+  await t.ok(t.org.post(`/api/chairman/round/${round.id}/redance`));
+  const redance = await t.lastRound();
+  assert.strictEqual(redance.kind, 'redance');
+  assert.strictEqual(redance.recall_count, 2);
+  await t.judgeRound(redance, (n) => n === 5 || n === 8);
+  const next = await t.ok(t.org.post(`/api/scrutineer/round/${redance.id}/next-round`));
+  assert.strictEqual(next.kind, 'Final');
+  assert.strictEqual(next.recalledCount, 6);
+  const fin = await t.judgeRound(await t.lastRound());
+  assert.deepStrictEqual(fin.final.map((r) => r.number), [1, 2, 3, 4, 5, 8]);
+  await t.srv.close();
+});
 
-  // each judge places couples 1..6 in start order (clean -> couple1 wins)
-  for (const j of judges) {
-    for (let i = 0; i < entries.length; i++) {
-      const r = await post(base, `/api/judge/${j.id}/dance/${rdId}/place`, { entryId: entries[i].id, place: i + 1 });
-      assert.strictEqual(r.ok, true);
-    }
-    const c = await post(base, `/api/judge/${j.id}/dance/${rdId}/confirm`);
-    assert.strictEqual(c.ok, true);
-    assert.strictEqual(c.checksum.value, 'Σ21/21');
+test('festival grading: scores become grades', async () => {
+  const t = await play({ couples: 3, category: { judging_system: 'grading', dances: ['W'] } });
+  const round = await t.lastRound();
+  assert.strictEqual(round.kind, 'grading');
+  await t.judgeRound(round);
+  const res = await t.ok(t.org.get(`/api/scrutineer/round/${round.id}/results`));
+  assert.strictEqual(res.kind, 'grading');
+  assert.deepStrictEqual(res.rows.map((r) => [r.number, r.grade]), [[3, 'I'], [2, 'II'], [1, 'III']]);
+  await t.srv.close();
+});
+
+test('lock stops marks; clearing results keeps couples and numbers; export; delete', async () => {
+  const t = await play({ couples: 6 });
+  const round = await t.lastRound();
+  const place = () => t.org.post(`/api/judge/${t.panel[0].id}/dance/${round.dances[0].id}/place`, { entryId: 1, place: 1 });
+  await t.ok(t.org.post('/api/chairman/lock'));
+  assert.strictEqual((await place()).status, 403);
+  await t.ok(t.org.post('/api/chairman/unlock'));
+  assert.strictEqual((await place()).status, 200);
+  await t.judgeRound(round);
+
+  const dump = await t.ok(t.org.get('/api/backup'));
+  assert.ok(JSON.stringify(dump).includes('Tbilisi Open'));
+  assert.ok(!JSON.stringify(dump).includes('chairman_pin_salt'));
+
+  await t.ok(t.org.post(`/api/scrutineer/category/${t.catId}/reset-scrutiny`));
+  const cat = await t.cat();
+  assert.deepStrictEqual([cat.rounds.length, cat.status, cat.entries], [0, 'pending', 6]);
+  const entries = await t.ok(t.org.get(`/api/categories/${t.catId}/entries`));
+  assert.ok(entries.every((e) => e.start_number && e.final_place === null));
+
+  const { id } = await t.ok(t.org.get('/api/competition'));
+  await t.ok(t.org.delete(`/api/competition/${id}`));
+  assert.strictEqual(await t.ok(t.org.get('/api/competition')), null);
+  for (const table of ['category', 'entry', 'official', 'round', 'mark']) {
+    assert.strictEqual((await t.db.prepare(`SELECT COUNT(*) n FROM ${table}`).get()).n, 0, table);
   }
+  await t.srv.close();
+});
 
-  // give the event loop a tick to flush WS frames
-  await new Promise((r) => setTimeout(r, 50));
-
-  // scrutineer saw the dance open + 3 confirmations
-  const types = events.map((e) => e.type);
-  assert.ok(types.includes('dance:open'));
-  assert.strictEqual(types.filter((t) => t === 'dance:confirmed').length, 3);
-
-  // progress endpoint shows all 3 judges done
-  const prog = await fetch(base + `/api/scrutineer/round/${roundId}/progress`).then((r) => r.json());
-  const doneCount = prog.matrix[0].confirmed.filter((c) => c.done).length;
-  assert.strictEqual(doneCount, 3);
-
-  // compute the final
-  const fin = await post(base, `/api/scrutineer/round/${roundId}/final`);
-  assert.strictEqual(fin.final[0].number, 1); // couple 1 placed 1st
-  assert.strictEqual(fin.final[0].place, 1);
-  assert.strictEqual(fin.final[5].number, 6);
-
-  // entry.final_place persisted
-  const fp = db.prepare("SELECT final_place FROM entry WHERE start_number=1").get();
-  assert.strictEqual(fp.final_place, 1);
-
-  ws.close();
-  await close();
+test('bad input gets a clear answer, not a crash', async () => {
+  const t = await play({ couples: 6 });
+  const status = async (p) => (await p).status;
+  assert.strictEqual(await status(t.org.post('/api/competitions', { name: '' })), 400);
+  assert.strictEqual(await status(t.org.post('/api/competitions', { name: 'x', event_date: '2026-02-31' })), 400);
+  assert.strictEqual(await status(t.org.post('/api/competitions', { name: 'x', event_date: 'soon' })), 400);
+  assert.strictEqual(await status(t.org.post('/api/categories', { name: 'x', dances: 'nope' })), 400);
+  assert.strictEqual(await status(t.org.post('/api/criteria/save', { items: [{ id: 'abc' }] })), 400);
+  assert.strictEqual(await status(t.org.get('/api/categories/abc/entries')), 404);
+  assert.strictEqual(await status(t.org.delete('/api/criteria/abc')), 400);
+  const broken = await fetch(`${t.srv.base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{' });
+  assert.strictEqual(broken.status, 400);
+  await t.srv.close();
 });

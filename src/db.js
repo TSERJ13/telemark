@@ -1,10 +1,159 @@
 'use strict';
 
-const { DatabaseSync } = require('node:sqlite');
-const fs   = require('node:fs');
-const path = require('node:path');
+/**
+ * Database access.
+ *
+ *   DATABASE_URL set  -> Postgres (Supabase, schema "telemark")
+ *   otherwise         -> embedded Postgres (PGlite) in a local folder, so the
+ *                        app also runs on a venue laptop without internet
+ *
+ * Every request works on a Db bound to one tournament (`db.forCompetition(id)`);
+ * getActiveCompetition() and audit() use that binding.
+ */
 
-const SCHEMA_PATH = path.join(__dirname, '..', 'db', 'schema.sql');
+const fs = require('node:fs');
+const path = require('node:path');
+const { AsyncLocalStorage } = require('node:async_hooks');
+
+const MIGRATIONS_DIR = path.join(__dirname, '..', 'db', 'postgres');
+
+// The open transaction of the current async call chain, if any. Queries made
+// inside db.tx() reach it automatically, whichever Db object they go through.
+const currentTx = new AsyncLocalStorage();
+
+const OID = { INT8: 20, DATE: 1082, NUMERIC: 1700 };
+
+/** `?` placeholders -> $1, $2 ... (question marks inside quotes are kept). */
+const sqlCache = new Map();
+function toPg(sql) {
+  let out = sqlCache.get(sql);
+  if (out === undefined) {
+    let n = 0;
+    out = sql.replace(/'(?:[^']|'')*'|\?/g, (m) => (m === '?' ? `$${++n}` : m));
+    if (sqlCache.size < 1000) sqlCache.set(sql, out);
+  }
+  return out;
+}
+
+class Db {
+  constructor(driver, competitionId = null) {
+    this.driver = driver;
+    this.competitionId = competitionId;
+  }
+
+  /** The same database, bound to one tournament. */
+  forCompetition(id) { return new Db(this.driver, id); }
+
+  async query(sql, params = []) {
+    const runner = currentTx.getStore() || this.driver;
+    return runner.query(toPg(sql), params.map((p) => (p === undefined ? null : p)));
+  }
+
+  /** prepare(sql).all / get / run — all return promises. */
+  prepare(sql) {
+    return {
+      all: async (...params) => (await this.query(sql, params)).rows,
+      get: async (...params) => (await this.query(sql, params)).rows[0],
+      // `id` is set when the statement ends with RETURNING id
+      run: async (...params) => {
+        const r = await this.query(sql, params);
+        return { changes: r.changes, id: r.rows[0]?.id };
+      },
+    };
+  }
+
+  /** Run fn in a transaction. Nested calls join the outer one. */
+  async tx(fn) {
+    if (currentTx.getStore()) return fn();
+    return this.driver.transaction((runner) => currentTx.run(runner, fn));
+  }
+
+  /** Transaction that also waits for others using the same key. */
+  async lockTx(key, fn) {
+    return this.tx(async () => {
+      await this.query('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`telemark:${key}`]);
+      return fn();
+    });
+  }
+
+  close() { return this.driver.close(); }
+}
+
+/* ---- hosted Postgres ------------------------------------------------ */
+function pgDriver(connectionString) {
+  const { Pool, types } = require('pg');
+  const parsers = { [OID.INT8]: Number, [OID.NUMERIC]: Number, [OID.DATE]: (v) => v };
+  const pool = new Pool({
+    connectionString,
+    // Supabase signs with its own CA. The certificate is public and is given in DATABASE_CA.
+    ...(process.env.DATABASE_CA ? { ssl: { ca: process.env.DATABASE_CA.replace(/\\n/g, '\n') } } : {}),
+    max: Number(process.env.DB_POOL_MAX) || 8,
+    connectionTimeoutMillis: 10000,
+    onConnect: (client) => client.query('SET search_path TO telemark'),
+    types: { getTypeParser: (oid, format) => parsers[oid] || types.getTypeParser(oid, format) },
+  });
+  pool.on('error', (e) => console.error('[DB] idle connection error:', e.message));
+  const shape = (r) => ({ rows: r.rows || [], changes: r.rowCount || 0 });
+
+  return {
+    query: async (sql, params) => shape(await pool.query(sql, params)),
+    async transaction(fn) {
+      const client = await pool.connect();
+      let broken = null;
+      try {
+        await client.query('BEGIN');
+        const out = await fn({ query: async (sql, params) => shape(await client.query(sql, params)) });
+        await client.query('COMMIT');
+        return out;
+      } catch (e) {
+        await client.query('ROLLBACK').catch((err) => { broken = err; });
+        throw e;
+      } finally {
+        client.release(broken || undefined);
+      }
+    },
+    close: () => pool.end(),
+  };
+}
+
+/* ---- embedded Postgres ---------------------------------------------- */
+async function embeddedDriver(dir) {
+  const { PGlite } = await import('@electric-sql/pglite');
+  if (dir) fs.mkdirSync(dir, { recursive: true });
+  const lite = await PGlite.create({
+    ...(dir ? { dataDir: dir } : {}),
+    parsers: { [OID.INT8]: Number, [OID.NUMERIC]: Number, [OID.DATE]: (v) => v },
+  });
+  await migrate(lite);
+  await lite.exec('SET search_path TO telemark');
+  const shape = (r) => ({ rows: r.rows, changes: r.affectedRows || 0 });
+  return {
+    query: async (sql, params) => shape(await lite.query(sql, params)),
+    transaction: (fn) => lite.transaction((t) => fn({
+      query: async (sql, params) => shape(await t.query(sql, params)),
+    })),
+    close: () => lite.close(),
+  };
+}
+
+/** Apply db/postgres/*.sql once each. The hosted database is migrated separately. */
+async function migrate(lite) {
+  await lite.exec('CREATE TABLE IF NOT EXISTS public.telemark_migration (name text PRIMARY KEY)');
+  const done = new Set((await lite.query('SELECT name FROM public.telemark_migration')).rows.map((r) => r.name));
+  for (const name of fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort()) {
+    if (done.has(name)) continue;
+    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, name), 'utf8');
+    await lite.transaction(async (t) => {
+      await t.exec(sql);
+      await t.query('INSERT INTO public.telemark_migration (name) VALUES ($1)', [name]);
+    });
+  }
+}
+
+/** @param opts { url } hosted Postgres | { dir } local folder | {} in memory */
+async function openDb({ url, dir } = {}) {
+  return new Db(url ? pgDriver(url) : await embeddedDriver(dir));
+}
 
 /**
  * Round kind helpers — single source of truth for the progression ladder.
@@ -30,31 +179,44 @@ const ROUND_LADDER = [
   { kind: 'final',        minCouples: 1,   recallTo: null },
 ];
 
+/** How many couples a round of this kind recalls. */
+function recallFor(kind, finalsCount = 6) {
+  if (kind === 'semifinal') return finalsCount;
+  if (kind === 'quarterfinal') return Math.min(12, finalsCount * 2);
+  return ROUND_LADDER.find((s) => s.kind === kind)?.recallTo ?? null;
+}
+
 /** Given entry count and finals_count, return the first round kind + recallCount */
 function firstRoundKind(entryCount, finalsCount = 6) {
   for (const step of ROUND_LADDER) {
     if (entryCount >= step.minCouples) {
-      // recallTo is dynamic for the first two rounds based on finals_count
-      let recall = step.recallTo;
-      if (step.kind === 'semifinal') recall = finalsCount;
-      if (step.kind === 'quarterfinal') recall = Math.min(12, finalsCount * 2);
-      return { kind: step.kind, recallCount: recall };
+      return { kind: step.kind, recallCount: recallFor(step.kind, finalsCount) };
     }
   }
   return { kind: 'final', recallCount: null };
 }
 
-/** Given the count of recalled couples, return the next round kind */
-function nextRoundKind(recalledCount, finalsCount = 6) {
-  return firstRoundKind(recalledCount, finalsCount);
+/**
+ * Next round after `prevKind`, given how many couples were recalled.
+ * Always moves down the ladder: a borderline recall (e.g. 13-15 out of a 1/4
+ * final) goes to the 1/2 final instead of repeating the 1/4, and a 1/2 final is
+ * always followed by the final.
+ */
+function nextRoundKind(prevKind, recalledCount, finalsCount = 6) {
+  const next = firstRoundKind(recalledCount, finalsCount);
+  const at = (kind) => ROUND_LADDER.findIndex((s) => s.kind === kind);
+  const prev = at(prevKind);
+  if (prev === -1 || at(next.kind) > prev) return next;
+  const step = ROUND_LADDER[Math.min(prev + 1, ROUND_LADDER.length - 1)];
+  return { kind: step.kind, recallCount: recallFor(step.kind, finalsCount) };
 }
 
 /** Human-readable label for a round kind */
 function roundLabel(kind) {
   const MAP = {
-    final: 'Final', semifinal: 'Semifinal', quarterfinal: '1/4 Final',
+    final: 'Final', semifinal: '1/2 Final', quarterfinal: '1/4 Final',
     r8: '1/8 Final', r16: '1/16 Final', r32: '1/32 Final',
-    r64: '1/64 Final', r128: '1/128 Final', redance: 'Redance',
+    r64: '1/64 Final', r128: '1/128 Final', redance: 'Redance', grading: 'Grading',
   };
   return MAP[kind] || kind;
 }
@@ -74,195 +236,14 @@ function placeRange(kind, finalsCount = 6) {
   return MAP[kind] || [null, null];
 }
 
-function openDb(file = ':memory:', opts = {}) {
-  if (file !== ':memory:') {
-    const dir = path.dirname(file);
-    if (dir && dir !== '.' && !fs.existsSync(dir)) {
-      try {
-        fs.mkdirSync(dir, { recursive: true });
-        console.log(`[DB] Created directory: ${dir}`);
-      } catch (e) {
-        console.error(`[DB] Failed to create directory ${dir}:`, e.message);
-      }
-    }
-  }
-  const db = new DatabaseSync(file);
-  db.exec('PRAGMA foreign_keys = ON;');
-  db.exec('PRAGMA journal_mode = WAL;');
-
-  if (opts.applySchema !== false) {
-    const alreadyHas = db
-      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='competition'")
-      .get();
-
-    if (!alreadyHas) {
-      const sql = fs.readFileSync(SCHEMA_PATH, 'utf8');
-      db.exec(sql);
-    } else {
-      // ── migrations ──────────────────────────────────────────────────
-      const colNames = (tbl) => db.prepare(`PRAGMA table_info(${tbl})`).all().map(c => c.name);
-
-      const roundCols = colNames('round');
-      if (!roundCols.includes('active_judges_limit'))
-        db.exec('ALTER TABLE round ADD COLUMN active_judges_limit INTEGER;');
-      if (!roundCols.includes('star_couples_enabled'))
-        db.exec('ALTER TABLE round ADD COLUMN star_couples_enabled INTEGER DEFAULT 0;');
-
-      const markCols = colNames('mark');
-      if (!markCols.includes('score_tq')) {
-        db.exec('ALTER TABLE mark ADD COLUMN score_tq REAL;');
-        db.exec('ALTER TABLE mark ADD COLUMN score_mm REAL;');
-        db.exec('ALTER TABLE mark ADD COLUMN score_ps REAL;');
-        db.exec('ALTER TABLE mark ADD COLUMN score_cp REAL;');
-      }
-
-      const heCols = colNames('heat_entry');
-      if (!heCols.includes('order_index'))
-        db.exec('ALTER TABLE heat_entry ADD COLUMN order_index INTEGER DEFAULT 0;');
-
-      const catCols = colNames('category');
-      if (!catCols.includes('chairman_confirmed'))
-        db.exec('ALTER TABLE category ADD COLUMN chairman_confirmed INTEGER DEFAULT 0;');
-      if (!catCols.includes('finals_count'))
-        db.exec('ALTER TABLE category ADD COLUMN finals_count INTEGER DEFAULT 6;');
-      if (!catCols.includes('first_round_kind'))
-        db.exec('ALTER TABLE category ADD COLUMN first_round_kind TEXT;');
-
-      const entryCols = colNames('entry');
-      if (!entryCols.includes('disqualified'))
-        db.exec('ALTER TABLE entry ADD COLUMN disqualified INTEGER NOT NULL DEFAULT 0;');
-      if (!entryCols.includes('dq_reason'))
-        db.exec('ALTER TABLE entry ADD COLUMN dq_reason TEXT;');
-
-      // category_judge
-      if (!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='category_judge'").get())
-        db.exec(`CREATE TABLE category_judge (
-          category_id INTEGER NOT NULL REFERENCES category(id) ON DELETE CASCADE,
-          official_id INTEGER NOT NULL REFERENCES official(id) ON DELETE CASCADE,
-          PRIMARY KEY (category_id, official_id)
-        )`);
-
-      // auth_session
-      if (!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='auth_session'").get())
-        db.exec(`CREATE TABLE auth_session (
-          token TEXT PRIMARY KEY,
-          expires_at INTEGER NOT NULL
-        )`);
-
-      // scrutineer_user
-      if (!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='scrutineer_user'").get()) {
-        db.exec(`CREATE TABLE scrutineer_user (
-          id            INTEGER PRIMARY KEY AUTOINCREMENT,
-          email         TEXT UNIQUE NOT NULL,
-          password_hash TEXT NOT NULL,
-          password_salt TEXT NOT NULL,
-          has_license   INTEGER NOT NULL DEFAULT 0,
-          created_at    TEXT DEFAULT (datetime('now'))
-        )`);
-      }
-
-      // sync_state columns
-      const ssCols = colNames('sync_state');
-      if (!ssCols.includes('chairman_pin_hash'))
-        db.exec('ALTER TABLE sync_state ADD COLUMN chairman_pin_hash TEXT;');
-      if (!ssCols.includes('chairman_pin_salt'))
-        db.exec('ALTER TABLE sync_state ADD COLUMN chairman_pin_salt TEXT;');
-      if (!ssCols.includes('active_competition_id'))
-        db.exec('ALTER TABLE sync_state ADD COLUMN active_competition_id INTEGER REFERENCES competition(id) ON DELETE SET NULL;');
-
-      // official.studio_name
-      if (!colNames('official').includes('studio_name'))
-        db.exec('ALTER TABLE official ADD COLUMN studio_name TEXT;');
-    }
-
-    // ── Criteria feature (additive; FlyMark-style artistic judging) ───
-    // A flexible catalogue of scoring criteria (e.g. Technique, Musicality),
-    // each scored on its own range (default 1-20). Used by criteria-based
-    // categories instead of the fixed skating/WDSF components. Fully removable:
-    // dropping this table + its routes + criteria.html leaves the app intact.
-    if (!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='criteria'").get()) {
-      db.exec(`CREATE TABLE criteria (
-        id             INTEGER PRIMARY KEY AUTOINCREMENT,
-        competition_id INTEGER REFERENCES competition(id) ON DELETE CASCADE,
-        name           TEXT NOT NULL,
-        name_en        TEXT,
-        range_min      INTEGER NOT NULL DEFAULT 1,
-        range_max      INTEGER NOT NULL DEFAULT 20,
-        sort_order     INTEGER NOT NULL DEFAULT 0,
-        allow_double   INTEGER NOT NULL DEFAULT 0,
-        active         INTEGER NOT NULL DEFAULT 1,
-        created_at     TEXT DEFAULT (datetime('now'))
-      )`);
-    }
-
-    // Per-judge, per-entry, per-criterion scores (criteria-based categories).
-    // Category-level (no round/dance needed) so it never interferes with the
-    // existing skating/placement flow. Fully removable with the criteria feature.
-    if (!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='criteria_mark'").get()) {
-      db.exec(`CREATE TABLE criteria_mark (
-        id           INTEGER PRIMARY KEY AUTOINCREMENT,
-        category_id  INTEGER NOT NULL REFERENCES category(id) ON DELETE CASCADE,
-        official_id  INTEGER NOT NULL REFERENCES official(id) ON DELETE CASCADE,
-        entry_id     INTEGER NOT NULL REFERENCES entry(id) ON DELETE CASCADE,
-        criterion_id INTEGER NOT NULL REFERENCES criteria(id) ON DELETE CASCADE,
-        score        REAL,
-        updated_at   TEXT DEFAULT (datetime('now')),
-        UNIQUE(category_id, official_id, entry_id, criterion_id)
-      )`);
-    }
-
-    // Rich judge metadata (FlyMark-style): city, email, language, and the
-    // chairman / sport-inspector flags. Additive columns; safe on fresh &
-    // existing DBs. (Club is already covered by official.studio_name.)
-    {
-      const oCols = db.prepare(`PRAGMA table_info(official)`).all().map(c => c.name);
-      const addCol = (name, decl) => { if (!oCols.includes(name)) db.exec(`ALTER TABLE official ADD COLUMN ${name} ${decl};`); };
-      addCol('city',              'TEXT');
-      addCol('email',             'TEXT');
-      addCol('language',          'TEXT');
-      addCol('is_chairman',       'INTEGER NOT NULL DEFAULT 0');
-      addCol('is_sport_inspector','INTEGER NOT NULL DEFAULT 0');
-    }
-
-    // ── Guarantee sync_state id=1 always exists ──────────────────────
-    const hasSyncRow = db.prepare('SELECT id FROM sync_state WHERE id=1').get();
-    if (!hasSyncRow) {
-      db.prepare('INSERT INTO sync_state (id) VALUES (1)').run();
-    }
-
-    // ── Auto-assign PINs to judges missing them ───────────────────────
-    try {
-      const noPinJudges = db.prepare("SELECT id FROM official WHERE role='judge' AND pin_hash IS NULL").all();
-      if (noPinJudges.length) {
-        const existingPins = new Set(
-          db.prepare("SELECT pin_hash FROM official WHERE role='judge' AND pin_hash IS NOT NULL").all().map(r => r.pin_hash)
-        );
-        for (const j of noPinJudges) {
-          let pin;
-          do { pin = String(1000 + Math.floor(Math.random() * 9000)); } while (existingPins.has(pin));
-          db.prepare('UPDATE official SET pin_hash=? WHERE id=?').run(pin, j.id);
-          existingPins.add(pin);
-        }
-      }
-    } catch (_) {}
-  }
-
-  return db;
+async function getActiveCompetition(db) {
+  if (!db.competitionId) return null;
+  return (await db.prepare('SELECT * FROM competition WHERE id=?').get(db.competitionId)) || null;
 }
 
-function getActiveCompetition(db) {
-  try {
-    const state = db.prepare('SELECT active_competition_id FROM sync_state WHERE id=1').get();
-    if (state && state.active_competition_id) {
-      const comp = db.prepare('SELECT * FROM competition WHERE id=?').get(state.active_competition_id);
-      if (comp) return comp;
-    }
-  } catch (_) {}
-  return db.prepare('SELECT * FROM competition LIMIT 1').get();
-}
-
-function audit(db, actor, action, detail) {
-  db.prepare('INSERT INTO audit_log (actor, action, detail) VALUES (?,?,?)').run(
+async function audit(db, actor, action, detail) {
+  await db.prepare('INSERT INTO audit_log (competition_id, actor, action, detail) VALUES (?,?,?,?)').run(
+    db.competitionId,
     String(actor ?? 'system'),
     String(action),
     detail == null ? null : JSON.stringify(detail)
@@ -291,12 +272,12 @@ function getStartingRoundOptions(entryCount) {
   if (entryCount >= 7 && entryCount <= 8) {
     return [
       { kind: 'final', label: 'Final' },
-      { kind: 'semifinal', label: 'Semifinal' }
+      { kind: 'semifinal', label: '1/2 Final' }
     ];
   }
   if (entryCount >= 13 && entryCount <= 15) {
     return [
-      { kind: 'semifinal', label: 'Semifinal' },
+      { kind: 'semifinal', label: '1/2 Final' },
       { kind: 'quarterfinal', label: '1/4 Final' }
     ];
   }
@@ -321,7 +302,7 @@ function getStartingRoundOptions(entryCount) {
 }
 
 module.exports = {
-  openDb, getActiveCompetition, audit, SCHEMA_PATH,
-  firstRoundKind, nextRoundKind, roundLabel, placeRange, ROUND_LADDER,
+  openDb, Db, getActiveCompetition, audit,
+  recallFor, firstRoundKind, nextRoundKind, roundLabel, placeRange, ROUND_LADDER,
   suggestedFirstRound, getStartingRoundOptions,
 };

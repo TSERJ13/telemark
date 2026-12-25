@@ -2,7 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { openDb } = require('../src/db');
+const { testDb } = require('./helpers');
+
+const ownerOf = async (db) => (await db.prepare('SELECT id FROM organizer').get()).id;
 const { createSupabase } = require('../src/sync/supabaseClient');
 const { pullCompetition } = require('../src/sync/pull');
 const { generateStartNumbers } = require('../src/core/numbering');
@@ -91,28 +93,31 @@ function mockFetch(data) {
 /* ------------------------------------------------------------------- */
 test('pull + numbering: continuous across categories', async () => {
   const data = buildMockData();
-  const db = openDb(':memory:');
+  const db = await testDb();
   const supa = createSupabase({ url: 'https://x.supabase.co', key: 'k', fetchImpl: mockFetch(data) });
 
-  const res = await pullCompetition(db, supa, data.TID);
+  const res = await pullCompetition(db, supa, data.TID, await ownerOf(db));
   assert.strictEqual(res.categories, 3);
   assert.strictEqual(res.entries, 48); // 33 + 10 + 5
   assert.strictEqual(res.judges, 4);
 
   // judge letters A,B,C for the 3 judges, none for chairman
-  const letters = db.prepare("SELECT full_name, judge_letter FROM official WHERE role='judge' ORDER BY judge_letter").all();
+  const letters = await db.prepare("SELECT full_name, judge_letter FROM official WHERE role='judge' ORDER BY judge_letter").all();
   assert.deepStrictEqual(letters.map((l) => l.judge_letter), ['A', 'B', 'C']);
-  const chair = db.prepare("SELECT judge_letter FROM official WHERE role='chairman'").get();
+  const chair = await db.prepare("SELECT judge_letter FROM official WHERE role='chairman'").get();
   assert.strictEqual(chair.judge_letter, null);
 
+  // every imported official can sign in
+  assert.strictEqual((await db.prepare('SELECT COUNT(*) n FROM official WHERE pin IS NULL').get()).n, 0);
+
   // couple name resolution (Latin, two names)
-  const couple = db.prepare("SELECT name1, name2 FROM entry WHERE src_id='RC1'").get();
+  const couple = await db.prepare("SELECT name1, name2 FROM entry WHERE src_id='RC1'").get();
   assert.strictEqual(couple.name1, 'Man1 Lat');
   assert.strictEqual(couple.name2, 'Woman1 Lat');
 
   // generate numbers
-  db.prepare('UPDATE category SET chairman_confirmed=1').run();
-  const num = generateStartNumbers(db, data.TID, { order: 'name' });
+  await db.prepare('UPDATE category SET chairman_confirmed=1').run();
+  const num = await generateStartNumbers(db.forCompetition(res.competitionId), { order: 'name' });
   assert.strictEqual(num.startFrom, 1);
   assert.strictEqual(num.lastNumber, 48);
 
@@ -123,16 +128,18 @@ test('pull + numbering: continuous across categories', async () => {
   assert.deepStrictEqual(byName[2], { name: 'Couples Latin Youth', from: 44, to: 48, count: 5 });
 
   // "Zzz Nini" sorts last in category A -> number 33
-  const nini = db.prepare("SELECT start_number FROM entry WHERE name1='Zzz Nini'").get();
+  const nini = await db.prepare("SELECT start_number FROM entry WHERE name1='Zzz Nini'").get();
   assert.strictEqual(nini.start_number, 33);
 });
 
 test('pull is idempotent (re-run does not duplicate)', async () => {
   const data = buildMockData();
-  const db = openDb(':memory:');
+  const db = await testDb();
   const supa = createSupabase({ url: 'https://x.supabase.co', key: 'k', fetchImpl: mockFetch(data) });
-  await pullCompetition(db, supa, data.TID);
-  await pullCompetition(db, supa, data.TID); // second pull
-  const n = db.prepare('SELECT COUNT(*) c FROM entry').get().c;
+  await pullCompetition(db, supa, data.TID, await ownerOf(db));
+  await pullCompetition(db, supa, data.TID, await ownerOf(db)); // second pull
+  const n = (await db.prepare('SELECT COUNT(*) c FROM entry').get()).c;
   assert.strictEqual(n, 48); // not 96
+  const { m } = await db.prepare("SELECT COUNT(*) m FROM competition WHERE src_id=?").get(data.TID);
+  assert.strictEqual(m, 1);
 });

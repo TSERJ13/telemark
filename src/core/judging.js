@@ -19,8 +19,8 @@
 const { audit } = require('../db');
 
 /* ---- read: the marking view for one judge on one dance ------------ */
-function getMarkingView(db, roundDanceId, officialId) {
-  const rd = db
+async function getMarkingView(db, roundDanceId, officialId) {
+  const rd = await db
     .prepare(
       `SELECT rd.id, rd.dance_code, rd.round_id, r.kind, r.recall_count, r.category_id
        FROM round_dance rd JOIN round r ON r.id = rd.round_id
@@ -29,10 +29,10 @@ function getMarkingView(db, roundDanceId, officialId) {
     .get(roundDanceId);
   if (!rd) throw new Error('round_dance not found');
 
-  const cat = db.prepare('SELECT judging_system FROM category WHERE id=?').get(rd.category_id);
+  const cat = await db.prepare('SELECT judging_system FROM category WHERE id=?').get(rd.category_id);
   const judgingSystem = cat ? cat.judging_system : 'relative';
 
-  const couples = db
+  const couples = await db
     .prepare(
       `SELECT he.heat_number, e.id AS entry_id, e.start_number, e.name1, e.name2, e.status,
               m.place, m.cross_mark, m.is_helpmark, m.confirmed_at,
@@ -63,7 +63,7 @@ function getMarkingView(db, roundDanceId, officialId) {
       score_ps: c.score_ps ?? null,
       score_cp: c.score_cp ?? null,
       grade_score: c.grade_score ?? null,
-    });
+  });
   }
 
   const isFinal = String(rd.kind).toLowerCase() === 'final';
@@ -71,7 +71,7 @@ function getMarkingView(db, roundDanceId, officialId) {
   const numCouples = couples.length;
   const target = isFinal ? numCouples : rd.recall_count;
 
-  const cs = db
+  const cs = await db
     .prepare('SELECT value, signed_at FROM checksum WHERE round_dance_id=? AND official_id=?')
     .get(roundDanceId, officialId);
 
@@ -93,8 +93,8 @@ function getMarkingView(db, roundDanceId, officialId) {
 }
 
 /* ---- guard: is this dance locked for this judge? ------------------ */
-function isConfirmed(db, roundDanceId, officialId) {
-  const row = db
+async function isConfirmed(db, roundDanceId, officialId) {
+  const row = await db
     .prepare(
       `SELECT 1 FROM mark WHERE round_dance_id=? AND official_id=? AND confirmed_at IS NOT NULL LIMIT 1`
     )
@@ -102,63 +102,58 @@ function isConfirmed(db, roundDanceId, officialId) {
   return !!row;
 }
 
-function upsertMark(db, roundDanceId, officialId, entryId, fields) {
-  const existing = db
-    .prepare(
-      'SELECT id FROM mark WHERE round_dance_id=? AND official_id=? AND entry_id=?'
-    )
-    .get(roundDanceId, officialId, entryId);
-  if (existing) {
-    const sets = Object.keys(fields).map((k) => `${k}=?`).join(', ');
-    db.prepare(`UPDATE mark SET ${sets} WHERE id=?`).run(
-      ...Object.values(fields), existing.id
-    );
-  } else {
-    const cols = ['round_dance_id', 'official_id', 'entry_id', ...Object.keys(fields)];
-    const ph = cols.map(() => '?').join(',');
-    db.prepare(`INSERT INTO mark (${cols.join(',')}) VALUES (${ph})`).run(
-      roundDanceId, officialId, entryId, ...Object.values(fields)
-    );
-  }
+async function upsertMark(db, roundDanceId, officialId, entryId, fields) {
+  const cols = Object.keys(fields);
+  await db.prepare(
+    `INSERT INTO mark (round_dance_id, official_id, entry_id, ${cols.join(', ')})
+     VALUES (?,?,?,${cols.map(() => '?').join(',')})
+     ON CONFLICT (round_dance_id, official_id, entry_id)
+     DO UPDATE SET ${cols.map((c) => `${c}=excluded.${c}`).join(', ')}`
+  ).run(roundDanceId, officialId, entryId, ...Object.values(fields));
+}
+
+/**
+ * Run one change to a judge's marks for a dance. Changes for the same judge and
+ * dance wait for each other, so fast taps cannot exceed the limit or slip in
+ * after a confirmation. Confirmed marks are not touched.
+ */
+function changeMarks(db, roundDanceId, officialId, fn) {
+  return db.lockTx(`marks:${roundDanceId}:${officialId}`, async () => {
+    if (await isConfirmed(db, roundDanceId, officialId)) return { ok: false, reason: 'locked' };
+    return (await fn()) || { ok: true };
+  });
 }
 
 /* ---- write: set a place (final). Place is unique -> swaps out. ---- */
 function setPlace(db, roundDanceId, officialId, entryId, place) {
-  if (isConfirmed(db, roundDanceId, officialId))
-    return { ok: false, reason: 'locked' };
-  // clear this place from any other couple this judge gave it to
-  db.prepare(
-    `UPDATE mark SET place=NULL
-     WHERE round_dance_id=? AND official_id=? AND place=? AND entry_id<>?`
-  ).run(roundDanceId, officialId, place, entryId);
-  upsertMark(db, roundDanceId, officialId, entryId, { place });
-  return { ok: true };
+  return changeMarks(db, roundDanceId, officialId, async () => {
+    // clear this place from any other couple this judge gave it to
+    await db.prepare(
+      `UPDATE mark SET place=NULL
+       WHERE round_dance_id=? AND official_id=? AND place=? AND entry_id<>?`
+    ).run(roundDanceId, officialId, place, entryId);
+    await upsertMark(db, roundDanceId, officialId, entryId, { place });
+  });
 }
 
 /* ---- write: toggle a cross (intermediate). Enforces target cap. --- */
 function setCross(db, roundDanceId, officialId, entryId, value) {
-  if (isConfirmed(db, roundDanceId, officialId))
-    return { ok: false, reason: 'locked' };
-  if (value) {
-    const view = getMarkingView(db, roundDanceId, officialId);
-    const current = Object.values(view.heats).flat().filter((c) => c.cross).length;
-    const already = db
-      .prepare('SELECT cross_mark FROM mark WHERE round_dance_id=? AND official_id=? AND entry_id=?')
-      .get(roundDanceId, officialId, entryId);
-    if (!(already && already.cross_mark) && current >= view.target) {
-      return { ok: false, reason: 'limit', target: view.target };
+  return changeMarks(db, roundDanceId, officialId, async () => {
+    if (value) {
+      const view = await getMarkingView(db, roundDanceId, officialId);
+      const crossed = Object.values(view.heats).flat().filter((c) => c.cross);
+      if (!crossed.some((c) => c.entry_id === entryId) && crossed.length >= view.target) {
+        return { ok: false, reason: 'limit', target: view.target };
+      }
     }
-  }
-  upsertMark(db, roundDanceId, officialId, entryId, { cross_mark: value ? 1 : 0 });
-  return { ok: true };
+    await upsertMark(db, roundDanceId, officialId, entryId, { cross_mark: value ? 1 : 0 });
+  });
 }
 
 /* ---- write: toggle helpmark (independent, never a recall) --------- */
 function setHelp(db, roundDanceId, officialId, entryId, value) {
-  if (isConfirmed(db, roundDanceId, officialId))
-    return { ok: false, reason: 'locked' };
-  upsertMark(db, roundDanceId, officialId, entryId, { is_helpmark: parseInt(value, 10) || 0 });
-  return { ok: true };
+  return changeMarks(db, roundDanceId, officialId, () =>
+    upsertMark(db, roundDanceId, officialId, entryId, { is_helpmark: parseInt(value, 10) || 0 }));
 }
 
 /* ---- checksum (computed from the judge's marks, on device) -------- */
@@ -215,84 +210,69 @@ function computeChecksum(view, marks) {
 
 /* ---- write: set component scores (JS 3.0 points scoring) ----------- */
 function setComponents(db, roundDanceId, officialId, entryId, scores) {
-  if (isConfirmed(db, roundDanceId, officialId))
-    return { ok: false, reason: 'locked' };
-  upsertMark(db, roundDanceId, officialId, entryId, {
-    score_tq: scores.tq,
-    score_mm: scores.mm,
-    score_ps: scores.ps,
-    score_cp: scores.cp,
-  });
-  return { ok: true };
+  return changeMarks(db, roundDanceId, officialId, () =>
+    upsertMark(db, roundDanceId, officialId, entryId, {
+      score_tq: scores.tq,
+      score_mm: scores.mm,
+      score_ps: scores.ps,
+      score_cp: scores.cp,
+    }));
 }
 
 /* ---- grading: a single numeric score per dancer ------------------ */
 function setScore(db, roundDanceId, officialId, entryId, value) {
-  if (isConfirmed(db, roundDanceId, officialId))
-    return { ok: false, reason: 'locked' };
   const v = value == null || value === '' ? null : Number(value);
-  upsertMark(db, roundDanceId, officialId, entryId, { grade_score: v });
-  return { ok: true };
+  return changeMarks(db, roundDanceId, officialId, () =>
+    upsertMark(db, roundDanceId, officialId, entryId, { grade_score: v }));
 }
 
 /* ---- confirm a dance: validate, store checksum, lock marks -------- */
 function confirmDance(db, roundDanceId, officialId) {
-  const view = getMarkingView(db, roundDanceId, officialId);
-  const marks = db
-    .prepare('SELECT place, cross_mark, score_tq, score_mm, score_ps, score_cp, grade_score FROM mark WHERE round_dance_id=? AND official_id=?')
-    .all(roundDanceId, officialId);
-  const cs = computeChecksum(view, marks);
-  if (!cs.valid) return { ok: false, reason: 'invalid', checksum: cs };
+  return db.lockTx(`marks:${roundDanceId}:${officialId}`, async () => {
+    const view = await getMarkingView(db, roundDanceId, officialId);
+    const marks = await db
+      .prepare('SELECT place, cross_mark, score_tq, score_mm, score_ps, score_cp, grade_score FROM mark WHERE round_dance_id=? AND official_id=?')
+      .all(roundDanceId, officialId);
+    const cs = computeChecksum(view, marks);
+    if (!cs.valid) return { ok: false, reason: 'invalid', checksum: cs };
 
-  db.exec('BEGIN');
-  try {
-    const ts = db.prepare("SELECT datetime('now') t").get().t;
-    db.prepare(
-      'UPDATE mark SET confirmed_at=? WHERE round_dance_id=? AND official_id=?'
-    ).run(ts, roundDanceId, officialId);
-    db.prepare(
+    await db.prepare(
+      'UPDATE mark SET confirmed_at=now() WHERE round_dance_id=? AND official_id=?'
+    ).run(roundDanceId, officialId);
+    await db.prepare(
       `INSERT INTO checksum (round_dance_id, official_id, value)
        VALUES (?,?,?)
        ON CONFLICT(round_dance_id, official_id) DO UPDATE SET value=excluded.value`
     ).run(roundDanceId, officialId, cs.value);
-    audit(db, officialId, 'mark.confirm', { roundDanceId, checksum: cs.value });
-    db.exec('COMMIT');
-  } catch (e) {
-    db.exec('ROLLBACK');
-    throw e;
-  }
-  return { ok: true, checksum: cs, confirmedAt: true };
+    await audit(db, officialId, 'mark.confirm', { roundDanceId, checksum: cs.value });
+    return { ok: true, checksum: cs, confirmedAt: true };
+  });
 }
 
 /* ---- judge signs the checksum (WDSF 7.5 digital signature) -------- */
-function signChecksum(db, roundDanceId, officialId, signatureBlob) {
-  const ts = db.prepare("SELECT datetime('now') t").get().t;
-  const r = db
+async function signChecksum(db, roundDanceId, officialId, signatureBlob) {
+  const signedAt = new Date();
+  const r = await db
     .prepare(
       'UPDATE checksum SET signed_at=?, signature_blob=? WHERE round_dance_id=? AND official_id=?'
     )
-    .run(ts, signatureBlob ?? null, roundDanceId, officialId);
+    .run(signedAt, signatureBlob ?? null, roundDanceId, officialId);
   if (r.changes === 0) return { ok: false, reason: 'no-checksum' };
-  audit(db, officialId, 'checksum.sign', { roundDanceId });
-  return { ok: true, signedAt: ts };
+  await audit(db, officialId, 'checksum.sign', { roundDanceId });
+  return { ok: true, signedAt };
 }
 
 /* ---- chairman reopens a confirmed dance (WDSF 1.1 / 7.10) --------- */
-function reopenDance(db, roundDanceId, officialId) {
-  db.exec('BEGIN');
-  try {
-    db.prepare(
+async function reopenDance(db, roundDanceId, officialId, actor = 'chairman') {
+  await db.tx(async () => {
+    await db.prepare(
       'UPDATE mark SET confirmed_at=NULL WHERE round_dance_id=? AND official_id=?'
     ).run(roundDanceId, officialId);
-    db.prepare(
+    await db.prepare(
       'DELETE FROM checksum WHERE round_dance_id=? AND official_id=?'
     ).run(roundDanceId, officialId);
-    audit(db, 'chairman', 'mark.reopen', { roundDanceId, officialId });
-    db.exec('COMMIT');
-  } catch (e) {
-    db.exec('ROLLBACK');
-    throw e;
-  }
+    await audit(db, actor, 'mark.reopen', { roundDanceId, officialId });
+  });
   return { ok: true };
 }
 

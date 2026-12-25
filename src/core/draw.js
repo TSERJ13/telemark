@@ -16,6 +16,7 @@
  */
 
 const { audit } = require('../db');
+const { UserError } = require('./errors');
 
 /* --- tiny seedable PRNG (mulberry32) so draws are reproducible ----- */
 function rng(seed) {
@@ -37,14 +38,14 @@ function shuffle(arr, rand) {
 }
 
 /* --- which entries belong to a round ------------------------------- */
-function entriesForRound(db, round) {
+async function entriesForRound(db, round) {
   const starCouplesEnabled = round.star_couples_enabled === 1;
 
   if (round.ordinal === 1) {
     if (starCouplesEnabled) {
-      const hasNonSeeded = db.prepare("SELECT 1 FROM entry WHERE category_id=? AND is_seeded=0 AND status NOT IN ('withdrawn','disqualified') LIMIT 1").get(round.category_id);
+      const hasNonSeeded = await db.prepare("SELECT 1 FROM entry WHERE category_id=? AND is_seeded=0 AND status NOT IN ('withdrawn','disqualified') LIMIT 1").get(round.category_id);
       if (hasNonSeeded) {
-        return db
+        return await db
           .prepare(
             `SELECT id, start_number, is_seeded FROM entry
              WHERE category_id=? AND is_seeded=0 AND status NOT IN ('withdrawn','disqualified')
@@ -53,7 +54,7 @@ function entriesForRound(db, round) {
           .all(round.category_id);
       }
     }
-    return db
+    return await db
       .prepare(
         `SELECT id, start_number, is_seeded FROM entry
          WHERE category_id=? AND status NOT IN ('withdrawn','disqualified')
@@ -62,7 +63,7 @@ function entriesForRound(db, round) {
       .all(round.category_id);
   }
 
-  const prev = db
+  const prev = await db
     .prepare(
       'SELECT id, kind, ordinal FROM round WHERE category_id=? AND ordinal=?'
     )
@@ -70,7 +71,7 @@ function entriesForRound(db, round) {
   if (!prev) throw new Error('Previous round not found for recall');
 
   if (round.kind === 'redance') {
-    return db
+    return await db
       .prepare(
         `SELECT e.id, e.start_number, e.is_seeded
          FROM recall_result rr JOIN entry e ON e.id = rr.entry_id
@@ -81,7 +82,7 @@ function entriesForRound(db, round) {
   }
 
   if (prev.kind === 'redance') {
-    const redanceRecalled = db
+    const redanceRecalled = await db
       .prepare(
         `SELECT e.id, e.start_number, e.is_seeded
          FROM recall_result rr JOIN entry e ON e.id = rr.entry_id
@@ -89,7 +90,7 @@ function entriesForRound(db, round) {
       )
       .all(prev.id);
 
-    const grandPrev = db
+    const grandPrev = await db
       .prepare(
         'SELECT id FROM round WHERE category_id=? AND ordinal=?'
       )
@@ -97,14 +98,14 @@ function entriesForRound(db, round) {
 
     let clearlyIn = [];
     if (grandPrev) {
-      const tiedEntry = db.prepare('SELECT entry_id FROM recall_result WHERE round_id=? LIMIT 1').get(prev.id);
+      const tiedEntry = await db.prepare('SELECT entry_id FROM recall_result WHERE round_id=? LIMIT 1').get(prev.id);
       let cutCrosses = 0;
       if (tiedEntry) {
-        const row = db.prepare('SELECT crosses FROM recall_result WHERE round_id=? AND entry_id=?').get(grandPrev.id, tiedEntry.entry_id);
+        const row = await db.prepare('SELECT crosses FROM recall_result WHERE round_id=? AND entry_id=?').get(grandPrev.id, tiedEntry.entry_id);
         if (row) cutCrosses = row.crosses;
       }
 
-      clearlyIn = db
+      clearlyIn = await db
         .prepare(
           `SELECT e.id, e.start_number, e.is_seeded
            FROM recall_result rr JOIN entry e ON e.id = rr.entry_id
@@ -121,7 +122,7 @@ function entriesForRound(db, round) {
     return combined.sort((a, b) => a.start_number - b.start_number);
   }
 
-  const recalled = db
+  const recalled = await db
     .prepare(
       `SELECT e.id, e.start_number, e.is_seeded
        FROM recall_result rr JOIN entry e ON e.id = rr.entry_id
@@ -131,7 +132,7 @@ function entriesForRound(db, round) {
     .all(prev.id);
 
   if (round.ordinal === 2 && starCouplesEnabled) {
-    const starCouples = db
+    const starCouples = await db
       .prepare(
         `SELECT id, start_number, is_seeded FROM entry
          WHERE category_id=? AND is_seeded=1 AND status NOT IN ('withdrawn','disqualified')`
@@ -175,14 +176,14 @@ function distributeFixed(entries, numHeats) {
  * Create a round (+ its round_dance rows) for a category.
  * @param opts { ordinal, kind, dances:[codes], recallCount, drawMode, maxPerHeat, starCouplesEnabled }
  */
-function createRound(db, categoryId, opts) {
+async function createRound(db, categoryId, opts) {
   const {
     ordinal, kind, dances, recallCount = null,
     drawMode = 'random_per_dance', maxPerHeat = 8,
     starCouplesEnabled = 0,
   } = opts;
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO round (category_id, ordinal, kind, recall_count, draw_mode, star_couples_enabled, status)
      VALUES (?,?,?,?,?,?, 'pending')
      ON CONFLICT(category_id, ordinal) DO UPDATE SET
@@ -190,17 +191,17 @@ function createRound(db, categoryId, opts) {
        draw_mode=excluded.draw_mode, star_couples_enabled=excluded.star_couples_enabled`
   ).run(categoryId, ordinal, kind, recallCount, drawMode, starCouplesEnabled ? 1 : 0);
 
-  const round = db
+  const round = await db
     .prepare('SELECT * FROM round WHERE category_id=? AND ordinal=?')
     .get(categoryId, ordinal);
 
   // (re)create round_dance rows
-  db.prepare('DELETE FROM round_dance WHERE round_id=?').run(round.id);
-  dances.forEach((code, i) => {
-    db.prepare(
+  await db.prepare('DELETE FROM round_dance WHERE round_id=?').run(round.id);
+  for (const [i, code] of dances.entries()) {
+    await db.prepare(
       'INSERT INTO round_dance (round_id, dance_code, dance_order) VALUES (?,?,?)'
     ).run(round.id, code, i + 1);
-  });
+  }
 
   round._maxPerHeat = maxPerHeat;
   return round;
@@ -211,19 +212,19 @@ function createRound(db, categoryId, opts) {
  * @param opts { numHeats, maxPerHeat, seed }
  * @returns { numHeats, dances:[{dance, heats:{n:[numbers...]}}] }
  */
-function drawRound(db, roundId, opts = {}) {
-  const round = db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
-  if (!round) throw new Error('Round not found');
+async function drawRound(db, roundId, opts = {}) {
+  const round = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
+  if (!round) throw new UserError('Round not found', 404);
 
-  const entries = entriesForRound(db, round);
-  if (!entries.length) throw new Error('No entries to draw');
+  const entries = await entriesForRound(db, round);
+  if (!entries.length) throw new UserError('No entries to draw');
 
   const maxPerHeat = opts.maxPerHeat ?? 8;
   const numHeats = round.draw_mode === 'solo_rotation' ? 1 : (opts.numHeats ?? Math.max(1, Math.ceil(entries.length / maxPerHeat)));
   const seed = opts.seed ?? (Date.now() & 0x7fffffff);
   const rand = rng(seed);
 
-  const dancesRows = db
+  const dancesRows = await db
     .prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order')
     .all(roundId);
 
@@ -231,15 +232,15 @@ function drawRound(db, roundId, opts = {}) {
   const clearHeats = db.prepare(
     'DELETE FROM heat_entry WHERE round_dance_id=?'
   );
-  const insHeat = db.prepare(
-    'INSERT INTO heat_entry (round_dance_id, entry_id, heat_number, order_index) VALUES (?,?,?,?)'
+  const insHeats = db.prepare(
+    `INSERT INTO heat_entry (round_dance_id, entry_id, heat_number, order_index)
+     SELECT ?::bigint, * FROM unnest(?::bigint[], ?::int[], ?::int[])`
   );
   const numberOf = new Map(entries.map((e) => [e.id, e.start_number]));
 
   const result = { numHeats, mode: round.draw_mode, dances: [] };
 
-  db.exec('BEGIN');
-  try {
+  await db.tx(async () => {
     let sharedAssign = null;
     if (round.draw_mode === 'random_all_same') {
       sharedAssign = distribute(shuffle(entries, rand), numHeats);
@@ -283,10 +284,9 @@ function drawRound(db, roundId, opts = {}) {
         }
       }
 
-      clearHeats.run(rd.id);
-      for (const [entryId, info] of assign) {
-        insHeat.run(rd.id, entryId, info.heatNo, info.orderIdx);
-      }
+      await clearHeats.run(rd.id);
+      const placed = [...assign.values()];
+      await insHeats.run(rd.id, [...assign.keys()], placed.map((p) => p.heatNo), placed.map((p) => p.orderIdx));
 
       const heats = {};
       // For solo_rotation we want to preserve order_index order!
@@ -300,15 +300,11 @@ function drawRound(db, roundId, opts = {}) {
       result.dances.push({ dance: rd.dance_code, heats });
     }
 
-    setNumHeats.run(numHeats, 'drawn', roundId);
-    audit(db, 'system', 'round.draw', {
+    await setNumHeats.run(numHeats, 'drawn', roundId);
+    await audit(db, 'system', 'round.draw', {
       roundId, mode: round.draw_mode, numHeats, entries: entries.length, seed,
-    });
-    db.exec('COMMIT');
-  } catch (e) {
-    db.exec('ROLLBACK');
-    throw e;
-  }
+  });
+  });
 
   result.seed = seed;
   return result;

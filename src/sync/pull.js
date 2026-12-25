@@ -11,56 +11,54 @@
  */
 
 const { audit } = require('../db');
+const { UserError } = require('../core/errors');
+const { createCompetition } = require('../core/tournament');
+const { fillMissingPins } = require('../core/officials');
 
 const latin = (f, l) => [f, l].filter(Boolean).join(' ').trim() || null;
 const geo   = (f, l) => [f, l].filter(Boolean).join(' ').trim() || null;
 
-function upsertCompetition(db, t) {
-  db.prepare(
-    `INSERT INTO competition (src_id, name, event_date, location, organizer_names, is_locked, synced_at)
-     VALUES (?,?,?,?,?, 0, datetime('now'))
-     ON CONFLICT(src_id) DO UPDATE SET
-       name=excluded.name, event_date=excluded.event_date,
-       location=excluded.location, organizer_names=excluded.organizer_names,
-       synced_at=datetime('now')`
-  ).run(t.id, t.name, t.event_date ?? null, t.location ?? null, t.organizer_names ?? null);
-  return db.prepare('SELECT id FROM competition WHERE src_id=?').get(t.id).id;
+async function upsertCompetition(db, organizerId, t) {
+  const existing = await db.prepare('SELECT id FROM competition WHERE organizer_id=? AND src_id=?').get(organizerId, String(t.id));
+  const { id } = existing || await createCompetition(db, organizerId, { ...t, src_id: String(t.id) });
+  await db.prepare(
+    'UPDATE competition SET name=?, event_date=?, location=?, organizer_names=?, synced_at=now() WHERE id=?'
+  ).run(t.name, t.event_date ?? null, t.location ?? null, t.organizer_names ?? null, id);
+  return id;
 }
 
-function upsertCategory(db, compId, c) {
-  db.prepare(
+async function upsertCategory(db, compId, c) {
+  await db.prepare(
     `INSERT INTO category
        (src_id, competition_id, name, allowed_classes, dances,
         min_age, max_age, session_number, session_time, category_order, entry_fee, synced_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?, datetime('now'))
-     ON CONFLICT(src_id) DO UPDATE SET
-       competition_id=excluded.competition_id,
+     VALUES (?,?,?,?,?,?,?,?,?,?,?, now())
+     ON CONFLICT(competition_id, src_id) DO UPDATE SET
        name=excluded.name, allowed_classes=excluded.allowed_classes,
        dances=excluded.dances,
        min_age=excluded.min_age, max_age=excluded.max_age,
        session_number=excluded.session_number, session_time=excluded.session_time,
        category_order=excluded.category_order, entry_fee=excluded.entry_fee,
-       synced_at=datetime('now')`
+       synced_at=now()`
   ).run(
     c.id, compId, c.category_name, c.allowed_classes ?? '', c.dances ?? '',
     c.min_age ?? 0, c.max_age ?? 99, c.session_number ?? 0,
     c.session_time ?? '', c.category_order ?? 0, c.entry_fee ?? 0
   );
-  return db.prepare('SELECT id FROM category WHERE src_id=?').get(c.id).id;
+  return (await db.prepare('SELECT id FROM category WHERE competition_id=? AND src_id=?').get(compId, c.id)).id;
 }
 
-function upsertOfficial(db, compId, j, letter) {
-  db.prepare(
+async function upsertOfficial(db, compId, j, letter) {
+  await db.prepare(
     `INSERT INTO official (src_id, competition_id, full_name, role, judge_letter, synced_at)
-     VALUES (?,?,?,?,?, datetime('now'))
-     ON CONFLICT(src_id) DO UPDATE SET
-       competition_id=excluded.competition_id,
+     VALUES (?,?,?,?,?, now())
+     ON CONFLICT(competition_id, src_id) DO UPDATE SET
        full_name=excluded.full_name, role=excluded.role,
-       judge_letter=excluded.judge_letter, synced_at=datetime('now')`
+       judge_letter=excluded.judge_letter, synced_at=now()`
   ).run(j.id, compId, j.full_name, j.role ?? 'judge', letter);
 }
 
-function upsertEntry(db, compId, catLocalId, r, athletes, studios) {
+async function upsertEntry(db, compId, catLocalId, r, athletes, studios) {
   const a1 = athletes.get(r.athlete1_id);
   const a2 = r.athlete2_id ? athletes.get(r.athlete2_id) : null;
 
@@ -78,17 +76,17 @@ function upsertEntry(db, compId, catLocalId, r, athletes, studios) {
 
   const studio = r.studio_id ? studios.get(r.studio_id) : null;
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO entry
        (src_id, competition_id, category_id, athlete1_src_id, name1, name1_ka,
         athlete2_src_id, name2, name2_ka, studio_src_id, studio_name, final_place, synced_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?, datetime('now'))
-     ON CONFLICT(src_id) DO UPDATE SET
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?, now())
+     ON CONFLICT(competition_id, src_id) DO UPDATE SET
        category_id=excluded.category_id,
        name1=excluded.name1, name1_ka=excluded.name1_ka,
        name2=excluded.name2, name2_ka=excluded.name2_ka,
        studio_name=excluded.studio_name,
-       synced_at=datetime('now')`
+       synced_at=now()`
   ).run(
     r.id, compId, catLocalId, r.athlete1_id ?? null, name1, name1_ka,
     r.athlete2_id ?? null, name2, name2_ka,
@@ -96,7 +94,7 @@ function upsertEntry(db, compId, catLocalId, r, athletes, studios) {
   );
 }
 
-async function pullCompetition(db, supabase, srcId) {
+async function pullCompetition(db, supabase, srcId, organizerId) {
   // 1. Fetch all data remotely (async, read-only)
   const [tournamentRows, categories, judges, registrations] = await Promise.all([
     supabase.tournament(srcId),
@@ -105,7 +103,7 @@ async function pullCompetition(db, supabase, srcId) {
     supabase.registrations(srcId),
   ]);
   const tournament = Array.isArray(tournamentRows) ? tournamentRows[0] : tournamentRows;
-  if (!tournament) throw new Error(`Tournament ${srcId} not found on dancesport.ge`);
+  if (!tournament) throw new UserError('Tournament not found on dancesport.ge', 404);
 
   const athleteIds = [...new Set(registrations.flatMap(r => [r.athlete1_id, r.athlete2_id]).filter(Boolean))];
   const studioIds  = [...new Set(registrations.map(r => r.studio_id).filter(Boolean))];
@@ -117,54 +115,52 @@ async function pullCompetition(db, supabase, srcId) {
   const studios  = new Map(studioRows.map(s => [s.id, s]));
 
   // 2. Write everything in one transaction — UPSERT only, no DELETE
-  db.exec('BEGIN');
-  try {
-    const compId = upsertCompetition(db, tournament);
+  const competitionId = await db.tx(async () => {
+    const compId = await upsertCompetition(db, organizerId, tournament);
+    const bound = db.forCompetition(compId);
 
     const catLocal = new Map();
     for (const c of categories) {
-      catLocal.set(c.id, upsertCategory(db, compId, c));
+      catLocal.set(c.id, await upsertCategory(db, compId, c));
     }
 
     // Assign letters A,B,C... to judges in fetch order, preserving existing ones
     const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     const usedLetters = new Set(
-      db.prepare("SELECT judge_letter FROM official WHERE competition_id=? AND judge_letter IS NOT NULL").all(compId).map(r => r.judge_letter)
+      (await db.prepare("SELECT judge_letter FROM official WHERE competition_id=? AND judge_letter IS NOT NULL").all(compId)).map(r => r.judge_letter)
     );
     let li = 0;
     for (const j of judges) {
       const isJudge = (j.role ?? 'judge') === 'judge';
       // If this official already has a letter, keep it
-      const existing = db.prepare("SELECT judge_letter FROM official WHERE src_id=?").get(j.id);
+      const existing = await db.prepare("SELECT judge_letter FROM official WHERE competition_id=? AND src_id=?").get(compId, j.id);
       let letter = existing ? existing.judge_letter : null;
       if (isJudge && !letter) {
         while (li < LETTERS.length && usedLetters.has(LETTERS[li])) li++;
         letter = LETTERS[li++] ?? null;
         if (letter) usedLetters.add(letter);
       }
-      upsertOfficial(db, compId, j, letter);
+      await upsertOfficial(db, compId, j, letter);
     }
 
     for (const r of registrations) {
       const catLocalId = catLocal.get(r.category_id);
       if (!catLocalId) continue;
-      upsertEntry(db, compId, catLocalId, r, athletes, studios);
+      await upsertEntry(db, compId, catLocalId, r, athletes, studios);
     }
 
-    db.prepare("UPDATE sync_state SET last_pull_at=datetime('now'), active_competition_id=? WHERE id=1").run(compId);
-    audit(db, 'system', 'sync.pull', {
+    await fillMissingPins(bound);
+    await audit(bound, 'system', 'sync.pull', {
       srcId,
       categories: categories.length,
       judges: judges.length,
       registrations: registrations.length,
     });
-    db.exec('COMMIT');
-  } catch (e) {
-    db.exec('ROLLBACK');
-    throw e;
-  }
+    return compId;
+  });
 
   return {
+    competitionId,
     competitionSrcId: srcId,
     categories: categories.length,
     judges: judges.length,

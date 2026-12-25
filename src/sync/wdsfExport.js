@@ -16,19 +16,19 @@ const { audit, getActiveCompetition } = require('../db');
 const coupleName = (e) => (e.name2 ? `${e.name1} & ${e.name2}` : e.name1);
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
-function buildPayload(db, categoryId) {
-  const comp = getActiveCompetition(db) || {};
-  const cat = db.prepare('SELECT * FROM category WHERE id=?').get(categoryId);
+async function buildPayload(db, categoryId) {
+  const comp = (await getActiveCompetition(db)) || {};
+  const cat = await db.prepare('SELECT * FROM category WHERE id=?').get(categoryId);
   if (!cat) throw new Error('category not found');
 
-  const results = db.prepare(
+  const results = await db.prepare(
     `SELECT p.place, p.tie, e.start_number, e.name1, e.name2,
             e.athlete1_src_id, e.athlete2_src_id
-     FROM placing p JOIN entry e ON e.id = p.entry_id
+     FROM category_placing p JOIN entry e ON e.id = p.entry_id
      WHERE p.category_id=? ORDER BY p.place, e.start_number`
   ).all(categoryId);
 
-  const missing = db.prepare(
+  const missing = await db.prepare(
     `SELECT start_number, name1, name2, status, athlete1_src_id, athlete2_src_id
      FROM entry WHERE category_id=? AND status IN ('missing','excused')
      ORDER BY start_number`
@@ -55,8 +55,8 @@ function buildPayload(db, categoryId) {
   };
 }
 
-function toHtml(db, categoryId) {
-  const p = buildPayload(db, categoryId);
+async function toHtml(db, categoryId) {
+  const p = await buildPayload(db, categoryId);
   const rows = p.results.map((r) =>
     `<tr><td>${r.placement}${r.tie ? '=' : ''}</td><td>${r.startNumber}</td><td>${esc(r.couple)}</td></tr>`
   ).join('');
@@ -75,7 +75,7 @@ function toHtml(db, categoryId) {
 async function send(db, categoryId, cfg = {}) {
   const f = cfg.fetchImpl || globalThis.fetch;
   if (!cfg.url) throw new Error('WDSF endpoint url not configured');
-  const payload = buildPayload(db, categoryId);
+  const payload = await buildPayload(db, categoryId);
   const res = await f(cfg.url, {
     method: 'POST',
     headers: {
@@ -86,7 +86,7 @@ async function send(db, categoryId, cfg = {}) {
   });
   const okText = await res.text().catch(() => '');
   if (!res.ok) throw new Error(`WDSF ${res.status}: ${okText}`);
-  audit(db, 'system', 'wdsf.send', { category: categoryId, status: res.status });
+  await audit(db, 'system', 'wdsf.send', { category: categoryId, status: res.status });
   return { ok: true, status: res.status, response: okText };
 }
 

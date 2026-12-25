@@ -1,142 +1,200 @@
 'use strict';
 
-const crypto = require('crypto');
-const { audit } = require('../db');
+/**
+ * Accounts, PINs, sessions and login limits.
+ *
+ * Three kinds of session, each tied to what it may touch:
+ *   organizer  an account; works on the tournament it has open
+ *   chairman   one tournament, entered with join code + chairman PIN
+ *   judge      one judge of one tournament, entered with join code + PIN
+ *
+ * Only a hash of each session token is stored.
+ */
 
-function hashPin(pin, salt) {
-  return crypto.pbkdf2Sync(String(pin), salt, 120000, 32, 'sha256').toString('hex');
+const crypto = require('node:crypto');
+const { promisify } = require('node:util');
+const { audit, getActiveCompetition } = require('../db');
+const { UserError } = require('./errors');
+
+const scrypt = promisify(crypto.scrypt);
+const sha256 = (v) => crypto.createHash('sha256').update(String(v)).digest('hex');
+const newSalt = () => crypto.randomBytes(16).toString('hex');
+
+async function hashSecret(secret, salt) {
+  const key = await scrypt(String(secret), salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  return key.toString('hex');
 }
 
-function isPinSet(db) {
-  const s = db.prepare('SELECT chairman_pin_hash FROM sync_state WHERE id=1').get();
-  return !!(s && s.chairman_pin_hash);
-}
-
-function setChairmanPin(db, pin) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = hashPin(pin, salt);
-  // INSERT OR REPLACE guarantees id=1 row exists
-  db.prepare(
-    `INSERT INTO sync_state (id, chairman_pin_hash, chairman_pin_salt)
-     VALUES (1, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET chairman_pin_hash=excluded.chairman_pin_hash,
-                                    chairman_pin_salt=excluded.chairman_pin_salt`
-  ).run(hash, salt);
-  audit(db, 'chairman', 'chairman.pin_set', null);
-  return true;
-}
-
-function verifyPin(db, pin) {
-  const s = db.prepare('SELECT chairman_pin_hash, chairman_pin_salt FROM sync_state WHERE id=1').get();
-  if (!s || !s.chairman_pin_hash) return false;
-  const got  = Buffer.from(hashPin(pin, s.chairman_pin_salt), 'hex');
-  const want = Buffer.from(s.chairman_pin_hash, 'hex');
+async function matches(secret, hash, salt) {
+  const got = Buffer.from(await hashSecret(secret, salt), 'hex');
+  const want = Buffer.from(hash, 'hex');
   return got.length === want.length && crypto.timingSafeEqual(got, want);
 }
 
-function resetPin(db) {
-  db.prepare('UPDATE sync_state SET chairman_pin_hash=NULL, chairman_pin_salt=NULL WHERE id=1').run();
-  audit(db, 'system', 'chairman.pin_reset', null);
-}
-
-function setLocked(db, locked) {
-  const { getActiveCompetition } = require('../db');
-  const c = getActiveCompetition(db);
-  if (!c) return;
-  db.prepare('UPDATE competition SET is_locked=? WHERE id=?').run(locked ? 1 : 0, c.id);
-  audit(db, 'chairman', locked ? 'comp.lock' : 'comp.unlock', null);
-}
-
-function isLocked(db) {
-  const { getActiveCompetition } = require('../db');
-  const c = getActiveCompetition(db);
-  return !c || c.is_locked === 1;
-}
-
-function createSessionStore(db, ttlMs = 8 * 60 * 60 * 1000) {
-  return {
-    issue() {
-      const t = crypto.randomBytes(24).toString('hex');
-      db.prepare('INSERT INTO auth_session (token, expires_at) VALUES (?, ?)').run(t, Date.now() + ttlMs);
-      return t;
-    },
-    valid(t) {
-      if (!t) return false;
-      const s = db.prepare('SELECT expires_at FROM auth_session WHERE token=?').get(t);
-      if (!s) return false;
-      if (Date.now() > s.expires_at) {
-        db.prepare('DELETE FROM auth_session WHERE token=?').run(t);
-        return false;
-      }
-      return true;
-    },
-    revoke(t) {
-      if (t) db.prepare('DELETE FROM auth_session WHERE token=?').run(t);
-    },
-    cleanup() {
-      db.prepare('DELETE FROM auth_session WHERE expires_at < ?').run(Date.now());
-    },
-  };
-}
-
+/* ---- organizer accounts --------------------------------------------- */
 const MIN_PASSWORD = 10;
+const cleanEmail = (email) => String(email ?? '').trim().toLowerCase();
+
+async function createOrganizer(db, { email, password, displayName }) {
+  email = cleanEmail(email);
+  if (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError('Enter a valid email address');
+  password = String(password ?? '');
+  if (password.length < MIN_PASSWORD) throw new UserError(`Password must be at least ${MIN_PASSWORD} characters`);
+  if (password.length > 200) throw new UserError('Password is too long');
+  const salt = newSalt();
+  const { id } = await db.prepare(
+    `INSERT INTO organizer (email, display_name, password_hash, password_salt) VALUES (?,?,?,?)
+     ON CONFLICT (email) DO NOTHING RETURNING id`
+  ).run(email, String(displayName ?? '').trim().slice(0, 120) || null, await hashSecret(password, salt), salt);
+  if (!id) throw new UserError('An account with this email already exists', 409);
+  return { id, email };
+}
+
+/** Returns the organizer when the password matches, otherwise null. */
+async function verifyLogin(db, email, password) {
+  const user = await db.prepare('SELECT * FROM organizer WHERE email=?').get(cleanEmail(email));
+  if (!user) {
+    await hashSecret(password, 'none'); // same work, so timing does not reveal which emails exist
+    return null;
+  }
+  return (await matches(password, user.password_hash, user.password_salt)) && user.is_active ? user : null;
+}
 
 /**
- * Make scrutineer_user match the configured admin exactly. Any other account is
- * removed, so databases created with the old built-in password stop accepting it.
- * Without configuration nobody can log in. To change the password, change the
- * variable and restart.
+ * Create or update the account configured through ADMIN_EMAIL / ADMIN_PASSWORD.
+ * Changing the password there signs that account out everywhere.
  */
-function syncAdminAccount(db, { email, password } = {}) {
-  email    = String(email || '').trim().toLowerCase();
-  password = String(password || '').trim();
-  if (email && password && password.length < MIN_PASSWORD) {
-    throw new Error(`ADMIN_PASSWORD must be at least ${MIN_PASSWORD} characters`);
-  }
-  if (!email || !password) {
-    const removed = db.prepare('DELETE FROM scrutineer_user').run().changes;
-    if (removed) db.prepare('DELETE FROM auth_session').run();
-    return false;
-  }
-  if (verifyLogin(db, email, password)) {
-    db.prepare('DELETE FROM scrutineer_user WHERE email<>?').run(email);
+async function syncAdminAccount(db, { email, password } = {}) {
+  email = cleanEmail(email);
+  password = String(password ?? '');
+  if (!email || !password) return false;
+  if (password.length < MIN_PASSWORD) throw new Error(`ADMIN_PASSWORD must be at least ${MIN_PASSWORD} characters`);
+  if (await verifyLogin(db, email, password)) return true;
+  const existing = await db.prepare('SELECT id FROM organizer WHERE email=?').get(email);
+  if (!existing) {
+    await createOrganizer(db, { email, password });
     return true;
   }
-  const salt = crypto.randomBytes(16).toString('hex');
-  db.prepare('DELETE FROM scrutineer_user').run();
-  db.prepare('DELETE FROM auth_session').run();
-  db.prepare('INSERT INTO scrutineer_user (email, password_hash, password_salt, has_license) VALUES (?,?,?,1)')
-    .run(email, hashPin(password, salt), salt);
+  const salt = newSalt();
+  await db.prepare('UPDATE organizer SET password_hash=?, password_salt=?, is_active=true WHERE id=?')
+    .run(await hashSecret(password, salt), salt, existing.id);
+  await db.prepare('DELETE FROM auth_session WHERE organizer_id=?').run(existing.id);
   return true;
 }
 
-/** Returns the user when the password matches, otherwise null. */
-function verifyLogin(db, email, password) {
-  const user = db.prepare('SELECT * FROM scrutineer_user WHERE email=?').get(email);
-  // Hash even for unknown emails so timing does not reveal which ones exist.
-  const got  = Buffer.from(hashPin(password, user ? user.password_salt : 'none'), 'hex');
-  if (!user) return null;
-  const want = Buffer.from(user.password_hash, 'hex');
-  return got.length === want.length && crypto.timingSafeEqual(got, want) ? user : null;
+/* ---- chairman PIN and tournament lock ------------------------------- */
+async function isPinSet(db) {
+  return !!(await getActiveCompetition(db))?.chairman_pin_hash;
 }
 
-/** In-memory limit on failed attempts per key. */
-function createThrottle(max = 10, windowMs = 15 * 60 * 1000) {
-  const fails = new Map();
-  const live = (k) => {
-    const f = fails.get(k);
-    if (f && Date.now() > f.until) { fails.delete(k); return null; }
-    return f || null;
-  };
+async function setChairmanPin(db, pin) {
+  if (!/^\d{4,8}$/.test(String(pin ?? ''))) throw new UserError('PIN must be 4 to 8 digits');
+  const salt = newSalt();
+  await db.prepare('UPDATE competition SET chairman_pin_hash=?, chairman_pin_salt=? WHERE id=?')
+    .run(await hashSecret(pin, salt), salt, db.competitionId);
+  // sessions opened with the previous PIN stop working
+  await db.prepare("DELETE FROM auth_session WHERE kind='chairman' AND official_id IS NULL AND competition_id=?").run(db.competitionId);
+  await audit(db, 'system', 'chairman.pin_set', null);
+}
+
+async function verifyPin(db, pin) {
+  const c = await getActiveCompetition(db);
+  if (!c?.chairman_pin_hash) return false;
+  return matches(pin, c.chairman_pin_hash, c.chairman_pin_salt);
+}
+
+async function setLocked(db, locked) {
+  await db.prepare('UPDATE competition SET is_locked=? WHERE id=?').run(locked ? 1 : 0, db.competitionId);
+  await audit(db, 'chairman', locked ? 'comp.lock' : 'comp.unlock', null);
+}
+
+async function isLocked(db) {
+  const c = await getActiveCompetition(db);
+  return !c || c.is_locked === 1;
+}
+
+/* ---- sessions ------------------------------------------------------- */
+const DAY = 24 * 60 * 60 * 1000;
+const SESSION_TTL = { organizer: 14 * DAY, chairman: 3 * DAY, judge: 3 * DAY };
+
+async function issueSession(db, { kind, organizerId = null, competitionId = null, officialId = null }) {
+  const token = crypto.randomBytes(32).toString('hex');
+  await db.prepare(
+    `INSERT INTO auth_session (token_hash, kind, organizer_id, competition_id, official_id, expires_at)
+     VALUES (?,?,?,?,?,?)`
+  ).run(sha256(token), kind, organizerId, competitionId, officialId, new Date(Date.now() + SESSION_TTL[kind]));
+  return token;
+}
+
+/** The session behind a token, with `competitionId` = the tournament it may work on. */
+async function findSession(db, token) {
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  const s = await db.prepare(
+    `SELECT s.kind, s.organizer_id, s.competition_id, s.official_id, s.token_hash, o.email, c.id AS open_id
+     FROM auth_session s
+     LEFT JOIN organizer o ON o.id = s.organizer_id
+     LEFT JOIN competition c ON c.id = s.active_competition_id
+       AND (c.organizer_id = s.organizer_id OR EXISTS (
+         SELECT 1 FROM competition_member m
+         WHERE m.competition_id = c.id AND m.organizer_id = s.organizer_id AND m.role IN ('admin','scrutineer')))
+     WHERE s.token_hash=? AND s.expires_at > now() AND (s.organizer_id IS NULL OR o.is_active)`
+  ).get(sha256(token));
+  if (!s) return null;
   return {
-    allowed: (k) => (live(k)?.count || 0) < max,
-    fail(k) {
-      const f = live(k) || { count: 0, until: Date.now() + windowMs };
-      f.count += 1;
-      fails.set(k, f);
-    },
-    clear: (k) => { fails.delete(k); },
+    kind: s.kind,
+    tokenHash: s.token_hash,
+    organizerId: s.organizer_id,
+    officialId: s.official_id,
+    email: s.email,
+    competitionId: s.kind === 'organizer' ? s.open_id : s.competition_id,
   };
 }
 
-module.exports = { syncAdminAccount, verifyLogin, createThrottle, hashPin, isPinSet, setChairmanPin, verifyPin, resetPin, setLocked, isLocked, createSessionStore };
+const openTournament = (db, session, competitionId) =>
+  db.prepare('UPDATE auth_session SET active_competition_id=? WHERE token_hash=?').run(competitionId, session.tokenHash);
+
+const revokeSession = (db, session) =>
+  db.prepare('DELETE FROM auth_session WHERE token_hash=?').run(session.tokenHash);
+
+const revokeOfficial = (db, officialId) =>
+  db.prepare('DELETE FROM auth_session WHERE official_id=?').run(officialId);
+
+async function cleanup(db) {
+  await db.prepare('DELETE FROM auth_session WHERE expires_at < now()').run();
+  await db.prepare("DELETE FROM login_attempt WHERE attempted_at < now() - interval '1 day'").run();
+}
+
+/* ---- login limits --------------------------------------------------- */
+const WINDOW = "interval '15 minutes'";
+
+/**
+ * Count a login attempt against each key ({ key, max }) before the secret is
+ * checked, so parallel guesses are counted too. Throws when a key is over its
+ * limit. Call the returned function on success to forget this attempt.
+ */
+async function countAttempt(db, scope, limits) {
+  const ids = [];
+  const forget = async () => {
+    for (const id of ids) await db.prepare('DELETE FROM login_attempt WHERE id=?').run(id);
+  };
+  for (const { key, max } of limits) {
+    const hash = sha256(key);
+    const { id } = await db.prepare('INSERT INTO login_attempt (scope, key_hash) VALUES (?,?) RETURNING id').run(scope, hash);
+    ids.push(id);
+    const { n } = await db.prepare(
+      `SELECT COUNT(*) n FROM login_attempt WHERE scope=? AND key_hash=? AND attempted_at > now() - ${WINDOW}`
+    ).get(scope, hash);
+    if (n > max) {
+      await forget();
+      throw new UserError('Too many attempts. Try again in 15 minutes.', 429);
+    }
+  }
+  return forget;
+}
+
+module.exports = {
+  createOrganizer, verifyLogin, syncAdminAccount,
+  isPinSet, setChairmanPin, verifyPin, setLocked, isLocked,
+  issueSession, findSession, openTournament, revokeSession, revokeOfficial, cleanup,
+  countAttempt,
+};

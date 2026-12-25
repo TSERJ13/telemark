@@ -9,10 +9,12 @@
  *   resultsAllRounds    — full competition sheet: every round per category
  */
 
+const QRCode = require('qrcode');
 const skating = require('./skating');
+const { loadMarks } = require('./results');
 const { getActiveCompetition, roundLabel } = require('../db');
 
-const esc = (s) => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /** Both partners shown — boy & girl names */
 const coupleName = (e) => e.name2 ? `${e.name1} & ${e.name2}` : e.name1;
@@ -23,7 +25,16 @@ const DANCE = {
 };
 const dname = (c) => DANCE[c] || c;
 
-function comp(db) { return getActiveCompetition(db) || {}; }
+const dateTime = (d) => new Date(d).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+
+/**
+ * Login QR for a judge, drawn here so PINs never reach an outside service. The
+ * code and PIN sit after "#", which browsers do not send to servers or logs.
+ */
+const loginQr = (origin, c, pin) =>
+  QRCode.toDataURL(`${origin}/judge.html#code=${encodeURIComponent(c.join_code)}&pin=${encodeURIComponent(pin)}`, { margin: 1, width: 200 });
+
+async function comp(db) { return (await getActiveCompetition(db)) || {}; }
 
 /* ─── shared A4 page shell ─────────────────────────────────────────── */
 function page(title, c, bodyHtml, opts = {}) {
@@ -112,10 +123,10 @@ ${bodyHtml}
 }
 
 /* ─── 3.1 couples / start list ─────────────────────────────────────── */
-function couplesList(db, categoryId) {
-  const c = comp(db);
-  const cat = db.prepare('SELECT * FROM category WHERE id=?').get(categoryId);
-  const rows = db.prepare(
+async function couplesList(db, categoryId) {
+  const c = await comp(db);
+  const cat = await db.prepare('SELECT * FROM category WHERE id=?').get(categoryId);
+  const rows = await db.prepare(
     `SELECT start_number, name1, name2, studio_name, status, disqualified
      FROM entry WHERE category_id=? ORDER BY start_number NULLS LAST, name1`
   ).all(categoryId);
@@ -146,14 +157,14 @@ function couplesList(db, categoryId) {
 }
 
 /* ─── 3.2 round draw by heat ─────────────────────────────────────────── */
-function roundDraw(db, roundId) {
-  const c = comp(db);
-  const round = db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
-  const cat   = db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
-  const dances = db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
+async function roundDraw(db, roundId) {
+  const c = await comp(db);
+  const round = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
+  const cat   = await db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
+  const dances = await db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
   let body = `<h2>${esc(cat.name)} — Round ${round.ordinal} · ${roundLabel(round.kind)} · Draw by Heat</h2>`;
   for (const rd of dances) {
-    const rows = db.prepare(
+    const rows = await db.prepare(
       `SELECT he.heat_number, e.start_number, e.name1, e.name2, e.studio_name
        FROM heat_entry he JOIN entry e ON e.id=he.entry_id
        WHERE he.round_dance_id=? ORDER BY he.heat_number, e.start_number`
@@ -179,12 +190,12 @@ function roundDraw(db, roundId) {
 }
 
 /* ─── draw ordered by couple ─────────────────────────────────────────── */
-function roundDrawByCouple(db, roundId) {
-  const c = comp(db);
-  const round  = db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
-  const cat    = db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
-  const dances = db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
-  const entries = db.prepare(
+async function roundDrawByCouple(db, roundId) {
+  const c = await comp(db);
+  const round  = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
+  const cat    = await db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
+  const dances = await db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
+  const entries = await db.prepare(
     `SELECT DISTINCT e.id, e.start_number, e.name1, e.name2, e.studio_name
      FROM heat_entry he JOIN round_dance rd ON rd.id=he.round_dance_id
      JOIN entry e ON e.id=he.entry_id WHERE rd.round_id=? ORDER BY e.start_number`
@@ -196,7 +207,7 @@ function roundDrawByCouple(db, roundId) {
   );
   for (const e of entries) {
     heatMap[e.id] = {};
-    for (const r of heatStmt.all(roundId, e.id)) heatMap[e.id][r.dance_code] = r.heat_number;
+    for (const r of await heatStmt.all(roundId, e.id)) heatMap[e.id][r.dance_code] = r.heat_number;
   }
   const danceHeaders = dances.map(d=>`<th class="n">${esc(d.dance_code)}</th>`).join('');
   const rowsHtml = entries.map(e => {
@@ -216,13 +227,13 @@ function roundDrawByCouple(db, roundId) {
 }
 
 /* ─── blank judging sheet ─────────────────────────────────────────────── */
-function judgingSheet(db, roundId, officialId) {
-  const c    = comp(db);
-  const round = db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
-  const cat   = db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
-  const judge = db.prepare('SELECT * FROM official WHERE id=?').get(officialId);
-  const dances = db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
-  const entries = db.prepare(
+async function judgingSheet(db, roundId, officialId) {
+  const c    = await comp(db);
+  const round = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
+  const cat   = await db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
+  const judge = await db.prepare('SELECT * FROM official WHERE id=?').get(officialId);
+  const dances = await db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
+  const entries = await db.prepare(
     `SELECT DISTINCT e.start_number, e.name1, e.name2 FROM heat_entry he
      JOIN round_dance rd ON rd.id=he.round_dance_id JOIN entry e ON e.id=he.entry_id
      WHERE rd.round_id=? ORDER BY e.start_number`
@@ -252,20 +263,23 @@ ${entries.map(e=>`<tr>
 }
 
 /* ─── 3.14 checksum report (3 copies) ───────────────────────────────── */
-function checksumReport(db, roundId, copies = 3) {
-  const c = comp(db);
-  const round  = db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
-  const cat    = db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
-  const dances = db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
-  let judges = db.prepare(
+async function checksumReport(db, roundId, copies = 3) {
+  const c = await comp(db);
+  const round  = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
+  const cat    = await db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
+  const dances = await db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
+  let judges = await db.prepare(
     `SELECT o.id, o.judge_letter, o.full_name FROM category_judge cj
      JOIN official o ON o.id=cj.official_id
      WHERE cj.category_id=? AND o.role='judge' ORDER BY o.judge_letter`
   ).all(cat.id);
   if (!judges.length)
-    judges = db.prepare("SELECT id, judge_letter, full_name FROM official WHERE competition_id=? AND role='judge' ORDER BY judge_letter").all(cat.competition_id);
+    judges = await db.prepare("SELECT id, judge_letter, full_name FROM official WHERE competition_id=? AND role='judge' ORDER BY judge_letter").all(cat.competition_id);
   if (round.active_judges_limit) judges = judges.slice(0, round.active_judges_limit);
-  const csOf = db.prepare('SELECT value, signed_at FROM checksum WHERE round_dance_id=? AND official_id=?');
+  const checksums = new Map((await db.prepare(
+    `SELECT cs.* FROM checksum cs JOIN round_dance rd ON rd.id=cs.round_dance_id WHERE rd.round_id=?`
+  ).all(roundId)).map(r => [`${r.round_dance_id}:${r.official_id}`, r]));
+  const csOf = { get: (dance, official) => checksums.get(`${dance}:${official}`) };
   const header = `<tr><th>Judge</th>${dances.map(d=>`<th class="n">${esc(d.dance_code)}</th>`).join('')}<th>Signed</th></tr>`;
   const rows = judges.map(j => {
     const cells = dances.map(d => {
@@ -273,7 +287,7 @@ function checksumReport(db, roundId, copies = 3) {
       return `<td class="c" style="font-family:monospace;font-size:10px">${cs ? esc(cs.value) : '—'}</td>`;
     }).join('');
     const cs0 = csOf.get(dances[0]?.id, j.id);
-    return `<tr><td>${esc(j.judge_letter||'')} · ${esc(j.full_name)}</td>${cells}<td>${cs0?.signed_at||''}</td></tr>`;
+    return `<tr><td>${esc(j.judge_letter||'')} · ${esc(j.full_name)}</td>${cells}<td>${cs0?.signed_at ? esc(dateTime(cs0.signed_at)) : ''}</td></tr>`;
   }).join('');
   const oneCopy = (tag) => `<div class="copy">
     <span class="copytag">Copy ${tag}</span>
@@ -290,20 +304,20 @@ function checksumReport(db, roundId, copies = 3) {
 }
 
 /* ─── 3.12 final results + skating table ────────────────────────────── */
-function resultsSkating(db, roundId) {
-  const c = comp(db);
-  const round  = db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
-  const cat    = db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
-  const dances = db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
-  let judges = db.prepare(
-    `SELECT o.id, o.judge_letter FROM category_judge cj
+async function resultsSkating(db, roundId) {
+  const c = await comp(db);
+  const round  = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
+  const cat    = await db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
+  const dances = await db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
+  let judges = await db.prepare(
+    `SELECT o.id, o.judge_letter, o.full_name FROM category_judge cj
      JOIN official o ON o.id=cj.official_id
      WHERE cj.category_id=? AND o.role='judge' ORDER BY o.judge_letter`
   ).all(cat.id);
   if (!judges.length)
-    judges = db.prepare("SELECT id, judge_letter FROM official WHERE competition_id=? AND role='judge' ORDER BY judge_letter").all(cat.competition_id);
+    judges = await db.prepare("SELECT id, judge_letter, full_name FROM official WHERE competition_id=? AND role='judge' ORDER BY judge_letter").all(cat.competition_id);
   if (round.active_judges_limit) judges = judges.slice(0, round.active_judges_limit);
-  const entries = db.prepare(
+  const entries = await db.prepare(
     `SELECT DISTINCT e.id, e.start_number, e.name1, e.name2, e.disqualified
      FROM heat_entry he JOIN round_dance rd ON rd.id=he.round_dance_id JOIN entry e ON e.id=he.entry_id
      WHERE rd.round_id=? ORDER BY e.start_number`
@@ -311,7 +325,7 @@ function resultsSkating(db, roundId) {
 
   // JS 3.0
   if (cat.judging_system === 'js3.0') {
-    const markStmt = db.prepare('SELECT score_tq,score_mm,score_ps,score_cp FROM mark WHERE round_dance_id=? AND official_id=? AND entry_id=?');
+    const markStmt = await loadMarks(db, roundId);
     const couplesPoints = entries.map(e => ({ id: e.id, total: 0 }));
     const danceDetails = {};
     for (const rd of dances) {
@@ -362,7 +376,7 @@ function resultsSkating(db, roundId) {
   }
 
   // Skating system
-  const markOf = db.prepare('SELECT place FROM mark WHERE round_dance_id=? AND official_id=? AND entry_id=?');
+  const markOf = await loadMarks(db, roundId);
   const engine = dances.map(rd => ({
     name: rd.dance_code,
     couples: entries.map(e => ({
@@ -456,35 +470,36 @@ function resultsSkating(db, roundId) {
   <th class="n">Pl.</th><th class="n">No.</th><th>Couple</th>${danceCols}<th class="n">Sum</th><th></th>
 </tr></thead><tbody>${rows}</tbody></table>
 ${detailedTablesHtml}
-<p class="muted">Judged by: ${judges.map(j=>`${j.judge_letter}: ${j.full_name??''}`).join(' · ')}</p>
+<p class="muted">Judged by: ${judges.map(j=>`${esc(j.judge_letter)}: ${esc(j.full_name??'')}`).join(' · ')}</p>
 <p class="muted">Skating Rules 1–4 per dance; Rules 5–11 for final (lowest sum, ties by majority).</p>
 <div class="sign"><div class="line">Scrutineer</div><div class="line">Chairman</div></div>`;
   return page(`Results — ${cat.name}`, c, body, { landscape: dances.length > 3 });
 }
 
 /* ─── qualification round results (crosses) ─────────────────────────── */
-function resultsQualification(db, roundId) {
-  const c = comp(db);
-  const round  = db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
-  const cat    = db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
-  const dances = db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
-  let judges = db.prepare(
+async function resultsQualification(db, roundId) {
+  const c = await comp(db);
+  const round  = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
+  const cat    = await db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
+  const dances = await db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
+  let judges = await db.prepare(
     `SELECT o.id, o.judge_letter, o.full_name FROM category_judge cj
      JOIN official o ON o.id=cj.official_id
      WHERE cj.category_id=? AND o.role='judge' ORDER BY o.judge_letter`
   ).all(cat.id);
   if (!judges.length)
-    judges = db.prepare("SELECT id, judge_letter, full_name FROM official WHERE competition_id=? AND role='judge' ORDER BY judge_letter").all(cat.competition_id);
+    judges = await db.prepare("SELECT id, judge_letter, full_name FROM official WHERE competition_id=? AND role='judge' ORDER BY judge_letter").all(cat.competition_id);
   if (round.active_judges_limit) judges = judges.slice(0, round.active_judges_limit);
 
-  const entries = db.prepare(
+  const entries = await db.prepare(
     `SELECT DISTINCT e.id, e.start_number, e.name1, e.name2, e.disqualified
      FROM heat_entry he JOIN round_dance rd ON rd.id=he.round_dance_id JOIN entry e ON e.id=he.entry_id
      WHERE rd.round_id=? ORDER BY e.start_number`
   ).all(roundId);
 
-  const markStmt = db.prepare('SELECT cross_mark FROM mark WHERE round_dance_id=? AND official_id=? AND entry_id=?');
-  const rrStmt   = db.prepare('SELECT crosses, recalled FROM recall_result WHERE round_id=? AND entry_id=?');
+  const markStmt = await loadMarks(db, roundId);
+  const recallRows = new Map((await db.prepare('SELECT * FROM recall_result WHERE round_id=?').all(roundId)).map(r => [r.entry_id, r]));
+  const rrStmt = { get: (_round, entryId) => recallRows.get(entryId) };
 
   const rows = entries.map(e => {
     let totalCrosses = 0;
@@ -553,7 +568,7 @@ function resultsQualification(db, roundId) {
   const body = `
 <h2>${esc(cat.name)} — Round ${round.ordinal} · ${roundLabel(round.kind)} · Results</h2>
 <p class="muted">Recalls required: <b>${round.recall_count??'—'}</b> &nbsp;|&nbsp;
-  Judges: ${judges.map(j=>`${j.judge_letter}: ${j.full_name}`).join(', ')}</p>
+  Judges: ${judges.map(j=>`${esc(j.judge_letter)}: ${esc(j.full_name)}`).join(', ')}</p>
 <table style="font-size:10.5px">
   <thead>${th1}${th2}</thead>
   <tbody>${rowsHtml}</tbody>
@@ -564,10 +579,10 @@ function resultsQualification(db, roundId) {
 }
 
 /* ─── 3.10 officials list ─────────────────────────────────────────────── */
-function officialsList(db) {
-  const c = comp(db);
+async function officialsList(db) {
+  const c = await comp(db);
   if (!c.id) return page('Officials', c, '<p>No competition loaded.</p>');
-  const rows = db.prepare(
+  const rows = await db.prepare(
     'SELECT full_name, role, judge_letter, studio_name FROM official WHERE competition_id=? ORDER BY role DESC, judge_letter NULLS LAST'
   ).all(c.id);
   const body = `
@@ -585,10 +600,10 @@ ${rows.map(o=>`<tr>
 }
 
 /* ─── 5.11 missing / excused ─────────────────────────────────────────── */
-function missingList(db) {
-  const c = comp(db);
+async function missingList(db) {
+  const c = await comp(db);
   if (!c.id) return page('Missing', c, '<p>No competition loaded.</p>');
-  const rows = db.prepare(
+  const rows = await db.prepare(
     `SELECT e.start_number, e.name1, e.name2, e.status, cat.name AS category, cat.session_number
      FROM entry e JOIN category cat ON cat.id=e.category_id
      WHERE e.competition_id=? AND e.status IN ('missing','excused')
@@ -609,16 +624,17 @@ function missingList(db) {
 }
 
 /* ─── Dropped out list ────────────────────────────────────────────────── */
-function droppedOutList(db, roundId) {
-  const c = comp(db);
-  const round = db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
-  const cat   = db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
-  const entries = db.prepare(
+async function droppedOutList(db, roundId) {
+  const c = await comp(db);
+  const round = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
+  const cat   = await db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
+  const entries = await db.prepare(
     `SELECT DISTINCT e.id, e.start_number, e.name1, e.name2 FROM heat_entry he
      JOIN round_dance rd ON rd.id=he.round_dance_id JOIN entry e ON e.id=he.entry_id
      WHERE rd.round_id=? ORDER BY e.start_number`
   ).all(roundId);
-  const rrStmt = db.prepare('SELECT crosses, recalled FROM recall_result WHERE round_id=? AND entry_id=?');
+  const recallRows = new Map((await db.prepare('SELECT * FROM recall_result WHERE round_id=?').all(roundId)).map(r => [r.entry_id, r]));
+  const rrStmt = { get: (_round, entryId) => recallRows.get(entryId) };
   const rows = entries.map(e => {
     const rr = rrStmt.get(roundId, e.id);
     return { number: e.start_number, name1: e.name1, name2: e.name2, crosses: rr?.crosses??0, recalled: rr?.recalled===1 };
@@ -642,12 +658,12 @@ function droppedOutList(db, roundId) {
 }
 
 /* ─── NEW: Judge PIN sheet (per session) ─────────────────────────────── */
-function judgesPinSheet(db, sessionNumber, host) {
-  const c = comp(db);
+async function judgesPinSheet(db, sessionNumber, origin) {
+  const c = await comp(db);
   if (!c.id) return page('Judge PINs', c, '<p>No competition loaded.</p>');
   // Get all judges for the competition
-  const judges = db.prepare(
-    `SELECT o.id, o.full_name, o.judge_letter, o.pin_hash AS pin, o.studio_name
+  const judges = await db.prepare(
+    `SELECT o.id, o.full_name, o.judge_letter, o.pin, o.studio_name, o.role
      FROM official o WHERE o.competition_id=? AND o.role IN ('judge','chairman')
      ORDER BY o.role DESC, o.judge_letter NULLS LAST`
   ).all(c.id);
@@ -655,23 +671,20 @@ function judgesPinSheet(db, sessionNumber, host) {
   // If sessionNumber specified, filter to judges assigned to that session
   let filteredJudges = judges;
   if (sessionNumber != null) {
-    const catIds = db.prepare(
+    const catIds = (await db.prepare(
       'SELECT id FROM category WHERE competition_id=? AND session_number=?'
-    ).all(c.id, sessionNumber).map(r=>r.id);
+    ).all(c.id, sessionNumber)).map(r=>r.id);
     if (catIds.length) {
       const assignedIds = new Set(
-        db.prepare(`SELECT DISTINCT official_id FROM category_judge WHERE category_id IN (${catIds.map(()=>'?').join(',')})`).all(...catIds).map(r=>r.official_id)
+        (await db.prepare(`SELECT DISTINCT official_id FROM category_judge WHERE category_id IN (${catIds.map(()=>'?').join(',')})`).all(...catIds)).map(r=>r.official_id)
       );
       filteredJudges = judges.filter(j => assignedIds.has(j.id) || j.role === 'chairman');
     }
   }
 
   const sessionLabel = sessionNumber != null ? `Session ${sessionNumber}` : 'All Sessions';
-  const cards = filteredJudges.map(j => {
-    const protocol = (host && (host.includes('localhost') || host.includes('192.168.') || host.includes('10.') || host.includes('172.') || host.includes('127.0.0.1'))) ? 'http' : 'https';
-    const finalHost = host || 'telemark.one';
-    const qrUrl = `${protocol}://${finalHost}/judge.html?pin=${j.pin}`;
-    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=${encodeURIComponent(qrUrl)}`;
+  const cards = (await Promise.all(filteredJudges.map(async j => {
+    const qrSrc = await loginQr(origin, c, j.pin);
 
     return `
     <div class="pin-card" style="min-width:140px; padding:10px 12px">
@@ -686,7 +699,7 @@ function judgesPinSheet(db, sessionNumber, host) {
       </div>
       <div class="psess" style="margin-top:6px">${esc(j.studio_name||'')}</div>
     </div>`;
-  }).join('');
+  }))).join('');
 
   // Also a printable table version
   const tableRows = filteredJudges.map(j=>`<tr>
@@ -698,6 +711,7 @@ function judgesPinSheet(db, sessionNumber, host) {
 
   const body = `
 <h2>Judge PINs — ${sessionLabel}</h2>
+<p style="font-size:16px">Tournament code: <b style="font-family:monospace;letter-spacing:.1em">${esc(c.join_code)}</b></p>
 <p class="muted" style="margin-bottom:16px">⚠ CONFIDENTIAL — distribute individually in sealed envelopes</p>
 <div style="margin-bottom:24px">${cards}</div>
 <hr style="border:1px solid #eee;margin:20px 0">
@@ -712,29 +726,29 @@ function judgesPinSheet(db, sessionNumber, host) {
 }
 
 /* ─── NEW: Judges by session (categories they judge) ─────────────────── */
-function judgesSessionSheet(db, sessionNumber) {
-  const c = comp(db);
+async function judgesSessionSheet(db, sessionNumber) {
+  const c = await comp(db);
   if (!c.id) return page('Judges by Session', c, '<p>No competition loaded.</p>');
 
   // Get all sessions
   const sessions = sessionNumber != null
     ? [sessionNumber]
-    : [...new Set(db.prepare('SELECT DISTINCT session_number FROM category WHERE competition_id=? ORDER BY session_number').all(c.id).map(r=>r.session_number))];
+    : [...new Set((await db.prepare('SELECT DISTINCT session_number FROM category WHERE competition_id=? ORDER BY session_number').all(c.id)).map(r=>r.session_number))];
 
   let body = '';
   for (const sess of sessions) {
-    const cats = db.prepare(
+    const cats = await db.prepare(
       `SELECT id, name, session_time, category_order FROM category
        WHERE competition_id=? AND session_number=? ORDER BY category_order, name`
     ).all(c.id, sess);
 
-    body += `<h2>Session ${sess}${cats[0]?.session_time?' · '+cats[0].session_time:''}</h2>`;
+    body += `<h2>Session ${sess}${cats[0]?.session_time?' · '+esc(cats[0].session_time):''}</h2>`;
 
     // All judges assigned to any category in this session
     const catIds = cats.map(c=>c.id);
     if (!catIds.length) { body += '<p class="muted">No categories.</p>'; continue; }
 
-    const assignedJudges = db.prepare(
+    const assignedJudges = await db.prepare(
       `SELECT DISTINCT o.id, o.full_name, o.judge_letter, o.studio_name
        FROM official o JOIN category_judge cj ON cj.official_id=o.id
        WHERE cj.category_id IN (${catIds.map(()=>'?').join(',')}) AND o.role='judge'
@@ -743,10 +757,10 @@ function judgesSessionSheet(db, sessionNumber) {
 
     // Build matrix: judge × category
     const cjStmt = db.prepare('SELECT official_id FROM category_judge WHERE category_id=?');
-    const matrix = cats.map(cat => {
-      const assigned = new Set(cjStmt.all(cat.id).map(r=>r.official_id));
+    const matrix = await Promise.all(cats.map(async cat => {
+      const assigned = new Set((await cjStmt.all(cat.id)).map(r=>r.official_id));
       return { cat, assigned };
-    });
+    }));
 
     const catHeaders = cats.map(cat=>`<th style="font-size:9px;max-width:80px;word-break:break-word">${esc(cat.name)}</th>`).join('');
     const rows = assignedJudges.map(j => {
@@ -764,10 +778,10 @@ function judgesSessionSheet(db, sessionNumber) {
 }
 
 /* ─── NEW: All rounds summary for a category ─────────────────────────── */
-function resultsAllRounds(db, categoryId) {
-  const c = comp(db);
-  const cat    = db.prepare('SELECT * FROM category WHERE id=?').get(categoryId);
-  const rounds = db.prepare('SELECT * FROM round WHERE category_id=? ORDER BY ordinal').all(categoryId);
+async function resultsAllRounds(db, categoryId) {
+  const c = await comp(db);
+  const cat    = await db.prepare('SELECT * FROM category WHERE id=?').get(categoryId);
+  const rounds = await db.prepare('SELECT * FROM round WHERE category_id=? ORDER BY ordinal').all(categoryId);
   if (!rounds.length) return page(`Results — ${cat?.name}`, c, '<p>No rounds yet.</p>');
 
   let body = `<h2>${esc(cat.name)} — Complete Results (All Rounds)</h2>`;
@@ -775,9 +789,9 @@ function resultsAllRounds(db, categoryId) {
   for (const round of rounds) {
     body += `<h3>Round ${round.ordinal} · ${roundLabel(round.kind)} · <span style="color:#777;font-weight:400">Status: ${round.status}</span></h3>`;
     if (round.kind === 'final') {
-      const rows = db.prepare(
+      const rows = await db.prepare(
         `SELECT p.place, p.tie, e.start_number, e.name1, e.name2, e.disqualified
-         FROM placing p JOIN entry e ON e.id=p.entry_id
+         FROM category_placing p JOIN entry e ON e.id=p.entry_id
          WHERE p.category_id=? ORDER BY p.place, e.start_number`
       ).all(categoryId);
       body += `<table><thead><tr><th class="n">Pl.</th><th class="n">No.</th><th>Partner 1</th><th>Partner 2</th><th></th></tr></thead><tbody>
@@ -789,7 +803,7 @@ function resultsAllRounds(db, categoryId) {
       </tr>`).join('')}
       </tbody></table>`;
     } else {
-      const rr = db.prepare(
+      const rr = await db.prepare(
         `SELECT rr.crosses, rr.recalled, rr.borderline_tie, e.start_number, e.name1, e.name2
          FROM recall_result rr JOIN entry e ON e.id=rr.entry_id
          WHERE rr.round_id=? ORDER BY rr.recalled DESC, rr.crosses DESC, e.start_number`
@@ -817,22 +831,22 @@ function resultsAllRounds(db, categoryId) {
 }
 
 /* ─── NEW: Judges Summary (Together) ─────────────────────────────────── */
-function judgesSummaryList(db) {
-  const c = comp(db);
+async function judgesSummaryList(db) {
+  const c = await comp(db);
   if (!c.id) return page('Judges Summary', c, '<p>No competition loaded.</p>');
   
-  const judges = db.prepare(
-    `SELECT id, full_name, judge_letter, pin_hash AS pin, studio_name
+  const judges = await db.prepare(
+    `SELECT id, full_name, judge_letter, pin, studio_name
      FROM official WHERE competition_id=? AND role='judge'
      ORDER BY judge_letter NULLS LAST, full_name`
   ).all(c.id);
 
-  const rowsHtml = judges.map(j => {
-    const cats = db.prepare(
+  const rowsHtml = (await Promise.all(judges.map(async j => {
+    const cats = (await db.prepare(
       `SELECT c.name FROM category_judge cj
        JOIN category c ON c.id=cj.category_id
        WHERE cj.official_id=? ORDER BY c.category_order, c.name`
-    ).all(j.id).map(r => r.name);
+    ).all(j.id)).map(r => r.name);
 
     return `<tr>
       <td class="n"><b>${esc(j.judge_letter || '')}</b></td>
@@ -841,7 +855,7 @@ function judgesSummaryList(db) {
       <td class="c" style="font-family:monospace;font-size:14px;font-weight:900;letter-spacing:.1em">${esc(j.pin || '----')}</td>
       <td>${cats.length ? cats.map(cat => `<span class="pill pill-ok" style="margin:2px">${esc(cat)}</span>`).join(' ') : '<span class="pill pill-muted">კატეგორიები არ არის / No categories</span>'}</td>
     </tr>`;
-  }).join('');
+  }))).join('');
 
   const body = `
     <h2>მსაჯების განაწილების შეჯამება / Judges Assignment Summary</h2>
@@ -869,28 +883,25 @@ function judgesSummaryList(db) {
 }
 
 /* ─── NEW: Judges Slips (Separately) ─────────────────────────────────── */
-function judgesSlips(db, host) {
-  const c = comp(db);
+async function judgesSlips(db, origin) {
+  const c = await comp(db);
   if (!c.id) return page('Judges Slips', c, '<p>No competition loaded.</p>');
 
-  const judges = db.prepare(
-    `SELECT id, full_name, judge_letter, pin_hash AS pin, studio_name
+  const judges = await db.prepare(
+    `SELECT id, full_name, judge_letter, pin, studio_name
      FROM official WHERE competition_id=? AND role='judge'
      ORDER BY judge_letter NULLS LAST, full_name`
   ).all(c.id);
 
   let body = '';
-  judges.forEach((j, idx) => {
-    const cats = db.prepare(
+  for (const j of judges) {
+    const cats = (await db.prepare(
       `SELECT c.name FROM category_judge cj
        JOIN category c ON c.id=cj.category_id
        WHERE cj.official_id=? ORDER BY c.category_order, c.name`
-    ).all(j.id).map(r => r.name);
+    ).all(j.id)).map(r => r.name);
 
-    const protocol = (host && (host.includes('localhost') || host.includes('192.168.') || host.includes('10.') || host.includes('172.') || host.includes('127.0.0.1'))) ? 'http' : 'https';
-    const finalHost = host || 'telemark.one';
-    const qrUrl = `${protocol}://${finalHost}/judge.html?pin=${j.pin}`;
-    const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(qrUrl)}`;
+    const qrSrc = await loginQr(origin, c, j.pin);
 
     const catList = cats.map(cat => `<li>${esc(cat)}</li>`).join('');
 
@@ -920,6 +931,11 @@ function judgesSlips(db, host) {
               ${esc(j.pin || '----')}
             </div>
           </div>
+
+          <div style="margin-bottom: 16px;">
+            <span style="font-size:10px; text-transform:uppercase; color:#666; font-weight:700; display:block;">ტურნირის კოდი / Tournament code</span>
+            <strong style="font-size:18px; font-family:monospace; letter-spacing:.1em;">${esc(c.join_code)}</strong>
+          </div>
         </div>
 
         <div style="text-align:center;">
@@ -929,8 +945,8 @@ function judgesSlips(db, host) {
       </div>
 
       <div style="background:#fff3cd; border:1px solid #ffeeba; color:#856404; padding:12px 16px; border-radius:8px; font-size:11px; margin-bottom: 24px; line-height:1.5;">
-        <strong>ინსტრუქცია:</strong> გახსენით <strong>telemark.one</strong> თქვენს ტაბლეტში ან ტელეფონში, აირჩიეთ თქვენი სახელი და შეიყვანეთ 4-ნიშნა PIN კოდი. ან უბრალოდ დაასკანირეთ ზემოთ მოცემული QR კოდი ავტომატურად შესასვლელად.<br>
-        <strong>Instructions:</strong> Open <strong>telemark.one</strong> on your tablet or phone, select your name and enter your 4-digit secure PIN, or scan the QR code to login.
+        <strong>ინსტრუქცია:</strong> გახსენით <strong>${esc(origin)}/judge.html</strong> თქვენს ტაბლეტში ან ტელეფონში, შეიყვანეთ ტურნირის კოდი და თქვენი 4-ნიშნა PIN. ან უბრალოდ დაასკანირეთ ზემოთ მოცემული QR კოდი ავტომატურად შესასვლელად.<br>
+        <strong>Instructions:</strong> Open <strong>${esc(origin)}/judge.html</strong> on your tablet or phone, enter the tournament code and your 4-digit PIN, or scan the QR code to login.
       </div>
 
       <div style="border:1px solid #e0e0e0; border-radius:12px; padding:20px; background:#fafafa;">
@@ -943,7 +959,7 @@ function judgesSlips(db, host) {
       </div>
     </div>
     `;
-  });
+  }
 
   return page('მსაჯების ბარათები / Judges Cards', c, body, { noHeader: true });
 }

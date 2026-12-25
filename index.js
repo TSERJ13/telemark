@@ -1,52 +1,50 @@
 'use strict';
 
 /**
- * Telemark.one — venue server entry point.
+ * Telemark.one — server entry point.
  *
- *   node index.js
- *   PORT=4000 DB_PATH=/data/telemark.db node index.js
+ *   DATABASE_URL=postgres://... node index.js   hosted database
+ *   node index.js                               local database in ./data (venue laptop)
  *
- * On Render.com: set DB_PATH=/data/telemark.db and mount a persistent disk at /data
+ * All settings are listed in .env.example.
  */
 
-const os   = require('os');
-const path = require('path');
+const os = require('os');
 const { openDb } = require('./src/db');
 const { createServer } = require('./src/server');
 
-const PORT    = process.env.PORT    || 4000;
-const DB_PATH = process.env.DB_PATH || process.env.DB || 'telemark.db';
-
-const db = openDb(DB_PATH);
-
-const { server } = createServer(db, {
-  backupDir: process.env.BACKUP_DIR || 'backups',
-  supabase: {
-    url: process.env.SUPABASE_URL,
-    key: process.env.SUPABASE_KEY,
-  },
-});
+const PORT = process.env.PORT || 4000;
+const DATA_DIR = process.env.DATA_DIR || 'data';
 
 function lanAddresses() {
-  const out = [];
-  const nets = os.networkInterfaces();
-  for (const name of Object.keys(nets)) {
-    for (const ni of nets[name] || []) {
-      if (ni.family === 'IPv4' && !ni.internal) out.push(ni.address);
-    }
-  }
-  return out;
+  return Object.values(os.networkInterfaces()).flat()
+    .filter((ni) => ni.family === 'IPv4' && !ni.internal).map((ni) => ni.address);
 }
 
-server.listen(PORT, '0.0.0.0', () => {
-  const ips = lanAddresses();
-  console.log(`\n  Telemark.one  ·  DB: ${DB_PATH}`);
-  console.log(`  ─────────────────────────────────────────────`);
-  console.log(`  Scrutineer:  http://localhost:${PORT}/scrutineer.html`);
-  console.log(`  Chairman:    http://localhost:${PORT}/chairman.html`);
-  ips.forEach(ip => {
-    console.log(`  Judges:      http://${ip}:${PORT}/judge.html`);
-    console.log(`  Results:     http://${ip}:${PORT}/results.html`);
+async function main() {
+  const url = process.env.DATABASE_URL;
+  const db = await openDb(url ? { url } : { dir: DATA_DIR });
+  await db.prepare('SELECT 1 FROM competition LIMIT 1').get(); // fail now if the database is unreachable
+  const { server, close } = await createServer(db);
+
+  for (const signal of ['SIGTERM', 'SIGINT']) {
+    process.once(signal, async () => {
+      await close();
+      await db.close();
+      process.exit(0);
+    });
+  }
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`\n  Telemark.one  ·  database: ${url ? 'hosted' : DATA_DIR}`);
+    console.log('  ─────────────────────────────────────────────');
+    console.log(`  Organizer:   http://localhost:${PORT}/`);
+    for (const ip of lanAddresses()) console.log(`  Judges:      http://${ip}:${PORT}/judge.html`);
+    console.log('  ─────────────────────────────────────────────\n');
   });
-  console.log(`  ─────────────────────────────────────────────\n`);
+}
+
+main().catch((e) => {
+  console.error('Could not start:', e.message);
+  process.exit(1);
 });
