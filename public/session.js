@@ -6,7 +6,7 @@
  * Adds the stored token to every request to the Telemark server, so pages can
  * use fetch() as usual, and tmSocket() for live events. data-roles lists whose
  * token the page may use, first match wins. When the server rejects the token
- * it is removed and window.onSignedOut() runs (default: go to the start page).
+ * it is removed and window.onSignedOut() runs (default: go to the start page, or to the code page for a judge).
  */
 (function () {
   'use strict';
@@ -47,7 +47,7 @@
     const signingIn = /\/(login|register)$/.test(url.pathname);
     if (res.status === 401 && sent && !signingIn && token() === sent) {
       forget(sentRole);
-      if (window.onSignedOut) window.onSignedOut(); else location.href = '/';
+      if (window.onSignedOut) window.onSignedOut(); else location.href = roles[0] === 'organizer' ? '/' : '/judge.html';
     }
     return res;
   };

@@ -20,10 +20,16 @@ are described in `.env.example`.
 `TEST_DATABASE_URL` runs the tests against a real Postgres. It empties the
 `telemark` schema there, so never point it at a database you need.
 
+## Website and app
+
+- The **website** (`/`) is for organizers: register, create a tournament, run it, print and publish the results.
+- The **app** (`/judge`) is for judges only: enter the code and judge. It installs from the browser to the home
+  screen. `npm run app` puts the same pages into the Android project; the website is not part of it.
+
 ## A studio tournament (the simple way)
 
 1. The organizer registers on `/` and fills in one form: name, category, dances, dancers, judges.
-2. Each judge gets one 6-digit code such as `482 915`, to type on `/` or to open from a link or QR code.
+2. Each judge gets one 6-digit code such as `482 915`, to type in the app (`/judge`) or to open from a link or QR code.
 3. On `/studio.html` every category has one button for its next step: start, count, next round, results.
    Judges only mark and confirm; there is no signing, and they stay signed in between rounds.
 4. The system is chosen per category: `skating` (places), `js3.0` (points) or `grading` (festival).
@@ -34,7 +40,7 @@ One category runs at a time. `/scrutineer.html` ("Advanced mode") opens the same
 
 1. **Organizer** registers on `/`, opens "Advanced mode", creates a tournament, categories, couples and judges.
 2. The categories are confirmed (by the chairman, or by the organizer when asked) and numbers are generated.
-3. **Judges** open `/judge.html` and enter their 6-digit code, or scan their printed QR code.
+3. **Judges** open `/judge` and enter their 6-digit code, or scan their printed QR code.
 4. The scrutineer starts the round and opens each dance; judges mark, confirm and sign.
 5. Recall, next round, final. The **chairman** (`/chairman.html`, tournament code and PIN) follows and decides ties.
 6. With "Public results" on, anyone with the link sees `/results.html?t=...`.

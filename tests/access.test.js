@@ -37,6 +37,7 @@ const judgeLogin = (t, i = 0) => srv.call('POST', '/api/judges/login', { code: t
 
 const PUBLIC = new Set([
   'get /api/competition', 'post /api/auth/register', 'post /api/auth/login', 'post /api/judges/login', 'post /api/chairman/login',
+  'get /judge', // only a redirect to the page where the code is entered
 ]);
 const routes = [...fs.readFileSync(path.join(__dirname, '../src/server.js'), 'utf8')
   .matchAll(/app\.(get|post|put|patch|delete)\('([^']+)'/g)].map((m) => [m[1], m[2]]);

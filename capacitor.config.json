@@ -1,13 +1,11 @@
 {
   "appId": "one.telemark.app",
-  "appName": "Telemark",
-  "webDir": "public",
-  "bundledWebRuntime": false,
+  "appName": "Telemark Judging",
+  "webDir": "www",
   "android": {
     "allowMixedContent": true,
     "captureInput": true,
-    "webContentsDebuggingEnabled": false,
-    "startPage": "index.html"
+    "webContentsDebuggingEnabled": false
   },
   "server": {
     "cleartext": true,

@@ -196,15 +196,10 @@
 
   const resultsUrl = () => `${TMSession.server()}/results.html?t=${encodeURIComponent(state.competition.public_slug)}`;
 
-  /** iPad and iPhone never offer to install; say how. */
-  const installHint = () => (/iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
-    && !navigator.standalone && !window.Capacitor && !localStorage.getItem('tm_install_hint')
-    ? `<div class="install"><span>${h(t('st_install'))}</span><button class="btn x" data-do="hide-install" aria-label="${h(t('st_back'))}">✕</button></div>` : '';
-
   function render() {
     const c = state.competition;
     const busy = state.categories.find((x) => x.rounds.length && x.rounds.at(-1).status !== 'closed');
-    const html = `<h1>${h(c.name)}</h1><p class="muted">${h(c.event_date || '')}</p>${installHint()}
+    const html = `<h1>${h(c.name)}</h1><p class="muted">${h(c.event_date || '')}</p>
       <div class="board"><section class="people"><div class="card"><h2>${h(t('st_judges'))}</h2>
         ${state.judges.length ? `<ul class="list">${state.judges.map(judgeRow).join('')}</ul>` : `<p class="muted" style="margin-top:4px">${h(t('st_judges_empty'))}</p>`}
         <button class="btn" style="margin-top:12px" data-do="add-judges">${h(t('st_add_judge'))}</button></div></section>
@@ -238,7 +233,7 @@
   }
 
   function invite(j) {
-    const site = new URL(TMSession.server()).host;
+    const site = `${new URL(TMSession.server()).host}/judge`;
     const d = dialog(`<h2>${h(j.name)}</h2><p class="muted">${h(tf('st_scan', { site }))}</p><img alt="QR" width="260" height="260" hidden />
       <div class="bib-paper judge-code">${showPasscode(j.passcode)}</div>
       <div class="actions"><button class="btn" data-close>${h(t('st_back'))}</button><button class="btn main" data-share>${h(t('st_share'))}</button></div>`);
@@ -258,7 +253,6 @@
     dancer: (id) => state.categories.flatMap((c) => c.dancers).find((d) => d.id === id),
   };
   const ACTIONS = {
-    'hide-install': () => localStorage.setItem('tm_install_hint', '1'),
     invite: (id) => invite(find.judge(id)),
     'add-judges': () => formDialog(t('st_add_judge'), area('judges', 'st_judges', 'st_judges_hint', 4, ''), (f) => {
       if (!f.get('judges').trim()) throw new Error(t('st_need_name'));

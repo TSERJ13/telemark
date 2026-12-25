@@ -942,8 +942,8 @@ async function judgesSlips(db, origin) {
       </div>
 
       <div style="background:#fff3cd; border:1px solid #ffeeba; color:#856404; padding:12px 16px; border-radius:8px; font-size:11px; margin-bottom: 24px; line-height:1.5;">
-        <strong>ინსტრუქცია:</strong> გახსენით <strong>${esc(origin)}/judge.html</strong> თქვენს ტაბლეტში ან ტელეფონში, შეიყვანეთ თქვენი 6-ნიშნა კოდი. ან უბრალოდ დაასკანირეთ ზემოთ მოცემული QR კოდი ავტომატურად შესასვლელად.<br>
-        <strong>Instructions:</strong> Open <strong>${esc(origin)}/judge.html</strong> on your tablet or phone, enter your 6-digit code, or scan the QR code to login.
+        <strong>ინსტრუქცია:</strong> გახსენით <strong>${esc(origin)}/judge</strong> თქვენს ტაბლეტში ან ტელეფონში, შეიყვანეთ თქვენი 6-ნიშნა კოდი. ან უბრალოდ დაასკანირეთ ზემოთ მოცემული QR კოდი ავტომატურად შესასვლელად.<br>
+        <strong>Instructions:</strong> Open <strong>${esc(origin)}/judge</strong> on your tablet or phone, enter your 6-digit code, or scan the QR code to login.
       </div>
 
       <div style="border:1px solid #e0e0e0; border-radius:12px; padding:20px; background:#fafafa;">

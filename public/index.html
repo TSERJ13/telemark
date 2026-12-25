@@ -4,15 +4,11 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#3157b0" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-title" content="Telemark" />
 <title>Telemark Judging</title>
 <link rel="stylesheet" href="/theme.css" />
 <meta name="description" content="Run a dance competition: create it, judge it on phones, see the results." />
 <link rel="icon" type="image/png" href="/logo_telemark.png" />
 <link rel="apple-touch-icon" href="/logo_telemark.png" />
-<link rel="manifest" href="/manifest.json" />
 <link rel="stylesheet" href="/studio.css" />
 <script src="/ui.js"></script>
 <script src="/i18n.js"></script>
@@ -21,25 +17,22 @@
 </head>
 <body class="night">
 <main class="start on-night">
-  <div class="row top"><div class="wordmark">telemark <span>judging</span></div><div data-lang-slot></div></div>
+  <div class="row top"><div class="wordmark">telemark</div><div data-lang-slot></div></div>
 
   <div id="home" class="doors">
-    <form id="judgeForm">
-      <h1 data-i18n="st_judge_title"></h1>
-      <p data-i18n="st_judge_hint"></p>
-      <input type="text" class="bib-paper passcode-paper" id="passcode" placeholder="123 456" maxlength="9" inputmode="numeric" required
-        autocapitalize="characters" autocomplete="off" spellcheck="false" />
-      <button class="btn paper big" data-i18n="st_enter"></button>
-      <p class="error" role="alert" id="judgeError"></p>
-    </form>
-
     <section>
       <h1 data-i18n="st_host_title"></h1>
       <p data-i18n="st_host_hint"></p>
       <button class="btn paper big" id="createBtn" data-i18n="create_account"></button>
       <button class="btn big" id="loginBtn" data-i18n="log_in"></button>
     </section>
+    <ol class="steps">
+      <li data-i18n="st_how_1"></li>
+      <li data-i18n="st_how_2"></li>
+      <li data-i18n="st_how_3"></li>
+    </ol>
   </div>
+  <p class="judge-link" id="judgeLink"><a href="/judge.html" data-i18n="st_judge_link"></a></p>
 
   <form id="accountForm" hidden>
     <h1 id="formTitle"></h1>
@@ -66,7 +59,7 @@
   function show() {
     const account = ['#register', '#login'].includes(location.hash);
     registering = location.hash !== '#login';
-    $('home').hidden = account;
+    $('home').hidden = $('judgeLink').hidden = account;
     $('accountForm').hidden = !account;
     $('formTitle').textContent = $('submitBtn').textContent = t(registering ? 'create_account' : 'log_in');
     $('switchBtn').textContent = t(registering ? 'st_have_account' : 'create_account');
@@ -76,7 +69,6 @@
     $('passwordHint').hidden = !registering;
     $('displayName').required = registering;
     $('formHint').textContent = t(registering ? 'st_register_hint' : 'st_login_hint');
-    $('passcode').setAttribute('aria-label', t('st_passcode'));
     $('accountError').textContent = '';
   }
   $('createBtn').onclick = () => { location.hash = 'register'; };
@@ -86,13 +78,6 @@
   window.addEventListener('hashchange', show);
   window.addEventListener('languageChanged', show);
   show();
-
-  $('judgeForm').onsubmit = (e) => {
-    e.preventDefault();
-    const code = $('passcode').value.replace(/\D/g, '');
-    if (!/^\d{6}$/.test(code)) { $('judgeError').textContent = t('error_invalid_passcode'); return; }
-    location.href = judgeLink(code);
-  };
 
   const ERRORS = {
     'Invalid email or password': 'st_bad_login', 'Enter a valid email address': 'st_bad_email',
@@ -119,7 +104,6 @@
       $('submitBtn').disabled = false;
     }
   };
-  if ('serviceWorker' in navigator && !window.Capacitor) navigator.serviceWorker.register('/sw.js').catch(() => {});
 </script>
 </body>
 </html>

@@ -135,6 +135,7 @@ async function createServer(rootDb, opts = {}) {
     next();
   });
   app.use(express.static(path.join(__dirname, '..', 'public')));
+  app.get('/judge', (req, res) => res.redirect('/judge.html')); // short enough to type
 
   const admin = opts.admin || { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD };
   await security.syncAdminAccount(rootDb, admin);

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#3157b0" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-title" content="Telemark" />
+<meta name="apple-mobile-web-app-title" content="Judging" />
 <title>Telemark · Judge</title>
 <link rel="stylesheet" href="/theme.css" />
 <link rel="icon" type="image/png" href="/logo_telemark.png" />
@@ -308,6 +308,21 @@ function renderRoundDashboard(round) {
   }
 }
 
+/** Android offers a button; iPad and iPhone only a menu item, so say where it is. */
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  if (!me && document.getElementById('passcodeInput')?.value === '') pickJudge();
+});
+function installHint() {
+  if (window.Capacitor || navigator.standalone || matchMedia('(display-mode: standalone)').matches) return '';
+  if (installPrompt) return `<nav><button id="installBtn">${t('st_install_btn')}</button></nav>`;
+  const apple = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return apple ? `<p class="install">${t('st_install')}</p>` : '';
+}
+if ('serviceWorker' in navigator && !window.Capacitor) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
 function pickJudge(){
   screenHtml = null;
   document.getElementById('title').textContent='Telemark';
@@ -326,8 +341,11 @@ function pickJudge(){
       </form>
       <nav>${[['en', 'English'], ['ka', 'ქართული'], ['ru', 'Русский']].map(([l, name]) =>
         `<button onclick="setLanguage('${l}');pickJudge()" ${l === currentLang ? 'aria-current="true"' : ''}>${name}</button>`).join('')}</nav>
-      <nav><a href="/">${t('st_back')}</a>${settings}</nav>
+      ${settings && `<nav>${settings}</nav>`}
+      ${installHint()}
     </div>`;
+  const install = document.getElementById('installBtn');
+  if (install) install.onclick = async () => { const p = installPrompt; installPrompt = null; await p.prompt(); pickJudge(); };
   document.getElementById('passcodeForm').onsubmit = (e) => { e.preventDefault(); signIn(document.getElementById('passcodeInput').value); };
 }
 
@@ -972,14 +990,6 @@ async function boot() {
 }
 
 boot();
-
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
-      .then(reg => console.log('Service Worker registered', reg))
-      .catch(err => console.error('Service Worker registration failed', err));
-  });
-}
 </script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 {
   "name": "Telemark Judging",
-  "short_name": "Telemark",
-  "description": "Run a dance competition: create it, judge it on phones, see the results",
+  "short_name": "Judging",
+  "description": "The judge's app: enter your code and mark the dancers by number",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/judge.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#3157b0",

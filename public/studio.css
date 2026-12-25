@@ -102,20 +102,18 @@ dialog .judge-code { display: block; width: 100%; padding: 22px 8px; font-size: 
 .start { max-width: 1040px; min-height: 100dvh; padding: 28px 20px 48px; display: flex; flex-direction: column; }
 .start p:not(.error) { color: var(--muted); }
 .doors { flex: 1; display: grid; align-content: center; gap: 56px; padding: 40px 0; }
-.doors h1 { font-size: 36px; }
-.doors form > p, .doors section > p { margin: 6px 0 20px; }
-.doors .error:not(:empty) { margin: 12px 0 0; }
+.doors h1 { font-size: 34px; line-height: 1.15; }
+.doors section > p { margin: 12px 0 28px; font-size: 19px; }
 .doors .btn + .btn { margin-top: 14px; }
-.doors section { border-top: 1px solid var(--line); padding-top: 40px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 24px; counter-reset: step; }
+.steps li { display: grid; grid-template-columns: 72px 1fr; gap: 20px; align-items: center; font-size: 18px; counter-increment: step; }
+.steps li::before { content: counter(step); display: grid; place-items: center; height: 60px; background: #fff; color: var(--on-light); border-radius: 3px; font: 800 40px/1 var(--bib); }
+.judge-link { margin: 0; padding-top: 20px; border-top: 1px solid var(--line); }
+.judge-link a { color: #fff; font-weight: 600; display: inline-block; padding: 10px 0; }
 .start .btn.link { width: 100%; margin-top: 8px; }
 #accountForm { width: 100%; max-width: 440px; margin: auto; padding: 32px 0; }
-@media (max-width: 480px) { .start .wordmark { font-size: 32px; } .doors h1 { font-size: 30px; } }
+@media (max-width: 480px) { .start .wordmark { font-size: 32px; } }
 @media (min-width: 860px) {
-  .doors { grid-template-columns: 1fr 1fr; gap: 0; }
-  .doors form { padding-right: 56px; }
-  .doors section { border: 0; border-left: 1px solid var(--line); padding: 0 0 0 56px; }
-  .doors form > p:first-of-type, .doors section > p { min-height: 3em; }
-  .passcode-paper { height: 142px; font-size: 80px; }
+  .doors { grid-template-columns: 1fr 1fr; gap: 88px; align-items: center; }
+  .doors h1 { font-size: 48px; }
 }
-.install { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; padding: 12px 0 12px 16px; background: var(--surface); border-radius: 8px; font-size: 16px; }
-@media (display-mode: standalone) { .install { display: none; } }
