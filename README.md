@@ -22,23 +22,33 @@ are described in `.env.example`.
 
 ## Website and app
 
-- The **website** (`/`) is for organizers: register, create a tournament, run it, print and publish the results.
-- The **app** (`/judge`) is for judges only: enter the code and judge. It installs from the browser to the home
+- The **website** (`/`) has two parts. For everyone: the calendar of published tournaments and a page for each one
+  (`/t/...`: about, registration, participants, timetable, results). For organizers: an account and their tournaments.
+- The **app** (`/judge`) is for judges only: tournament code, own name, PIN, and judge. It installs from the browser to the home
   screen. `npm run app` puts the same pages into the Android project; the website is not part of it.
 
 ## A studio tournament (the simple way)
 
-The page `/studio.html` has four steps. A tournament is created with its name, date and the questions of the registration form.
+The page `/studio.html` asks a few questions, makes the categories, and then opens the tournament with a menu:
 
-1. **Categories**: solo or couples, WDSF age group, dances. Birth years follow from the year of the tournament
-   (`public/programme.js`, WDSF Competition Rules, Rule E.2). A ready-made programme creates many at once; day, time and
-   entry fee are filled in on one sheet, and `/print/programme` prints it all. Dancers can also be added here by hand.
-2. **Registration**: open it and share the link (`/r/...`). Dancers fill in `/register.html`; the organizer chooses what it
-   asks (`src/core/registration.js`). Closing it, by hand or after the last day, gives everyone a number; a dancer in
-   several categories keeps one number.
-3. **Judges**: each judge and the chairman gets a 6-digit code such as `482 915`, to type in the app (`/judge`) or open from a link or QR code.
-4. **Competition**: every category has one button for its next step: start, count, next round, results.
-   Judges only mark and confirm; there is no signing, and they stay signed in between rounds.
+- **Overview**: what is ready, what comes next, the public page and the tournament code.
+- **Categories**: solo, couples or groups, age group, dances. Birth years follow from the year of the tournament
+  (`public/programme.js`, WDSF Competition Rules, Rule E.2). A ready-made programme creates many at once.
+- **Participants**: open registration and share the link (`/r/...`), or add dancers by hand. The organizer chooses what
+  the form asks (`src/core/registration.js`). Closing it, by hand or after the last day, gives everyone a number.
+- **Timetable**: day, time and entry fee on one sheet; `/print/programme` prints it.
+- **Judges and tablets**: the codes, see below.
+- **Competition**: every category has one button for its next step: start, count, next round, results.
+- **Results** and **Settings**: publishing, the text of the public page, the registration form.
+
+A tournament is in the public calendar only after its organizer publishes it.
+
+### Codes on tablets
+
+Every tournament gets a five-digit code by itself, and the database never gives the same one to two tournaments.
+A tablet asks for it once and remembers it, shows the judges' names, and each judge types a PIN of four digits.
+The PIN works only for that name in that tournament, so equal PINs elsewhere do no harm. The judge's own QR code or
+link carries the whole six-digit code and signs in at once. Codes stop working three days after the tournament.
 
 The system is chosen per category: `skating` (places), `js3.0` (points) or `grading` (festival).
 
@@ -48,7 +58,7 @@ One category runs at a time. `/scrutineer.html` ("Advanced mode") opens the same
 
 1. **Organizer** registers on `/`, opens "Advanced mode", creates a tournament, categories, couples and judges.
 2. The categories are confirmed (by the chairman, or by the organizer when asked) and numbers are generated.
-3. **Judges** open `/judge` and enter their 6-digit code, or scan their printed QR code.
+3. **Judges** open `/judge`, enter the tournament code, choose their name and type their PIN, or scan their printed QR code.
 4. The scrutineer starts the round and opens each dance; judges mark, confirm and sign.
 5. Recall, next round, final. The **chairman** (`/chairman.html`, tournament code and PIN) follows and decides ties.
 6. With "Public results" on, anyone with the link sees `/results.html?t=...`.

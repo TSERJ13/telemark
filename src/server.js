@@ -477,17 +477,38 @@ async function createServer(rootDb, opts = {}) {
     res.json(judge);
   }));
 
+  const digits = (v) => String(v ?? '').replace(/[\s-]/g, '');
+  const STILL_ON = `CASE WHEN c.event_date IS NULL THEN c.created_at::date + 30
+                         ELSE GREATEST(c.event_date, c.created_at::date) + 3 END >= current_date`;
+
+  /** The first step on a tablet: the tournament's code gives the names to choose from. */
+  app.post('/api/judges/tournament', anyone, wrap(async (req, res) => {
+    const code = digits(req.body.code);
+    if (!/^\d{5}$/.test(code)) throw new UserError('error_no_tournament', 404);
+    const forget = await security.countAttempt(rootDb, 'tournament', [{ key: `ip:${req.ip}`, max: 30 }]);
+    const c = await rootDb.prepare(`SELECT c.id, c.name, c.event_date, c.location, ${STILL_ON} AS current FROM competition c WHERE c.join_code=?`).get(code);
+    if (!c) throw new UserError('error_no_tournament', 404);
+    if (!c.current) throw new UserError('error_passcode_expired', 410);
+    await forget();
+    const people = await rootDb.prepare(
+      "SELECT id, full_name AS name, role, judge_letter AS letter FROM official WHERE competition_id=? AND pin IS NOT NULL ORDER BY role='chairman', judge_letter NULLS LAST, id").all(c.id);
+    res.json({ code, name: c.name, event_date: c.event_date, location: c.location, officials: people });
+  }));
+
   app.post('/api/judges/login', anyone, wrap(async (req, res) => {
-    const code = String(req.body.code ?? '').replace(/[\s-]/g, '');
-    if (!/^\d{6}$/.test(code)) throw new UserError('error_invalid_passcode', 401);
+    const code = digits(req.body.code);
+    const named = req.body.official_id !== undefined; // chose their name in the list, and typed the short PIN
+    if (!(named ? /^\d{4}$/ : /^\d{6}$/).test(code)) throw new UserError('error_invalid_passcode', 401);
     // Codes are short, so guesses are limited and old tournaments stop accepting them
-    const forget = await security.countAttempt(rootDb, 'judge', [{ key: `ip:${req.ip}`, max: 20 }]);
+    const who = Number.isSafeInteger(+req.body.official_id) ? +req.body.official_id : 0;
+    const forget = await security.countAttempt(rootDb, 'judge', [
+      { key: `ip:${req.ip}`, max: 20 }, ...(named ? [{ key: `official:${who}`, max: 10 }] : []),
+    ]);
     const official = await rootDb.prepare(
-      `SELECT o.id, o.full_name, o.role, o.judge_letter, o.competition_id, c.name AS competition,
-              CASE WHEN c.event_date IS NULL THEN c.created_at::date + 30
-                   ELSE GREATEST(c.event_date, c.created_at::date) + 3 END >= current_date AS current
-       FROM official o JOIN competition c ON c.id = o.competition_id WHERE o.pin=?`
-    ).get(code);
+      `SELECT o.id, o.full_name, o.role, o.judge_letter, o.competition_id, c.name AS competition, ${STILL_ON} AS current
+       FROM official o JOIN competition c ON c.id = o.competition_id
+       WHERE ${named ? 'o.id=? AND c.join_code=? AND right(o.pin, 4)=?' : 'o.pin=?'}`
+    ).get(...(named ? [who, digits(req.body.tournament), code] : [code]));
     if (!official) throw new UserError('error_invalid_passcode', 401);
     if (!official.current) throw new UserError('error_passcode_expired', 401);
     await forget();
@@ -1076,12 +1097,12 @@ async function createServer(rootDb, opts = {}) {
     if (!/^\d{4,8}$/.test(pin)) throw new UserError('error_invalid_pin', 401);
     const forget = await security.countAttempt(rootDb, 'chairman', [
       { key: `ip:${req.ip}`, max: 20 },
-      { key: `code:${code}`, max: 60 },
+      { key: `code:${code}`, max: 30 },
     ]);
     const comp = await rootDb.prepare('SELECT id, name FROM competition WHERE join_code=?').get(code);
     if (!comp) throw new UserError('error_invalid_pin', 401);
     const asOfficial = await rootDb.prepare(
-      "SELECT id, full_name FROM official WHERE competition_id=? AND pin=? AND role='chairman'").get(comp.id, pin);
+      "SELECT id, full_name FROM official WHERE competition_id=? AND ? IN (pin, right(pin, 4)) AND role='chairman'").get(comp.id, pin); // the whole code or the short PIN
     if (!asOfficial && !(await security.verifyPin(rootDb.forCompetition(comp.id), pin))) throw new UserError('error_invalid_pin', 401);
     await forget();
     const token = await security.issueSession(rootDb, { kind: 'chairman', competitionId: comp.id, officialId: asOfficial?.id });
@@ -2037,8 +2058,20 @@ async function createServer(rootDb, opts = {}) {
   }));
 
   // ── The page dancers open from the link ──
-  app.get('/r/:slug', (req, res) => res.redirect(
-    `/register.html?t=${encodeURIComponent(req.params.slug)}${['ka', 'ru'].includes(req.query.lang) ? `&lang=${req.query.lang}` : ''}`));
+  const pageOf = (tab) => (req, res) => res.redirect(
+    `/tournament.html?t=${encodeURIComponent(req.params.slug)}${['ka', 'ru'].includes(req.query.lang) ? `&lang=${req.query.lang}` : ''}${tab}`);
+  app.get('/r/:slug', pageOf('#register'));
+  app.get('/t/:slug', pageOf(''));
+  app.get('/register.html', (req, res) => res.redirect( // links sent before
+    `/tournament.html?t=${encodeURIComponent(String(req.query.t || ''))}#register`));
+
+  app.get('/api/calendar', anyone, wrap(async (req, res) => {
+    res.json(await registration.calendar(rootDb));
+  }));
+
+  app.get('/api/calendar/:slug/results', anyone, wrap(async (req, res) => {
+    res.json(await registration.publicResults(rootDb, req.params.slug));
+  }));
 
   app.get('/api/register/:slug', anyone, wrap(async (req, res) => {
     res.json(await registration.publicPage(rootDb, req.params.slug));
@@ -2056,6 +2089,22 @@ async function createServer(rootDb, opts = {}) {
     await db.lockTx(`numbers:${db.competitionId}`, () => studio.addDancers(db, +req.params.catId, req.body.dancers));
     broadcast(db, 'entries:updated', { categoryId: +req.params.catId });
     res.status(201).json({ ok: true });
+  }));
+
+  /** Name, day, place, description, and whether the tournament is in the public calendar. */
+  app.put('/api/studio/tournament', organizer, wrap(async (req, res, db) => {
+    const c = await requireCompetition(db);
+    const b = req.body;
+    if (b.listed && !(await db.prepare('SELECT 1 FROM category WHERE competition_id=? LIMIT 1').get(c.id))) throw new UserError('error_rg_no_category');
+    if (b.name !== undefined) await tournament.updateCompetition(db, { ...c, ...b });
+    if (b.description !== undefined) await db.prepare('UPDATE competition SET description=? WHERE id=?').run(tournament.text(b.description, 3000), c.id);
+    if (b.listed !== undefined) await db.prepare('UPDATE competition SET listed=? WHERE id=?').run(!!b.listed, c.id);
+    res.json({ ok: true });
+  }));
+
+  app.get('/api/studio/tablet-qr', organizer, wrap(async (req, res, db) => {
+    const c = await requireCompetition(db);
+    res.json({ src: await printouts.registrationQr(`${originOf(req)}/judge.html#t=${c.join_code}`) });
   }));
 
   app.put('/api/studio/results-public', organizer, wrap(async (req, res, db) => {

@@ -12,6 +12,7 @@ const tournament = require('./tournament');
 const officials = require('./officials');
 const registration = require('./registration');
 const battle = require('./battle');
+const { shortPin } = require('./officials');
 
 const MAX_DANCERS = 200;
 const MAX_JUDGES = 15;
@@ -162,7 +163,7 @@ async function state(db, comp, { isOnline, panelOf }) {
   return {
     competition: {
       id: comp.id, name: comp.name, event_date: comp.event_date, location: comp.location, studio_mode: comp.studio_mode,
-      results_public: comp.results_public, public_slug: comp.public_slug,
+      results_public: comp.results_public, public_slug: comp.public_slug, join_code: comp.join_code, listed: comp.listed, description: comp.description,
     },
     registration: {
       open: registration.isOpen(comp), opened: !!comp.registration_opened_at,
@@ -170,8 +171,8 @@ async function state(db, comp, { isOnline, panelOf }) {
       fields: comp.registration_fields, asked: registration.askedFields(comp, categories),
       list_public: comp.registration_list_public,
     },
-    chairmen: chairmen.map((c) => ({ id: c.id, name: c.full_name, passcode: c.pin, online: isOnline(c.id) })),
-    judges: judges.map((j) => ({ id: j.id, name: j.full_name, letter: j.judge_letter, online: isOnline(j.id), passcode: j.pin })),
+    chairmen: chairmen.map((c) => ({ id: c.id, name: c.full_name, passcode: c.pin, pin: shortPin(c.pin), online: isOnline(c.id) })),
+    judges: judges.map((j) => ({ id: j.id, name: j.full_name, letter: j.judge_letter, online: isOnline(j.id), passcode: j.pin, pin: shortPin(j.pin) })),
     categories,
   };
 }

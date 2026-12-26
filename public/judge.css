@@ -92,3 +92,10 @@ footer .grow { flex: 1; }
   .pl { height: 50px; }
   .row { gap: 12px; }
 }
+
+/* Signing in: the judges of this tournament, by name */
+.names { display: grid; gap: 10px; margin: 20px 0 8px; }
+.names button { display: grid; grid-template-columns: 36px 1fr; align-items: center; gap: 12px; min-height: 68px; padding: 8px 18px; border: 0; border-radius: 6px; background: #fff; color: var(--on-light); font: 600 20px/1.25 var(--font); text-align: left; overflow-wrap: anywhere; }
+.names button:active { background: var(--rose); color: #fff; }
+.names b { font: 800 34px/1 var(--bib); }
+.names small { display: block; font-size: 14px; font-weight: 400; }

@@ -109,7 +109,7 @@ async function open(db) {
 
 /* ---- the dancer's side ------------------------------------------------ */
 
-async function findBySlug(rootDb, slug) {
+async function openedBySlug(rootDb, slug) {
   const comp = await rootDb.prepare('SELECT * FROM competition WHERE public_slug=? AND registration_opened_at IS NOT NULL').get(String(slug));
   if (!comp) throw new UserError('error_rg_not_found', 404);
   return comp;
@@ -120,14 +120,68 @@ const categoriesOf = (db, id) => db.prepare(
           EXISTS (SELECT 1 FROM round r WHERE r.category_id=c.id) AS started
    FROM category c WHERE c.competition_id=? ORDER BY c.category_order, c.id`).all(id);
 
+/** A tournament has a public page once it is published, opened for registration or its results are shared. */
+async function publicTournament(rootDb, slug) {
+  const comp = await rootDb.prepare(
+    'SELECT * FROM competition WHERE public_slug=? AND (listed OR results_public OR registration_opened_at IS NOT NULL)').get(String(slug));
+  if (!comp) throw new UserError('error_rg_not_found', 404);
+  return comp;
+}
+
+const OVER = "EXISTS (SELECT 1 FROM round r WHERE r.category_id=c.id AND r.status='closed' AND r.kind IN ('final','grading'))";
+/** open, live, over or soon. */
+const phaseOf = (comp, { categories, started, over }) => (isOpen(comp) ? 'open'
+  : comp.past || (categories && over === categories) ? 'over' : started ? 'live' : 'soon');
+
+/** Published tournaments: the coming ones first, then the latest ones that are over. */
+async function calendar(rootDb) {
+  const rows = await rootDb.prepare(
+    `SELECT t.*, t.event_date < current_date AS past,
+       (SELECT COUNT(*) FROM category c WHERE c.competition_id=t.id) AS categories,
+       (SELECT COUNT(*) FROM category c WHERE c.competition_id=t.id AND ${OVER}) AS over,
+       (SELECT COUNT(*) FROM round r JOIN category c ON c.id=r.category_id WHERE c.competition_id=t.id) AS started,
+       (SELECT COUNT(*) FROM entry e WHERE e.competition_id=t.id AND e.status<>'withdrawn') AS dancers
+     FROM competition t WHERE t.listed AND t.archived_at IS NULL
+     ORDER BY t.event_date DESC NULLS LAST, t.id DESC LIMIT 300`).all();
+  const list = rows.map((t) => ({
+    slug: t.public_slug, name: t.name, event_date: t.event_date, location: t.location, phase: phaseOf(t, t),
+    categories: t.categories, dancers: t.dancers, results: t.results_public,
+  }));
+  return [...list.filter((t) => t.phase !== 'over').reverse(), ...list.filter((t) => t.phase === 'over')];
+}
+
+/** Places of every category that is over, and what is happening in the others. */
+async function publicResults(rootDb, slug) {
+  const comp = await publicTournament(rootDb, slug);
+  if (!comp.results_public) throw new UserError('error_results_hidden', 403);
+  const categories = await categoriesOf(rootDb, comp.id);
+  const rounds = await rootDb.prepare(
+    `SELECT DISTINCT ON (r.category_id) r.category_id, r.kind, r.status FROM round r JOIN category c ON c.id=r.category_id
+     WHERE c.competition_id=? ORDER BY r.category_id, r.ordinal DESC`).all(comp.id);
+  const rows = await rootDb.prepare(
+    `SELECT e.category_id, p.place, e.grade, e.start_number AS number, e.name1, e.name2, e.studio_name AS studio
+     FROM entry e LEFT JOIN category_placing p ON p.entry_id=e.id AND p.category_id=e.category_id
+     WHERE e.competition_id=? AND (p.place IS NOT NULL OR e.grade IS NOT NULL) AND e.status<>'withdrawn'
+     ORDER BY p.place NULLS LAST, e.grade_average DESC NULLS LAST, e.start_number`).all(comp.id);
+  return categories.map((c) => {
+    const last = rounds.find((r) => r.category_id === c.id);
+    const over = last?.status === 'closed' && ['final', 'grading'].includes(last.kind);
+    return {
+      id: c.id, name: c.name, round: last?.kind || null, over,
+      rows: over ? rows.filter((r) => r.category_id === c.id).map(({ category_id, ...r }) => r) : [],
+    };
+  });
+}
+
 /** What the public page shows. Birth years and contacts never leave the organizer. */
 async function publicPage(rootDb, slug) {
-  const comp = await findBySlug(rootDb, slug);
+  const comp = await publicTournament(rootDb, slug);
   const categories = await categoriesOf(rootDb, comp.id);
   const entries = await rootDb.prepare(
     `SELECT category_id, name1, name2, studio_name FROM entry WHERE competition_id=? AND status<>'withdrawn' ORDER BY lower(name1), id`).all(comp.id);
   return {
-    name: comp.name, event_date: comp.event_date, location: comp.location, year: yearOf(comp.event_date),
+    name: comp.name, event_date: comp.event_date, location: comp.location, description: comp.description, results: comp.results_public,
+    names_public: comp.registration_list_public, year: yearOf(comp.event_date),
     open: isOpen(comp), deadline: await deadlineDay(rootDb, comp.id),
     fields: askedFields(comp, categories),
     categories: categories.map((c) => {
@@ -165,10 +219,10 @@ function readPerson(p, fields, year) {
 /** One form -> an entry in every chosen category, or nothing at all. */
 function submit(rootDb, slug, body) {
   return rootDb.tx(async () => {
-    const { id } = await findBySlug(rootDb, slug);
+    const { id } = await openedBySlug(rootDb, slug);
     const db = rootDb.forCompetition(id);
     return db.lockTx(`numbers:${id}`, async () => {
-      const comp = await findBySlug(rootDb, slug); // as it is now that nobody else can change it
+      const comp = await openedBySlug(rootDb, slug); // as it is now that nobody else can change it
       if (!isOpen(comp)) throw new UserError('error_rg_closed', 409);
       const categories = await categoriesOf(db, id);
       const fields = askedFields(comp, categories);
@@ -236,5 +290,5 @@ async function answersByEntry(db) {
 
 module.exports = {
   FIELDS, DEFAULT_FIELDS, cleanFields, askedFields, isOpen, deadlineDay, saveSettings,
-  assignNumbers, open, close, publicPage, submit, answersByEntry,
+  assignNumbers, open, close, publicPage, publicResults, calendar, submit, answersByEntry,
 };

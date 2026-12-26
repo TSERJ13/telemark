@@ -481,7 +481,7 @@
 <body>
   <header>
     <div class="logo-container">
-      <div class="logo">tele<span>mark</span></div>
+      <a class="logo" id="logo" href="/" style="text-decoration:none;color:inherit">tele<span>mark</span></a>
       <div class="live-badge">
         <span class="live-dot"></span><span data-i18n="rs_live"></span>
       </div>
@@ -517,6 +517,7 @@
     const isPublic = !!TMSession.slug;
     const printQuery = isPublic ? `?t=${encodeURIComponent(TMSession.slug)}` : '';
     if (isPublic) document.getElementById('backLink').style.display = 'none';
+    if (isPublic) document.getElementById('logo').href = `/t/${encodeURIComponent(new URLSearchParams(location.search).get('t'))}#results`; // back to the tournament's page
     else if (!TMSession.token()) location.replace('/');
 
     let activeCatId = null;

@@ -4,28 +4,29 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#3157b0" />
-<title>Telemark Judging</title>
+<title>Telemark</title>
 <link rel="stylesheet" href="/theme.css" />
 <link rel="icon" type="image/png" href="/logo_telemark.png" />
 <link rel="apple-touch-icon" href="/logo_telemark.png" />
 <link rel="stylesheet" href="/studio.css" />
+<link rel="stylesheet" href="/platform.css" />
 <script src="/ui.js"></script>
 <script src="/i18n.js"></script>
 <script src="/programme.js"></script>
 <script src="/studio-i18n.js"></script>
 <script src="/session.js" data-roles="organizer"></script>
-<script>if (!TMSession.token()) location.replace('/');</script>
+<script>if (!TMSession.token()) location.replace('/#login');</script>
 </head>
-<body>
+<body class="site desk">
 <header class="bar">
-  <a class="wordmark" href="#">telemark</a>
+  <a class="wordmark" href="/">telemark</a>
   <nav>
     <a class="btn link" href="#list" data-i18n="st_tournaments"></a>
     <button class="btn link" id="signOut" data-i18n="st_sign_out"></button>
     <span data-lang-slot></span>
   </nav>
 </header>
-<main id="main"></main>
+<div class="cabinet" id="cabinet"><aside class="side" id="side" hidden></aside><main id="main"></main></div>
 <script src="/studio.js"></script>
 </body>
 </html>

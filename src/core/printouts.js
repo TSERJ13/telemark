@@ -33,7 +33,7 @@ const dateTime = (d) => new Date(d).toISOString().slice(0, 16).replace('T', ' ')
 const loginQr = (origin, code, lang) =>
   QRCode.toDataURL(`${origin}/judge.html#code=${code}${['en', 'ka', 'ru'].includes(lang) ? `&lang=${lang}` : ''}`, { margin: 1, width: 200 });
 const registrationQr = (url) => QRCode.toDataURL(url, { margin: 1, width: 600 });
-const showCode = (code) => (code ? `${code.slice(0, 3)} ${code.slice(3)}` : '------');
+const showCode = (code) => (code ? code.slice(-4) : '----');
 
 async function comp(db) { return (await getActiveCompetition(db)) || {}; }
 
@@ -767,6 +767,7 @@ async function judgesPinSheet(db, sessionNumber, origin) {
 
   const body = `
 <h2>Judge codes — ${sessionLabel}</h2>
+<p>On the tablet: open <b>${esc(origin)}/judge</b>, enter the tournament code <b style="font-size:20px">${esc(c.join_code)}</b>, choose your name and type your PIN.</p>
 <p class="muted" style="margin-bottom:16px">⚠ CONFIDENTIAL — distribute individually in sealed envelopes</p>
 <div style="margin-bottom:24px">${cards}</div>
 <hr style="border:1px solid #eee;margin:20px 0">
@@ -981,7 +982,7 @@ async function judgesSlips(db, origin) {
           </div>
 
           <div style="margin-bottom: 16px;">
-            <span style="font-size:10px; text-transform:uppercase; color:#666; font-weight:700; display:block;">მსაჯის კოდი / Judge code</span>
+            <span style="font-size:10px; text-transform:uppercase; color:#666; font-weight:700; display:block;">ტურნირის კოდი / Tournament code: <b>${esc(c.join_code)}</b><br>მსაჯის PIN / Judge PIN</span>
             <div style="font-size:28px; font-weight:900; font-family:monospace; letter-spacing:0.1em; background:#f5f5f5; border:1px solid #ccc; padding:6px 16px; border-radius:6px; display:inline-block; margin-top:4px;">
               ${showCode(j.pin)}
             </div>
@@ -996,8 +997,8 @@ async function judgesSlips(db, origin) {
       </div>
 
       <div style="background:#fff3cd; border:1px solid #ffeeba; color:#856404; padding:12px 16px; border-radius:8px; font-size:11px; margin-bottom: 24px; line-height:1.5;">
-        <strong>ინსტრუქცია:</strong> გახსენით <strong>${esc(origin)}/judge</strong> თქვენს ტაბლეტში ან ტელეფონში, შეიყვანეთ თქვენი 6-ნიშნა კოდი. ან უბრალოდ დაასკანირეთ ზემოთ მოცემული QR კოდი ავტომატურად შესასვლელად.<br>
-        <strong>Instructions:</strong> Open <strong>${esc(origin)}/judge</strong> on your tablet or phone, enter your 6-digit code, or scan the QR code to login.
+        <strong>ინსტრუქცია:</strong> გახსენით <strong>${esc(origin)}/judge</strong> თქვენს ტაბლეტში ან ტელეფონში, შეიყვანეთ ტურნირის კოდი, აირჩიეთ თქვენი სახელი და აკრიფეთ PIN. ან უბრალოდ დაასკანირეთ ზემოთ მოცემული QR კოდი ავტომატურად შესასვლელად.<br>
+        <strong>Instructions:</strong> Open <strong>${esc(origin)}/judge</strong> on your tablet or phone, enter the tournament code, choose your name and type your PIN, or scan the QR code to login.
       </div>
 
       <div style="border:1px solid #e0e0e0; border-radius:12px; padding:20px; background:#fafafa;">

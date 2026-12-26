@@ -4,37 +4,56 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#3157b0" />
-<title>Telemark Judging</title>
+<title>Telemark: dance tournaments</title>
 <link rel="stylesheet" href="/theme.css" />
-<meta name="description" content="Run a dance competition: create it, judge it on phones, see the results." />
+<meta name="description" content="Dance tournaments: registration, timetable, judging on tablets and results." />
 <link rel="icon" type="image/png" href="/logo_telemark.png" />
 <link rel="apple-touch-icon" href="/logo_telemark.png" />
 <link rel="stylesheet" href="/studio.css" />
+<link rel="stylesheet" href="/platform.css" />
 <script src="/ui.js"></script>
 <script src="/i18n.js"></script>
+<script src="/programme.js"></script>
 <script src="/studio-i18n.js"></script>
 <script src="/session.js" data-roles="organizer"></script>
 </head>
-<body class="night">
-<main class="start on-night">
-  <div class="row top"><div class="wordmark">telemark</div><div data-lang-slot></div></div>
-
-  <div id="home" class="doors">
-    <section>
-      <h1 data-i18n="st_host_title"></h1>
-      <p data-i18n="st_host_hint"></p>
-      <button class="btn paper big" id="createBtn" data-i18n="create_account"></button>
-      <button class="btn big" id="loginBtn" data-i18n="log_in"></button>
+<body class="site">
+<header class="bar">
+  <a class="wordmark" href="/">telemark</a>
+  <nav>
+    <a class="btn link" id="mine" href="/studio.html#list" data-i18n="st_tournaments" hidden></a>
+    <a class="btn link" id="loginBtn" href="#login" data-i18n="log_in"></a>
+    <span data-lang-slot></span>
+  </nav>
+</header>
+<div id="home">
+  <section class="hero"><div class="in">
+    <div>
+      <h1 data-i18n="pf_title"></h1>
+      <p data-i18n="pf_lead"></p>
+      <div class="actions"><a class="btn paper" id="createBtn" href="#register" data-i18n="st_create"></a></div>
+    </div>
+    <form class="judge" id="judgeForm" novalidate>
+      <label for="judgeCode" data-i18n="pf_judge_box"></label>
+      <div class="row"><input type="text" class="bib-paper" id="judgeCode" inputmode="numeric" maxlength="7" placeholder="12345" autocomplete="off" />
+        <button class="btn" data-i18n="st_enter"></button></div>
+      <p class="error" role="alert" id="judgeError"></p>
+    </form>
+  </div></section>
+  <main>
+    <h2 data-i18n="pf_calendar"></h2>
+    <div class="tools" id="tools" hidden><div class="chips" id="filters" style="margin:0"></div>
+      <input type="search" id="search" /></div>
+    <div id="calendar" aria-live="polite"></div>
+    <section class="how"><h2 data-i18n="pf_how"></h2>
+      <div><h3 data-i18n="pf_how_1"></h3><p data-i18n="pf_how_1_text"></p></div>
+      <div><h3 data-i18n="pf_how_2"></h3><p data-i18n="pf_how_2_text"></p></div>
+      <div><h3 data-i18n="pf_how_3"></h3><p data-i18n="pf_how_3_text"></p></div>
     </section>
-    <ol class="steps">
-      <li data-i18n="st_how_1"></li>
-      <li data-i18n="st_how_2"></li>
-      <li data-i18n="st_how_3"></li>
-    </ol>
-  </div>
-  <p class="judge-link" id="judgeLink"><a href="/judge.html" data-i18n="st_judge_link"></a></p>
-
-  <form id="accountForm" hidden>
+  </main>
+</div>
+<main>
+  <form id="accountForm" class="account" hidden>
     <h1 id="formTitle"></h1>
     <p id="formHint" style="margin-top:6px"></p>
     <label class="field" id="nameField" style="margin-top:16px"><span data-i18n="your_name"></span>
@@ -45,65 +64,11 @@
       <small id="passwordHint" data-i18n="password_rule"></small>
       <input type="password" id="password" required /></label>
     <p class="error" role="alert" id="accountError"></p>
-    <button class="btn paper big" style="margin-top:20px" id="submitBtn"></button>
+    <button class="btn main big" style="margin-top:20px" id="submitBtn"></button>
     <button type="button" class="btn link" style="width:100%;margin-top:8px" id="switchBtn"></button>
     <button type="button" class="btn link" style="width:100%" id="backBtn" data-i18n="st_back"></button>
   </form>
 </main>
-
-<script>
-  if (TMSession.token()) location.replace('/studio.html');
-  const $ = (id) => document.getElementById(id);
-  let registering = true;
-
-  function show() {
-    const account = ['#register', '#login'].includes(location.hash);
-    registering = location.hash !== '#login';
-    $('home').hidden = $('judgeLink').hidden = account;
-    $('accountForm').hidden = !account;
-    $('formTitle').textContent = $('submitBtn').textContent = t(registering ? 'create_account' : 'log_in');
-    $('switchBtn').textContent = t(registering ? 'st_have_account' : 'create_account');
-    $('nameField').hidden = !registering;
-    $('password').autocomplete = registering ? 'new-password' : 'current-password';
-    $('password').minLength = registering ? 10 : 0;
-    $('passwordHint').hidden = !registering;
-    $('displayName').required = registering;
-    $('formHint').textContent = t(registering ? 'st_register_hint' : 'st_login_hint');
-    $('accountError').textContent = '';
-  }
-  $('createBtn').onclick = () => { location.hash = 'register'; };
-  $('loginBtn').onclick = () => { location.hash = 'login'; };
-  $('switchBtn').onclick = () => { location.hash = registering ? 'login' : 'register'; };
-  $('backBtn').onclick = () => { location.hash = ''; };
-  window.addEventListener('hashchange', show);
-  window.addEventListener('languageChanged', show);
-  show();
-
-  const ERRORS = {
-    'Invalid email or password': 'st_bad_login', 'Enter a valid email address': 'st_bad_email',
-    'Too many attempts. Try again in 15 minutes.': 'st_too_many', 'Registration is closed': 'st_registration_closed',
-    'An account with this email already exists': 'st_email_taken',
-  };
-  $('accountForm').onsubmit = async (e) => {
-    e.preventDefault();
-    $('submitBtn').disabled = true;
-    $('accountError').textContent = '';
-    try {
-      const res = await fetch(registering ? '/api/auth/register' : '/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: $('email').value, password: $('password').value, display_name: $('displayName').value }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Login failed');
-      TMSession.set('organizer', data.token);
-      localStorage.setItem('telemark_scrutineer_email', data.email);
-      location.href = '/studio.html';
-    } catch (error) {
-      $('accountError').textContent = ERRORS[error.message] ? t(ERRORS[error.message]) : error.message;
-      $('submitBtn').disabled = false;
-    }
-  };
-</script>
+<script src="/home.js"></script>
 </body>
 </html>

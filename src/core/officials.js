@@ -1,6 +1,13 @@
 'use strict';
 
-/** Judge letters (A, B, C...) and sign-in codes (column `pin`). */
+/**
+ * Judge letters (A, B, C...) and sign-in codes (column `pin`).
+ *
+ * The whole code is six digits, unique in all tournaments; it is inside the QR
+ * code and the link. On a tablet a judge types less: the tournament's code once,
+ * then their own name and the last four digits. Those four count only within
+ * the tournament and for that name, so they cannot open another one.
+ */
 
 const crypto = require('node:crypto');
 const { UserError } = require('./errors');
@@ -38,4 +45,6 @@ async function fillMissingPins(db) {
   for (const r of rows) await db.prepare('UPDATE official SET pin=? WHERE id=?').run(await freePin(db), r.id);
 }
 
-module.exports = { freeLetter, resequenceLetters, freePin, fillMissingPins };
+const shortPin = (pin) => (pin ? pin.slice(-4) : null);
+
+module.exports = { shortPin, freeLetter, resequenceLetters, freePin, fillMissingPins };

@@ -1,13 +1,17 @@
 /**
- * The page dancers open from the organizer's link. The server says what to ask
- * and checks everything again; this page only helps to fill it in.
+ * Public page of a tournament: #info, #register, #dancers, #timetable, #results.
+ * On the form, the server says what to ask and checks everything again; this
+ * page only helps to fill it in.
  */
 (() => {
   'use strict';
-  const main = document.getElementById('main');
+  document.getElementById('main').innerHTML = '<div id="head"></div><div id="pane"></div>';
+  const head = document.getElementById('head');
+  const main = document.getElementById('pane'); // what the open tab shows
   const h = escapeHtml;
   const link = new URLSearchParams(location.search);
-  const url = `/api/register/${encodeURIComponent(link.get('t') || '')}`;
+  const slug = encodeURIComponent(link.get('t') || '');
+  const url = `/api/register/${slug}`;
   if (['en', 'ka', 'ru'].includes(link.get('lang')) && !localStorage.getItem('tm_lang')) setLanguage(link.get('lang'));
 
   const SHARED = ['studio', 'coach', 'class', 'country', 'city', 'phone', 'email', 'note'];
@@ -71,36 +75,86 @@
       <p class="key" ${dances.length ? '' : 'hidden'}>${dances.map((d) => `<span><b>${LETTER[d]}</b> ${h(danceName(d))}</span>`).join(' ')}</p>`;
   }
 
+  // ── The page around the form ──────────────────────────────────────────
+  let results = null;
+  const timed = () => page.categories.filter((c) => c.session_time);
+  const tabs = () => ['info', page.open && 'register', page.names_public && 'dancers', timed().length && 'timetable', page.results && 'results'].filter(Boolean);
+  function tab() {
+    const asked = location.hash.slice(1);
+    if (asked === 'register' && !page.open) return 'register'; // an old link: say that it is closed
+    return tabs().includes(asked) ? asked : 'info';
+  }
   function heading() {
-    return `<h1>${h(page.name)}</h1><p class="muted">${h([dayText(page.event_date), page.location].filter(Boolean).join(', '))}${page.open && page.deadline && !done ? `. <b>${h(tf('rg_until', { day: dayText(page.deadline) }))}</b>` : ''}</p>`;
+    const now = tab();
+    head.innerHTML = `<h1>${h(page.name)}</h1><p class="muted">${h([dayText(page.event_date), page.location].filter(Boolean).join(', '))}${page.open && page.deadline ? `. <b>${h(tf('rg_until', { day: dayText(page.deadline) }))}</b>` : ''}</p>
+      <nav class="tabs">${tabs().map((x) => `<a href="#${x}" ${x === now ? 'aria-current="page"' : ''}>${h(t(`pf_tab_${x}`))}</a>`).join('')}</nav>`;
+    const nav = head.querySelector('nav');
+    const open = nav.querySelector('[aria-current]');
+    if (open) nav.scrollLeft = open.offsetLeft - nav.offsetLeft - 60; // on a phone not all tabs fit
   }
-  function board() {
-    const lists = page.categories.filter((c) => c.dancers?.length);
-    return lists.length ? `<section class="card"><h2>${h(t('st_reg_people'))}</h2>
-      ${lists.map((c) => `<h3 class="small">${h(c.name)}</h3><ul class="list">${c.dancers.map((d) => `<li><span>${h([d.name1, d.name2].filter(Boolean).join(' & '))}</span>
-        <span class="muted">${h(d.studio || '')}</span></li>`).join('')}</ul>`).join('')}</section>` : '';
+  const facts = (c) => categoryFacts({ ...c, dances: Programme.isStyle(c.dances) ? [] : c.dances, session_time: null }, page.event_date).join(', ');
+  const at = (c) => `${c.starts_on || page.event_date || ''} ${c.session_time}`;
+  const TABS = {
+    info: () => `${page.description ? `<p class="about">${h(page.description)}</p>` : ''}
+      ${page.open ? `<div class="notice"><p><b>${h(t('st_reg_is_open'))}</b></p><div class="actions"><a class="btn main" href="#register">${h(t('rg_submit'))}</a></div></div>` : ''}
+      ${page.categories.length ? `<h2 style="margin-top:28px">${h(t('st_categories'))}: ${page.categories.length}</h2>
+      <table class="grid"><thead><tr><th>${h(t('pf_category'))}</th><th class="end">${h(t('pf_dancers'))}</th></tr></thead><tbody>
+        ${Programme.arrange(page.categories).map((s) => `<tr class="group"><td colspan="2">${h(sectionName(s.id))}</td></tr>${s.categories.map((c) => `<tr><td class="wide">${h(c.name)}<small>${h(facts(c))}</small></td><td class="end">${c.count}</td></tr>`).join('')}`).join('')}</tbody></table>` : ''}`,
+    dancers: () => page.categories.filter((c) => c.dancers?.length).map((c) => `<h2 style="margin-top:28px">${h(c.name)}</h2>
+      <table class="grid"><tbody>${c.dancers.map((d, i) => `<tr><td class="n muted">${i + 1}</td><td class="wide">${h([d.name1, d.name2].filter(Boolean).join(' & '))}</td><td class="low">${h(d.studio || '')}</td></tr>`).join('')}</tbody></table>`).join('')
+      || `<div class="empty">${h(t('st_reg_nobody'))}</div>`,
+    timetable: () => {
+      const list = timed().sort((a, b) => (at(a) < at(b) ? -1 : 1));
+      const days = [...new Set(list.map((c) => c.starts_on || page.event_date))];
+      return days.map((day) => `<h2 style="margin-top:28px">${h(dayText(day))}</h2><table class="grid"><tbody>
+        ${list.filter((c) => (c.starts_on || page.event_date) === day).map((c) => `<tr><td class="n"><b>${h(c.session_time)}</b></td><td class="wide">${h(c.name)}<small>${h(facts(c))}</small></td></tr>`).join('')}</tbody></table>`).join('');
+    },
+    results: () => {
+      if (!results) return `<p class="muted" style="margin-top:20px">${h(t('pf_loading'))}</p>`;
+      const some = results.filter((c) => c.round);
+      return some.map((c) => `<h2 style="margin-top:28px">${h(c.name)}</h2>${c.over ? `<table class="grid podium"><tbody>
+        ${c.rows.map((x) => `<tr><td class="${x.place === 1 ? 'place-1' : ''}">${h(x.place ?? t(`st_medal_${x.grade}`))}</td><td class="n"><span class="num bib-paper">${x.number ?? ''}</span></td>
+          <td class="wide">${h([x.name1, x.name2].filter(Boolean).join(' & '))}<small>${h(x.studio || '')}</small></td></tr>`).join('')}</tbody></table>`
+        : `<p class="muted" style="margin-top:4px">${h(t('st_judging'))}: ${h(roundName(c.round))}</p>`}`).join('')
+        + (some.length ? `<p style="margin-top:24px"><a class="btn" href="/results.html?t=${slug}">${h(t('pf_all_marks'))}</a></p>` : `<div class="empty">${h(t('pf_no_results'))}</div>`);
+    },
+  };
+  async function loadResults() {
+    try {
+      const res = await fetch(`/api/calendar/${slug}/results`);
+      if (res.ok) results = await res.json();
+    } catch { /* shown again at the next try */ }
+    if (page && tab() === 'results') main.innerHTML = TABS.results();
   }
+  setInterval(() => { if (page && !document.hidden && tab() === 'results') loadResults(); }, 15000);
 
   function render() {
-    document.title = page ? `${page.name} · ${t('rg_title')}` : 'Telemark';
+    document.title = page ? page.name : 'Telemark';
     if (problem) { main.innerHTML = `<p style="font-size:20px">${h(t(problem))}</p>`; return; }
     if (!page) return;
+    heading();
+    const now = tab();
+    if (now !== 'register') {
+      main.innerHTML = TABS[now]();
+      if (now === 'results') loadResults();
+      return;
+    }
     if (done) {
-      main.innerHTML = `${heading()}<section class="card" role="status"><h2>${h(t('rg_done'))}</h2>
+      main.innerHTML = `<section class="card" role="status" style="border:0;margin:0"><h2>${h(t('rg_done'))}</h2>
         <p style="font-size:20px;margin-top:12px"><b>${h(done.names)}</b></p>
         <ul class="list">${done.categories.map((c) => `<li>${h(c)}</li>`).join('')}</ul>
         <p class="muted" style="margin-top:12px">${h(t('rg_done_hint'))}</p>
-        ${page.open ? `<button class="btn main big" style="margin-top:20px" id="another">${h(t('rg_another'))}</button>` : ''}</section>${board()}`;
+        ${page.open ? `<button class="btn main big" style="margin-top:20px" id="another">${h(t('rg_another'))}</button>` : ''}</section>`;
       const again = document.getElementById('another');
       if (again) again.onclick = () => { const keep = done.shared; done = null; render(); fill(keep); main.querySelector('[name=first1], [name=team]').focus({ preventScroll: true }); window.scrollTo(0, 0); };
       return;
     }
-    if (!page.open) { main.innerHTML = `${heading()}<section class="card"><h2>${h(t('error_rg_closed'))}</h2></section>${board()}`; return; }
+    if (!page.open) { main.innerHTML = `<div class="empty"><b>${h(t('error_rg_closed'))}</b></div>`; return; }
 
     const free = page.categories.filter((c) => !c.started);
     const kinds = [['solo', 'rg_solo'], ['couple', 'rg_couple'], ['group', 'rg_group']]
       .filter(([k]) => free.some((c) => (c.participants ? c.participants === k : k !== 'group')));
-    main.innerHTML = `${heading()}
+    main.innerHTML = `
       <form class="entry-form" novalidate>
         <div class="chips two" role="radiogroup" aria-label="${h(t('rg_kind'))}" ${kinds.length > 1 ? '' : 'hidden'}>${kinds.map(([k, name], i) => `
           <label class="chip"><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'} /><span>${h(t(name))}</span></label>`).join('')}</div>
@@ -109,7 +163,7 @@
         <label class="switch"><input type="checkbox" name="consent" /><span>${h(t('rg_consent'))}</span></label>
         <div class="ticket"><p class="error" role="alert"></p><div class="row"><p id="summary"></p>
           <button type="submit" class="btn main">${h(t('rg_submit'))}</button></div></div>
-      </form>${board()}`;
+      </form>`;
     const form = main.querySelector('form');
     const kind = () => form.elements.kind.value;
 
@@ -176,6 +230,7 @@
     try {
       const r = await call('POST', { ...shared, note: f.note, people, kind: f.kind, team: f.team, members: f.members, consent: f.consent === 'on', categoryIds: new FormData(form).getAll('category').map(Number) });
       done = { names: f.team?.trim() || people.map((p) => `${p.first.trim()} ${p.last.trim()}`).join(' & '), categories: r.categories, shared };
+      kept = null;
       page = await call('GET').catch(() => page);
       render();
       window.scrollTo(0, 0);
@@ -185,18 +240,21 @@
     }
   }
 
-  window.addEventListener('languageChanged', () => {
-    const form = main.querySelector('form');
-    const typed = form && new FormData(form);
+  /** Draw again and put back what was typed. */
+  function redraw(typed) {
     render();
-    if (!typed || !main.querySelector('form')) return;
     const now = main.querySelector('form');
+    if (!typed || !now) return;
     const kind = now.querySelector(`[name=kind][value="${typed.get('kind')}"]`);
     if (kind && !kind.checked) { kind.checked = true; kind.dispatchEvent(new Event('change', { bubbles: true })); }
     fill(Object.fromEntries(typed));
     now.querySelector('[name^=birth_year]')?.dispatchEvent(new Event('input', { bubbles: true }));
     for (const el of now.elements) if (el.type === 'checkbox' && !el.disabled) el.checked = typed.getAll(el.name).includes(el.value);
     now.dispatchEvent(new Event('change'));
-  });
+  }
+  let kept = null; // the form while another tab is open
+  const typedNow = () => { const form = main.querySelector('form'); return form ? new FormData(form) : null; };
+  window.addEventListener('languageChanged', () => { kept = typedNow() || kept; redraw(kept); });
+  window.addEventListener('hashchange', () => { kept = typedNow() || kept; redraw(kept); });
   call('GET').then((p) => { page = p; }, (e) => { problem = e.message; }).then(render);
 })();

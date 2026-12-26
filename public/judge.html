@@ -314,7 +314,7 @@ let installPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   installPrompt = e;
-  if (!me && document.getElementById('passcodeInput')?.value === '') pickJudge();
+  if (!me && !document.querySelector('.login input')?.value) pickJudge();
 });
 function installHint() {
   if (window.Capacitor || navigator.standalone || matchMedia('(display-mode: standalone)').matches) return '';
@@ -324,7 +324,16 @@ function installHint() {
 }
 if ('serviceWorker' in navigator && !window.Capacitor) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-function pickJudge(){
+/**
+ * Signing in: the tournament's code (typed once, the tablet remembers it), then
+ * the judge's own name, then their four digits. A code of six digits, from the
+ * QR code, opens the judge's page at once.
+ */
+let place = null;    // the tournament of this tablet, with its judges
+let chosen = null;   // the name being signed in
+const TABLET = 'telemark_tablet';
+
+function loginScreen(body, focus){
   screenHtml = null;
   document.getElementById('title').textContent='Telemark';
   document.getElementById('headerBar').style.display='none';
@@ -333,13 +342,7 @@ function pickJudge(){
     ? '<button onclick="openSettings()">⚙ Server</button>' : '';
   document.getElementById('main').innerHTML = `<div class="login">
       <div class="wordmark">telemark <span>judging</span></div>
-      <form id="passcodeForm">
-        <h1><label for="passcodeInput">${t('st_judge_title')}</label></h1>
-        <p>${t('st_judge_hint')}</p>
-        <input type="text" class="bib-paper passcode-paper" id="passcodeInput" maxlength="9" required placeholder="123 456" inputmode="numeric" autocomplete="off" spellcheck="false" />
-        <button class="confirm" id="passcodeSubmit">${t('st_enter')}</button>
-        <div class="error" id="passcodeError" role="alert"></div>
-      </form>
+      ${body}
       <nav>${[['en', 'English'], ['ka', 'ქართული'], ['ru', 'Русский']].map(([l, name]) =>
         `<button onclick="setLanguage('${l}');pickJudge()" ${l === currentLang ? 'aria-current="true"' : ''}>${name}</button>`).join('')}</nav>
       ${settings && `<nav>${settings}</nav>`}
@@ -347,18 +350,84 @@ function pickJudge(){
     </div>`;
   const install = document.getElementById('installBtn');
   if (install) install.onclick = async () => { const p = installPrompt; installPrompt = null; await p.prompt(); pickJudge(); };
-  document.getElementById('passcodeForm').onsubmit = (e) => { e.preventDefault(); signIn(document.getElementById('passcodeInput').value); };
+  if (focus) document.getElementById('passcodeInput').focus();
+}
+const codeForm = (title, hint, attrs) => `<form id="passcodeForm">
+        <h1><label for="passcodeInput">${escapeHtml(title)}</label></h1>
+        <p>${escapeHtml(hint)}</p>
+        <input type="text" class="bib-paper passcode-paper" id="passcodeInput" required inputmode="numeric" autocomplete="off" spellcheck="false" ${attrs} />
+        <button class="confirm" id="passcodeSubmit">${t('st_enter')}</button>
+        <div class="error" id="passcodeError" role="alert"></div>
+      </form>`;
+
+function pickJudge(){
+  if (place && chosen) return askPin();
+  if (place) return chooseName();
+  loginScreen(codeForm(t('pf_j_code'), t('pf_j_code_hint'), 'maxlength="7" placeholder="12345"'));
+  document.getElementById('passcodeForm').onsubmit = (e) => {
+    e.preventDefault();
+    const code = document.getElementById('passcodeInput').value.replace(/\D/g, '');
+    if (code.length === 6) signIn({ code }); else openTournament(code);
+  };
 }
 
-async function signIn(code){
+function chooseName(){
+  loginScreen(`<h1>${escapeHtml(place.name)}</h1>
+    <p>${t(place.officials.length ? 'pf_j_name' : 'pf_j_nobody')}</p>
+    <div class="names">${place.officials.map((o) => `<button data-id="${o.id}"><b>${escapeHtml(o.letter || '')}</b><span>${escapeHtml(o.name)}${o.role === 'chairman' ? `<small>${t('st_chairman')}</small>` : ''}</span></button>`).join('')}</div>
+    <div class="error" id="passcodeError" role="alert"></div>
+    <nav>${place.officials.length ? '' : `<button id="again">${t('pf_j_again')}</button>`}<button id="otherPlace">${t('pf_j_other')}</button></nav>`);
+  document.querySelectorAll('.names button').forEach((b) => { b.onclick = () => { chosen = place.officials.find((o) => o.id === +b.dataset.id); askPin(); }; });
+  const again = document.getElementById('again');
+  if (again) again.onclick = () => openTournament(place.code);
+  document.getElementById('otherPlace').onclick = () => { place = null; localStorage.removeItem(TABLET); pickJudge(); };
+}
+
+function askPin(){
+  loginScreen(`${codeForm(chosen.name, t('pf_j_pin'), 'maxlength="4" placeholder="····"')}
+    <nav><button id="otherName">${t('pf_j_other_name')}</button></nav>`, true);
+  const box = document.getElementById('passcodeInput');
+  const send = () => signIn({ code: box.value, official_id: chosen.id, tournament: place.code });
+  box.oninput = () => { if (/^\d{4}$/.test(box.value)) send(); }; // the fourth digit is enough
+  document.getElementById('passcodeForm').onsubmit = (e) => { e.preventDefault(); send(); };
+  document.getElementById('otherName').onclick = () => { chosen = null; openTournament(place.code); };
+}
+
+/** Names of the judges of this tournament; the tablet keeps the code for the next judge. */
+async function openTournament(code){
+  const err = document.getElementById('passcodeError');
+  const btn = document.getElementById('passcodeSubmit');
+  if (err) err.textContent = '';
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(getUrl('/api/judges/tournament'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    const data = await res.json();
+    if (!res.ok) { if ([404, 410].includes(res.status)) { localStorage.removeItem(TABLET); place = null; } throw new Error(data.error); }
+    place = data;
+    chosen = null;
+    localStorage.setItem(TABLET, data.code);
+    pickJudge();
+  } catch (e) {
+    if (!document.getElementById('passcodeForm') || chosen) { chosen = null; pickJudge(); }
+    document.getElementById('passcodeError').textContent = e instanceof TypeError ? t('st_offline_msg') : t(e.message);
+    const now = document.getElementById('passcodeSubmit');
+    if (now) now.disabled = false;
+  }
+}
+
+let signingIn = false;
+async function signIn(body){
+  if (signingIn) return;
+  signingIn = true;
   const btn=document.getElementById('passcodeSubmit');
   const err=document.getElementById('passcodeError');
   err.textContent='';
   btn.disabled=true;
   try{
-    const res=await fetch(getUrl('/api/judges/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+    const res=await fetch(getUrl('/api/judges/login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const data=await res.json();
     if(!res.ok) throw new Error(data.error);
+    chosen = null;
     if (data.role === 'chairman') {
       TMSession.set('chairman', data.token);
       window.location.href = '/chairman.html';
@@ -369,9 +438,10 @@ async function signIn(code){
     document.getElementById('headerBar').style.display='flex';
     setJudge(data);
   }catch(e){
-    err.textContent=e instanceof TypeError ? t('st_offline_msg') : t(e.message);
+    err.textContent=e instanceof TypeError ? t('st_offline_msg') : t(e.message === 'error_invalid_passcode' && body.official_id ? 'pf_j_wrong_pin' : e.message);
     btn.disabled=false;
-  }
+    if (body.official_id) { const box = document.getElementById('passcodeInput'); box.value = ''; box.focus(); }
+  } finally { signingIn = false; }
 }
 
 async function loadDance(){
@@ -992,7 +1062,15 @@ function logout() {
   if (diagInterval) clearInterval(diagInterval);
   document.getElementById('headerBar').style.display = 'none';
   document.getElementById('footer').style.display = 'none';
-  pickJudge();
+  startSignIn();
+}
+
+/** A tablet that knows its tournament shows the names at once. */
+function startSignIn() {
+  const code = localStorage.getItem(TABLET);
+  if (!place) pickJudge();
+  if (code) openTournament(code);
+  else pickJudge();
 }
 
 async function boot() {
@@ -1004,8 +1082,14 @@ async function boot() {
     await TMSession.signOut('judge');
     pickJudge();
     document.getElementById('passcodeInput').value = showPasscode(link.get('code'));
-    signIn(link.get('code'));
+    signIn({ code: link.get('code') });
     return;
+  }
+  // The tournament's own QR code: #t=48213
+  if (/^\d{5}$/.test(link.get('t') || '')) {
+    history.replaceState({}, document.title, location.pathname);
+    localStorage.setItem(TABLET, link.get('t'));
+    if (TMSession.token()) await TMSession.signOut('judge');
   }
 
   // Continue the session this tablet already has
@@ -1020,7 +1104,7 @@ async function boot() {
       console.warn('Could not restore the session:', e.message);
     }
   }
-  pickJudge();
+  startSignIn();
 }
 
 boot();

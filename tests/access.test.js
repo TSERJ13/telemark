@@ -25,9 +25,10 @@ async function tournament(srv, email) {
   return { org, comp, catId, judges, round, rdid: round.dances[0].id, entries };
 }
 
-let srv, a, b;
+let db, srv, a, b;
 before(async () => {
-  srv = await startServer(await emptyDb());
+  db = await emptyDb();
+  srv = await startServer(db);
   a = await tournament(srv, 'a@example.com');
   b = await tournament(srv, 'b@example.com');
 });
@@ -38,6 +39,8 @@ const judgeLogin = (t, i = 0) => srv.call('POST', '/api/judges/login', { code: t
 const PUBLIC = new Set([
   'get /api/competition', 'post /api/auth/register', 'post /api/auth/login', 'post /api/judges/login', 'post /api/chairman/login',
   'get /r/:slug', 'get /api/register/:slug', 'post /api/register/:slug', // dancers register through a link
+  'get /t/:slug', 'get /register.html', 'get /api/calendar', 'get /api/calendar/:slug/results', // the public site
+  'post /api/judges/tournament', // names of the judges, for whoever has the tournament's code
   'get /judge', // only a redirect to the page where the code is entered
 ]);
 const routes = [...fs.readFileSync(path.join(__dirname, '../src/server.js'), 'utf8')
@@ -98,7 +101,7 @@ test("another organizer's tournament is out of reach", async () => {
   assert.strictEqual((await evil.get('/api/competitions')).body.length, 1);
 });
 
-test('login: one 6-digit code leads to their own tournament', async () => {
+test('login: the whole code leads to their own tournament', async () => {
   assert.strictEqual((await judgeLogin(a)).status, 200);
   const { body } = await judgeLogin(b);
   assert.strictEqual(body.id, b.judges[0].id);
@@ -106,6 +109,31 @@ test('login: one 6-digit code leads to their own tournament', async () => {
   for (const code of ['000000', a.judges[0].pin.slice(0, 5), '', null, a.comp.join_code]) {
     assert.strictEqual((await srv.call('POST', '/api/judges/login', { code })).status, 401);
   }
+});
+
+test('login on a tablet: tournament code, own name, last four digits', async () => {
+  const open = (code) => srv.call('POST', '/api/judges/tournament', { code });
+  assert.match(a.comp.join_code, /^\d{5}$/);
+  assert.notStrictEqual(a.comp.join_code, b.comp.join_code);
+  const { body: place } = await open(a.comp.join_code);
+  assert.deepStrictEqual(place.officials.map((o) => o.id), a.judges.map((j) => j.id));
+  assert.ok(!JSON.stringify(place).includes(a.judges[0].pin.slice(-4)) || a.comp.join_code.includes(a.judges[0].pin.slice(-4)), 'no PIN in the list');
+  for (const code of ['', null, '1', 'abcde', '00000']) assert.strictEqual((await open(code)).status, 404);
+
+  // even when judges of two tournaments have the same PIN, each opens only their own
+  await db.prepare("UPDATE official SET pin='114321' WHERE id=?").run(a.judges[0].id);
+  await db.prepare("UPDATE official SET pin='224321' WHERE id=?").run(b.judges[0].id);
+  const login = (tournament, official_id, code) => srv.call('POST', '/api/judges/login', { tournament, official_id, code });
+  for (const x of [a, b]) {
+    const r = await login(x.comp.join_code, x.judges[0].id, '4321');
+    assert.deepStrictEqual([r.status, r.body.id], [200, x.judges[0].id]);
+    await db.prepare('UPDATE official SET pin=? WHERE id=?').run(x.judges[0].pin, x.judges[0].id);
+  }
+  assert.strictEqual((await login(b.comp.join_code, a.judges[0].id, a.judges[0].pin.slice(-4))).status, 401, 'another tournament');
+  assert.strictEqual((await login(a.comp.join_code, a.judges[1].id, a.judges[0].pin.slice(-4))).status, 401, 'another name');
+  assert.strictEqual((await srv.call('POST', '/api/judges/login', { code: a.judges[0].pin.slice(-4) })).status, 401, 'PIN alone');
+  for (let i = 0; i < 9; i++) await login(a.comp.join_code, a.judges[1].id, 'x');
+  await db.prepare('DELETE FROM login_attempt').run();
 });
 
 test('a judge marks as themselves only, and only couples on the floor', async () => {
