@@ -1404,6 +1404,7 @@ async function createServer(rootDb, opts = {}) {
     html(res, isFinal ? await printouts.resultsSkating(db, +req.params.roundId) : await printouts.resultsQualification(db, +req.params.roundId));
   }));
   app.get('/print/dropped/:roundId', viewer, wrap(async (req, res, db) => html(res, await printouts.droppedOutList(db, +req.params.roundId))));
+  app.get('/print/programme', staff, wrap(async (req, res, db) => html(res, await printouts.programme(db, req.query.lang))));
   app.get('/print/officials', staff, wrap(async (req, res, db) => html(res, await printouts.officialsList(db))));
   app.get('/print/missing', staff, wrap(async (req, res, db) => html(res, await printouts.missingList(db))));
   app.get('/print/judges-summary', staff, wrap(async (req, res, db) => html(res, await printouts.judgesSummaryList(db))));
@@ -1971,6 +1972,20 @@ async function createServer(rootDb, opts = {}) {
     const created = await db.lockTx(`numbers:${db.competitionId}`, () => studio.addCategory(db, req.body));
     broadcast(db, 'categories:updated', {});
     res.status(201).json(created);
+  }));
+
+  app.post('/api/studio/categories/batch', organizer, wrap(async (req, res, db) => {
+    await requireCompetition(db);
+    await db.lockTx(`numbers:${db.competitionId}`, () => studio.addCategories(db, req.body.categories));
+    broadcast(db, 'categories:updated', {});
+    res.status(201).json({ ok: true });
+  }));
+
+  app.put('/api/studio/programme', organizer, wrap(async (req, res, db) => {
+    await requireCompetition(db);
+    await studio.saveProgramme(db, req.body.rows);
+    broadcast(db, 'categories:updated', {});
+    res.json({ ok: true });
   }));
 
   app.put('/api/studio/categories/:catId', organizer, wrap(async (req, res, db) => {

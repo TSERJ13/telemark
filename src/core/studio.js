@@ -14,6 +14,7 @@ const registration = require('./registration');
 
 const MAX_DANCERS = 200;
 const MAX_JUDGES = 15;
+const MAX_CATEGORIES = 200;
 // Up to 8 go straight to the final; from 9 on, a semifinal recalls 6.
 const finalists = (dancers) => (dancers <= 8 ? 8 : 6);
 
@@ -64,7 +65,7 @@ async function addDancers(db, catId, value) {
 async function addCategory(db, body = {}) {
   const { id } = await tournament.createCategory(db, {
     name: body.name, dances: body.dances, judging_system: body.judging_system,
-    participants: body.participants, min_age: body.min_age, max_age: body.max_age,
+    participants: body.participants, min_age: body.min_age, max_age: body.max_age, age_group: body.age_group,
   });
   await db.prepare('UPDATE category SET chairman_confirmed=1 WHERE id=?').run(id);
   if (lines(body.dancers).length) await addDancers(db, id, body.dancers);
@@ -79,7 +80,31 @@ async function updateCategory(db, id, body = {}) {
   const old = await db.prepare('SELECT * FROM category WHERE id=?').get(id);
   const kept = {};
   for (const key of ['name', 'dances', 'judging_system', 'participants', 'min_age', 'max_age']) if (body[key] !== undefined) kept[key] = body[key];
-  await tournament.updateCategory(db, id, { ...old, ...kept });
+  await tournament.updateCategory(db, id, { ...old, ...kept, age_group: body.age_group });
+}
+
+/** Many categories at once, from the ready-made programme: all of them or none. */
+function addCategories(db, list) {
+  if (!Array.isArray(list) || !list.length) throw new UserError('Add at least one category');
+  return db.tx(async () => {
+    const { n } = await db.prepare('SELECT COUNT(*) n FROM category WHERE competition_id=?').get(db.competitionId);
+    if (n + list.length > MAX_CATEGORIES) throw new UserError(`No more than ${MAX_CATEGORIES} categories`);
+    for (const c of list) await addCategory(db, c);
+  });
+}
+
+/** Day, time and entry fee of the categories sent. */
+function saveProgramme(db, rows) {
+  return db.tx(async () => {
+    for (const r of Array.isArray(rows) ? rows : []) {
+      const time = String(r.time ?? '').trim();
+      if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new UserError('st_bad_time');
+      const fee = Number(String(r.fee ?? '').trim().replace(',', '.') || 0);
+      if (!(fee >= 0 && fee < 1e6)) throw new UserError('st_bad_fee');
+      await db.prepare('UPDATE category SET starts_on=?, session_time=?, entry_fee=? WHERE id=? AND competition_id=?')
+        .run(time ? tournament.dateOrNull(r.day) : null, time || null, fee, Number(r.id), db.competitionId);
+    }
+  });
 }
 
 /** Everything or nothing: a mistake in the form leaves no half-made tournament. */
@@ -105,7 +130,7 @@ async function state(db, comp, { isOnline, panelOf }) {
   const chairmen = await all("SELECT id, full_name, pin FROM official WHERE competition_id=? AND role='chairman' ORDER BY id");
   const answers = await registration.answersByEntry(db);
   const categories = await all(
-    `SELECT id, name, dances, judging_system, status, participants, min_age, max_age FROM category WHERE competition_id=? ORDER BY category_order, id`);
+    `SELECT id, name, dances, judging_system, status, participants, age_group, min_age, max_age, starts_on, session_time, entry_fee FROM category WHERE competition_id=? ORDER BY category_order, id`);
   const entries = await all(
     `SELECT id, category_id, start_number, name1, name2, studio_name FROM entry
      WHERE competition_id=? AND status<>'withdrawn' ORDER BY start_number NULLS LAST, id`);
@@ -148,4 +173,4 @@ async function state(db, comp, { isOnline, panelOf }) {
   };
 }
 
-module.exports = { finalists, parseDancer, addJudges, addDancers, addCategory, updateCategory, createTournament, state };
+module.exports = { finalists, parseDancer, addJudges, addDancers, addCategory, addCategories, updateCategory, saveProgramme, createTournament, state };

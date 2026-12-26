@@ -30,7 +30,9 @@ are described in `.env.example`.
 
 The page `/studio.html` has four steps. A tournament is created with its name, date and the questions of the registration form.
 
-1. **Categories**: solo, couples or both, ages, dances. Dancers can also be added here by hand.
+1. **Categories**: solo or couples, WDSF age group, dances. Birth years follow from the year of the tournament
+   (`public/programme.js`, WDSF Competition Rules, Rule E.2). A ready-made programme creates many at once; day, time and
+   entry fee are filled in on one sheet, and `/print/programme` prints it all. Dancers can also be added here by hand.
 2. **Registration**: open it and share the link (`/r/...`). Dancers fill in `/register.html`; the organizer chooses what it
    asks (`src/core/registration.js`). Closing it, by hand or after the last day, gives everyone a number; a dancer in
    several categories keeps one number.

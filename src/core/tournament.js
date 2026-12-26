@@ -8,6 +8,8 @@ const { UserError } = require('./errors');
 
 const PARTICIPANTS = ['solo', 'couple'];
 const JUDGING_SYSTEMS = ['skating', 'js3.0', 'grading', 'criteria'];
+const programme = require('../../public/programme');
+
 const DANCES = ['W', 'T', 'VW', 'F', 'Q', 'SB', 'CC', 'RU', 'PD', 'JI'];
 // dancesport.ge uses some other codes for the same dances
 const DANCE_ALIAS = { SW: 'W', SF: 'F', S: 'SB', CH: 'CC', R: 'RU', J: 'JI' };
@@ -101,6 +103,11 @@ function categoryFields(b) {
     min_age: integer(b.min_age, { min: 0, max: 120, name: 'Minimum age', fallback: 0 }),
     max_age: integer(b.max_age, { min: 0, max: 120, name: 'Maximum age', fallback: 99 }),
   };
+  if (b.age_group !== undefined) {
+    const ages = b.age_group ? programme.agesOf(String(b.age_group)) : {};
+    if (!ages) throw new UserError('Unknown age group');
+    Object.assign(f, ages, { age_group: b.age_group || null });
+  }
   if (f.min_age > f.max_age) throw new UserError('Minimum age is above the maximum');
   if (b.participants !== undefined) { // pages that do not know this field leave it as it is
     if (b.participants && !PARTICIPANTS.includes(b.participants)) throw new UserError('Unknown kind of participants');
@@ -122,8 +129,13 @@ async function createCategory(db, body) {
 
 async function updateCategory(db, catId, body) {
   const f = categoryFields(body);
-  await db.prepare(`UPDATE category SET ${Object.keys(f).map((c) => `${c}=?`).join(', ')} WHERE id=?`)
-    .run(...Object.values(f), catId);
+  const set = Object.keys(f).map((c) => `${c}=?`);
+  const values = Object.values(f);
+  if (f.age_group === undefined) { // ages typed in on another page: the group stays only while it still fits
+    set.push('age_group=CASE WHEN min_age=? AND max_age=? THEN age_group END');
+    values.push(f.min_age, f.max_age);
+  }
+  await db.prepare(`UPDATE category SET ${set.join(', ')} WHERE id=?`).run(...values, catId);
 }
 
 const isRoundKind = (kind) => ROUND_LADDER.some((s) => s.kind === kind);

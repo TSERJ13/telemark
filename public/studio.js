@@ -44,14 +44,19 @@
 
   const radios = (name, options, value) => options.map(([id, key]) => `<label class="chip"><input type="radio" name="${name}" value="${id}" ${id === value ? 'checked' : ''} />
     <span>${h(t(key))}</span></label>`).join('');
+  const year = () => Programme.yearOf(state.competition.event_date);
+  const ageChip = (id, name, c, on) => `<label class="chip age"><input type="radio" name="group" value="${id}" ${on ? 'checked' : ''} />
+    <span>${h(name)}<small>${h(yearsText(c, year()))}</small></span></label>`;
+  /** Ages set before there were groups, or in the advanced mode. */
+  const ownAges = (c) => !!c && !c.age_group && Programme.hasAgeLimit(c);
   /** `c`: the category being changed, if any. */
   const categoryFields = (c) => `
-    ${input('category', 'st_category_name', `placeholder="${h(t('st_category_example'))}" value="${h(c?.name)}"`)}
     <fieldset><legend>${h(t('st_participants'))}</legend><div class="chips">
-      ${radios('participants', [['solo', 'st_solo'], ['couple', 'st_couple'], ['', 'st_both']], c ? c.participants || '' : 'solo')}</div></fieldset>
-    <fieldset><legend>${h(t('st_ages'))}</legend><p class="muted">${h(t('st_ages_hint'))}</p><div class="pair" style="grid-template-columns:1fr 1fr">
-      ${input('min_age', 'st_age_from', `inputmode="numeric" value="${c?.min_age || ''}"`)}
-      ${input('max_age', 'st_age_to', `inputmode="numeric" value="${c && c.max_age < 99 ? c.max_age : ''}"`)}</div></fieldset>
+      ${radios('participants', [['solo', 'st_solo'], ['couple', 'st_couple']], c ? c.participants : 'solo')}</div></fieldset>
+    <fieldset><legend>${h(t('st_ages'))}</legend><p class="muted">${h(t('st_ages_hint'))}</p>
+      ${ownAges(c) ? `<div class="chips">${ageChip('keep', t('st_ages_kept'), c, true)}</div>` : ''}
+      ${Programme.CHOICES.map(([title, ids]) => `<p class="muted" style="margin-top:12px">${h(t(title))}</p><div class="chips">
+        ${ids.map((id) => ageChip(id, Programme.groupName(id) || t('st_any_age'), Programme.agesOf(id) || { min_age: 0, max_age: 99 }, !ownAges(c) && (c?.age_group || '') === id)).join('')}</div>`).join('')}</fieldset>
     <fieldset><legend>${h(t('st_dances'))}</legend>
       ${DANCES.map(([group, codes]) => `<p class="muted" style="margin-top:8px">${h(t(group))}</p><div class="chips">
         ${codes.map((d) => `<label class="chip"><input type="checkbox" name="dances" value="${d}" ${c?.dances.includes(d) ? 'checked' : ''} /><span>${danceName(d)}</span></label>`).join('')}</div>`).join('')}
@@ -59,23 +64,81 @@
     <fieldset><legend>${h(t('st_system'))}</legend>
       ${SYSTEMS.map(([id, key]) => `<label class="option"><input type="radio" name="system" value="${id}" ${id === (c?.judging_system || 'skating') ? 'checked' : ''} />
         <b>${h(t(key))}</b><span class="muted">${h(t(`${key}_hint`))}</span></label>`).join('')}
-    </fieldset>`;
+    </fieldset>
+    ${input('category', 'st_category_name', `placeholder="${h(t('st_category_example'))}" value="${h(c?.name)}"`)}`;
 
+  const chosenIn = (f) => ({ participants: f.get('participants'), age_group: f.get('group') === 'keep' ? '' : f.get('group'), dances: f.getAll('dances') });
+  /** The name follows the choices until the organizer types another one. */
+  function nameItself(form, name) {
+    let last = name;
+    form.addEventListener('change', (e) => {
+      if (e.target.name === 'category') return;
+      const box = form.elements.category;
+      if (box.value.trim() && box.value !== last) return;
+      const c = chosenIn(new FormData(form));
+      box.value = last = c.dances.length ? Programme.nameOf(c) : '';
+    });
+  }
   function readCategory(f) {
-    const age = (name, none) => {
-      const v = f.get(name).trim();
-      if (v && !/^\d{1,2}$/.test(v)) throw new Error('st_need_age');
-      return v ? +v : none;
-    };
+    const { age_group, ...rest } = chosenIn(f);
     const c = {
-      name: f.get('category').trim(), dances: f.getAll('dances'), participants: f.get('participants'),
-      min_age: age('min_age', 0), max_age: age('max_age', 99),
+      ...rest, name: f.get('category').trim(),
+      ...(f.get('group') === 'keep' ? {} : { age_group, min_age: 0, max_age: 99 }), // the server sets the ages of a group
       ...(f.get('system') ? { judging_system: f.get('system') } : {}), // none ticked: a system set in the advanced mode stays
     };
-    if (!c.name) throw new Error(`${t('st_category_name')}: ${t('st_need_name')}`);
+    if (!c.participants) throw new Error('st_need_kind');
     if (!c.dances.length) throw new Error('st_need_dance');
-    if (c.min_age > c.max_age) throw new Error('st_bad_ages');
+    if (!c.name) throw new Error(`${t('st_category_name')}: ${t('st_need_name')}`);
     return c;
+  }
+
+  /** Ready-made programme: tick, and all the categories are there. */
+  function generate() {
+    const have = new Set(state.categories.map((c) => c.name));
+    const sections = Programme.arrange(Programme.TEMPLATE.map((c, i) => ({ ...c, i })));
+    const d = formDialog(t('st_generate'), `<p class="muted">${h(t('st_generate_hint'))}</p>
+      ${sections.map((s) => `<fieldset class="pick"><label class="pick-all"><input type="checkbox" data-all /><b>${h(sectionName(s.id))}</b></label>
+        ${s.categories.map((c) => `<label><input type="checkbox" name="pick" value="${c.i}" ${have.has(c.name) ? 'disabled' : c.off ? '' : 'checked'} />
+          <span>${h(c.name)}<small>${h(have.has(c.name) ? t('st_generate_exists') : [yearsText(c, year()), c.dances.map(danceName).join(', ')].filter(Boolean).join(' · '))}</small></span></label>`).join('')}</fieldset>`).join('')}
+      <fieldset style="margin-top:24px"><legend>${h(t('st_basic_system'))}</legend><div class="chips">${radios('basic', [['skating', 'st_skating'], ['grading', 'st_grading']], 'skating')}</div></fieldset>`,
+    (f) => api('/api/studio/categories/batch', 'POST', {
+      categories: f.getAll('pick').map((i) => {
+        const { off, ...c } = Programme.TEMPLATE[i];
+        return { ...c, judging_system: /_basic$/.test(Programme.sectionOf(c)) ? f.get('basic') : 'skating' };
+      }),
+    }));
+    const button = d.querySelector('[type=submit]');
+    const count = () => {
+      const n = d.querySelectorAll('[name=pick]:checked').length;
+      button.textContent = tf('st_generate_n', { n });
+      button.disabled = !n;
+      d.querySelectorAll('.pick').forEach((s) => {
+        const free = [...s.querySelectorAll('[name=pick]:not(:disabled)')];
+        const on = free.filter((x) => x.checked).length;
+        const all = s.querySelector('[data-all]');
+        all.disabled = !free.length;
+        all.checked = !!on && on === free.length;
+        all.indeterminate = !!on && on < free.length;
+      });
+    };
+    d.addEventListener('change', (e) => {
+      if ('all' in e.target.dataset) e.target.closest('.pick').querySelectorAll('[name=pick]:not(:disabled)').forEach((x) => { x.checked = e.target.checked; });
+      count();
+    });
+    count();
+  }
+
+  /** Day, time and fee of every category on one sheet. */
+  function schedule() {
+    const cell = (label, attrs) => `<label><small>${h(t(label))}</small><input ${attrs} /></label>`;
+    formDialog(t('st_schedule'), `<p class="muted">${h(t('st_schedule_hint'))}</p>${Programme.arrange(state.categories).map((s) => `
+      <h3 class="small">${h(sectionName(s.id))}</h3>${s.categories.map((c) => `<fieldset class="when"><legend>${c.no}. ${h(c.name)}</legend>
+        ${cell('st_day', `type="date" name="day_${c.id}" value="${h(c.starts_on || state.competition.event_date || '')}"`)}
+        ${cell('st_time', `type="time" name="time_${c.id}" value="${h(c.session_time || '')}"`)}
+        ${cell('st_fee', `type="text" inputmode="decimal" maxlength="9" name="fee_${c.id}" value="${Number(c.entry_fee) || ''}"`)}</fieldset>`).join('')}`).join('')}`,
+    (f) => api('/api/studio/programme', 'PUT', {
+      rows: state.categories.map((c) => ({ id: c.id, day: f.get(`day_${c.id}`) || null, time: f.get(`time_${c.id}`), fee: f.get(`fee_${c.id}`) })),
+    }), 'st_save');
   }
 
   /** What the registration form asks; `live` saves every change at once. */
@@ -115,6 +178,7 @@
       <div class="actions"><button type="button" class="btn" data-close>${h(t('st_back'))}</button>
       <button type="submit" class="btn main">${h(t(button))}</button></div></form>`);
     onSubmit(d.querySelector('form'), async (f) => { await save(f); d.close(); await refresh(); });
+    return d;
   }
 
   // ── New tournament ────────────────────────────────────────────────────
@@ -182,7 +246,7 @@
       <span class="num bib-paper">${x.number}</span></li>`).join('')}</ul>`;
   }
 
-  const about = (c) => [c.participants && t(c.participants === 'solo' ? 'st_solo' : 'st_couple'), agesText(c), c.dances.map(danceName).join(', ')].filter(Boolean).join(' · ');
+  const about = (c) => [c.participants && t(c.participants === 'solo' ? 'st_solo' : 'st_couple'), ...categoryFacts(c, state.competition.event_date)].filter(Boolean).join(' · ');
   const firstRound = (c) => (c.judging_system === 'grading' ? 'grading'
     : c.dancers.length <= 8 ? 'final' : c.dancers.length <= 12 ? 'semifinal' : c.dancers.length <= 24 ? 'quarterfinal' : null);
 
@@ -239,6 +303,11 @@
 
   const registerUrl = () => `${TMSession.server()}/r/${state.competition.public_slug}${currentLang === 'en' ? '' : `?lang=${currentLang}`}`;
 
+  /** By time where it is set, otherwise as in the programme. */
+  const inOrder = () => {
+    const at = (c) => (c.session_time ? `${c.starts_on || state.competition.event_date} ${c.session_time}` : '~');
+    return Programme.arrange(state.categories).flatMap((s) => s.categories).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : a.no - b.no));
+  };
   const people = () => state.categories.reduce((n, c) => n + c.dancers.length, 0);
   /** The step to do next, until the organizer opens one. */
   function step() {
@@ -261,12 +330,19 @@
   const toStep = (s) => `<button class="btn main big" style="margin-top:32px" data-step="${s}">${h(tf('st_to_step', { step: t(`st_step_${s}`) }))}</button>`;
 
   const VIEWS = {
-    categories: () => `${state.categories.length ? '' : `<p class="card" style="font-size:18px">${h(t('st_categories_empty'))}</p>`}
-      ${state.categories.map((c) => `<section class="card"><div class="row"><div><h3>${h(c.name)}</h3><p class="muted">${h(about(c))}</p></div>
-        <div class="row" style="flex:none;gap:0">${c.rounds.length ? '' : `<button class="btn" data-do="edit-category" data-id="${c.id}">${h(t('st_edit'))}</button>`}
-        <button class="btn x" data-do="drop-category" data-id="${c.id}" aria-label="${h(`${t('delete')}: ${c.name}`)}">✕</button></div></div>${dancersOf(c)}</section>`).join('')}
-      <button class="btn big ${state.categories.length ? '' : 'main'}" style="margin-top:16px" data-do="add-category">${h(t('st_add_category'))}</button>
-      ${state.categories.length ? toStep('registration') : ''}`,
+    categories: () => {
+      const some = state.categories.length;
+      const add = `<button class="btn big ${some ? '' : 'main'}" style="margin-top:16px" data-do="add-category">${h(t('st_add_category'))}</button>
+        <button class="btn big" style="margin-top:12px" data-do="generate">${h(t('st_generate'))}</button>`;
+      if (!some) return `<p class="card" style="font-size:18px">${h(t('st_categories_empty'))}</p>${add}`;
+      return `<div class="actions wrap-actions"><button class="btn" data-do="schedule">${h(t('st_schedule'))}</button>
+          <a class="btn" target="_blank" rel="noopener" href="/print/programme?lang=${currentLang}">${h(t('st_print_programme'))}</a></div>
+        ${Programme.arrange(state.categories).map((s) => `<h2 class="part">${h(sectionName(s.id))}</h2>${s.categories.map((c) => `<section class="cat"><div class="row"><div><b>${c.no}. ${h(c.name)}</b>
+          <p class="muted">${h(categoryFacts(c, state.competition.event_date).join(' · '))}</p></div>
+          <div class="row" style="flex:none;gap:0">${c.rounds.length ? '' : `<button class="btn" data-do="edit-category" data-id="${c.id}">${h(t('st_edit'))}</button>`}
+          <button class="btn x" data-do="drop-category" data-id="${c.id}" aria-label="${h(`${t('delete')}: ${c.name}`)}">✕</button></div></div>${dancersOf(c)}</section>`).join('')}`).join('')}
+        ${add}${toStep('registration')}`;
+    },
 
     registration() {
       const r = state.registration;
@@ -288,7 +364,7 @@
     : `<button class="btn" style="margin-top:16px" data-do="open-registration">${h(t('st_reg_reopen'))}</button>`}</section>
         <section class="card"><div class="row" style="flex-wrap:wrap"><h2>${h(t('st_reg_people'))}: ${people()}</h2>
           ${people() ? `<button class="btn" data-do="download">${h(t('st_download'))}</button>` : ''}</div>
-          ${state.categories.map((c) => `<h3 class="small">${h(c.name)}</h3>${c.dancers.length ? `<ul class="list">${dancerRows(c)}</ul>` : `<p class="muted">${h(t('st_reg_nobody'))}</p>`}`).join('')}</section>
+          ${inOrder().map((c) => `<h3 class="small">${h(c.name)}</h3>${c.dancers.length ? `<ul class="list">${dancerRows(c)}</ul>` : `<p class="muted">${h(t('st_reg_nobody'))}</p>`}`).join('')}</section>
         ${r.open ? `<button class="btn big" style="margin-top:24px" data-do="close-registration">${h(t('st_reg_close'))}</button>` : toStep('officials')}
         <details class="card" data-key="settings" ${opened.has('settings') ? 'open' : ''}><summary>${h(t('st_form_title'))}</summary>${settings}</details>`;
     },
@@ -304,7 +380,7 @@
       return `<div class="board"><section class="people">${judgesCard()}</section>
         <section class="work">${state.registration.open ? `<div class="card"><p style="font-size:18px">${h(t('st_run_open'))}</p>
           <button class="btn main big" style="margin-top:16px" data-do="close-registration">${h(t('st_reg_close'))}</button></div>` : ''}
-        ${state.categories.length ? state.categories.map((x) => categoryCard(x, busy)).join('') : `<div class="card"><p>${h(t('st_reg_need_category'))}</p></div>${toStep('categories')}`}
+        ${state.categories.length ? inOrder().map((x) => categoryCard(x, busy)).join('') : `<div class="card"><p>${h(t('st_reg_need_category'))}</p></div>${toStep('categories')}`}
         <div class="card" style="margin-top:40px"><label class="switch"><input type="checkbox" data-do="public" ${c.results_public ? 'checked' : ''} />
         <span><b>${h(t('st_public'))}</b><br><span class="muted">${h(t('st_public_hint'))}</span></span></label>
         ${c.results_public ? `<div class="actions"><a class="btn" target="_blank" rel="noopener" href="${h(resultsUrl())}">${h(t('st_open'))}</a>
@@ -414,8 +490,17 @@
       if (!f.get('name').trim()) throw new Error('st_need_name');
       return api('/api/judges', 'POST', { full_name: f.get('name'), role: 'chairman' });
     }),
-    'add-category': () => formDialog(t('st_new_category'), categoryFields(), (f) => api('/api/studio/categories', 'POST', readCategory(f))),
-    'edit-category': (id) => formDialog(find.category(id).name, categoryFields(find.category(id)), (f) => api(`/api/studio/categories/${id}`, 'PUT', readCategory(f)), 'st_save'),
+    'add-category': () => {
+      const d = formDialog(t('st_new_category'), categoryFields(), (f) => api('/api/studio/categories', 'POST', readCategory(f)));
+      nameItself(d.querySelector('form'), '');
+    },
+    'edit-category': (id) => {
+      const c = find.category(id);
+      const d = formDialog(c.name, categoryFields(c), (f) => api(`/api/studio/categories/${id}`, 'PUT', readCategory(f)), 'st_save');
+      nameItself(d.querySelector('form'), Programme.nameOf(c));
+    },
+    generate,
+    schedule,
     'open-registration': () => api('/api/studio/registration/open', 'POST', {}),
     'close-registration': async () => { if (await asyncConfirm(t('st_reg_close_ask'))) await api('/api/studio/registration/close', 'POST', {}); },
     'share-registration': () => share(tf('st_reg_message', { tournament: state.competition.name, link: registerUrl() })),

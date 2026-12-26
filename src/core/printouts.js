@@ -12,6 +12,8 @@
 const QRCode = require('qrcode');
 const skating = require('./skating');
 const { loadMarks } = require('./results');
+const tournament = require('./tournament');
+const plan = require('../../public/programme');
 const { getActiveCompetition, roundLabel } = require('../db');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -116,13 +118,52 @@ ${opts.noHeader ? '' : `
 <div class="head">
   <div>
     <div class="ttl">${esc(c.name || 'Competition')}</div>
-    <div class="sub">${esc(c.location||'')}${c.event_date?' · '+esc(c.event_date):''}</div>
+    <div class="sub">${esc([c.location, c.event_date].filter(Boolean).join(' · '))}</div>
   </div>
   <div class="meta"><strong>${esc(title)}</strong>Printed: ${new Date().toLocaleString()}</div>
 </div>
 `}
 ${bodyHtml}
 </div></body></html>`;
+}
+
+/* ─── programme of the tournament, as it is sent to studios ────────────── */
+const PROGRAMME = {
+  en: { title: 'Programme', no: 'No.', category: 'Category', years: 'Birth years', dances: 'Dances', time: 'Time', fee: 'Fee', entries: 'Entries', later: '{y} or later', earlier: '{y} or earlier',
+    solo: 'Solo', couple: 'Couples', open: 'Solo and couples', proam: 'Pro-Am', basic: 'basic', combination: 'combination (Standard + Latin)', standard: 'Standard', latin: 'Latin' },
+  ka: { title: 'პროგრამა', no: '№', category: 'კატეგორია', years: 'დაბადების წელი', dances: 'ცეკვები', time: 'დრო', fee: 'საფასური', entries: 'მონაწილე', later: '{y} და შემდეგ', earlier: '{y} და უფრო ადრე',
+    solo: 'სოლო', couple: 'წყვილები', open: 'სოლო და წყვილები', proam: 'Pro-Am', basic: 'საბაზო', combination: 'კომბინაცია (სტანდარტი + ლათინური)', standard: 'სტანდარტი', latin: 'ლათინური' },
+  ru: { title: 'Программа', no: '№', category: 'Категория', years: 'Годы рождения', dances: 'Танцы', time: 'Время', fee: 'Взнос', entries: 'Участники', later: '{y} и позже', earlier: '{y} и раньше',
+    solo: 'Соло', couple: 'Пары', open: 'Соло и пары', proam: 'Pro-Am', basic: 'базовые', combination: 'комбинация (стандарт + латина)', standard: 'стандарт', latin: 'латина' },
+};
+async function programme(db, lang) {
+  const c = await comp(db);
+  const w = PROGRAMME[lang] || PROGRAMME.en;
+  const rows = await db.prepare(
+    `SELECT c.*, (SELECT COUNT(*) FROM entry e WHERE e.category_id=c.id AND e.status<>'withdrawn') AS entries
+     FROM category c WHERE c.competition_id=? ORDER BY c.category_order, c.id`).all(db.competitionId);
+  const list = rows.map((r) => ({ ...r, dances: tournament.dancesOf(r), day: r.starts_on || c.event_date }));
+  const days = [...new Set(list.filter((r) => r.session_time).map((r) => r.day))].sort();
+  const year = plan.yearOf(c.event_date);
+  const years = (r) => {
+    const [from, to] = plan.yearsOf(r, year);
+    return from && to ? (from === to ? from : `${from}–${to}`) : from ? w.later.replace('{y}', from) : to ? w.earlier.replace('{y}', to) : '';
+  };
+  const counts = list.some((r) => Number(r.entries));
+  const fees = list.some((r) => Number(r.entry_fee));
+  const dayName = (d) => String(d || '').split('-').reverse().slice(0, 2).join('.');
+  const sectionName = (id) => (id === 'proam' ? w.proam : id.split('_').map((x) => w[x]).join(': '));
+  const width = 4 + days.length + fees + counts;
+  const body = `<style>.plan td{padding:4px 7px;border:1px solid #bbb;background:#fff !important}.plan tr.part td{background:#c9d8f7 !important;font-weight:700}
+    .plan th{text-transform:none;letter-spacing:0;border:1px solid #1a1a1a}.plan tr{page-break-inside:avoid}.plan .part{page-break-after:avoid}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>
+    <table class="plan"><thead><tr><th class="n">${w.no}</th><th>${w.category}</th><th>${w.years}</th><th>${w.dances}</th>
+    ${days.map((d) => `<th class="n">${days.length > 1 ? esc(dayName(d)) : w.time}</th>`).join('')}${counts ? `<th class="n">${w.entries}</th>` : ''}${fees ? `<th class="n">${w.fee}</th>` : ''}</tr></thead><tbody>
+    ${plan.arrange(list).map((s) => `<tr class="part"><td colspan="${width}">${esc(sectionName(s.id))}</td></tr>${s.categories.map((r) => `<tr>
+      <td class="n">${r.no}</td><td style="white-space:nowrap">${esc(r.name)}</td><td style="white-space:nowrap">${years(r)}</td><td>${esc(plan.shortDances(r.dances))}</td>
+      ${days.map((d) => `<td class="n">${r.day === d ? esc(r.session_time || '') : ''}</td>`).join('')}${counts ? `<td class="n">${r.entries}</td>` : ''}${fees ? `<td class="n">${Number(r.entry_fee) || ''}</td>` : ''}</tr>`).join('')}`).join('')}
+    </tbody></table>`;
+  return page(w.title, c, body);
 }
 
 /* ─── 3.1 couples / start list ─────────────────────────────────────── */
@@ -963,6 +1004,7 @@ async function judgesSlips(db, origin) {
 }
 
 module.exports = {
+  programme,
   couplesList, roundDraw, roundDrawByCouple, judgingSheet,
   checksumReport, resultsSkating, resultsQualification,
   officialsList, missingList, droppedOutList,

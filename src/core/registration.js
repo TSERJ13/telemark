@@ -9,6 +9,7 @@
 const { audit } = require('../db');
 const { UserError } = require('./errors');
 const tournament = require('./tournament');
+const { hasAgeLimit, fits, yearOf } = require('../../public/programme');
 
 const MAX_PER_CATEGORY = 200;
 // `person`: asked of each dancer; the others are asked once per form
@@ -27,7 +28,6 @@ const FIELDS = {
 const DEFAULT_FIELDS = { birth_year: 'required', studio: 'required' };
 
 const line = (v, max) => tournament.text(String(v ?? '').replace(/\s+/g, ' '), max);
-const hasAgeLimit = (c) => c.min_age > 0 || c.max_age < 99;
 
 /** Keep known fields that are asked: { studio: 'required', email: 'optional' }. */
 function cleanFields(input) {
@@ -116,11 +116,9 @@ async function findBySlug(rootDb, slug) {
 }
 
 const categoriesOf = (db, id) => db.prepare(
-  `SELECT c.id, c.name, c.dances, c.participants, c.min_age, c.max_age,
+  `SELECT c.id, c.name, c.dances, c.participants, c.age_group, c.min_age, c.max_age, c.starts_on, c.session_time, c.entry_fee,
           EXISTS (SELECT 1 FROM round r WHERE r.category_id=c.id) AS started
    FROM category c WHERE c.competition_id=? ORDER BY c.category_order, c.id`).all(id);
-
-const yearOf = (comp) => Number(String(comp.event_date || '').slice(0, 4)) || new Date().getFullYear();
 
 /** What the public page shows. Birth years and contacts never leave the organizer. */
 async function publicPage(rootDb, slug) {
@@ -129,14 +127,15 @@ async function publicPage(rootDb, slug) {
   const entries = await rootDb.prepare(
     `SELECT category_id, name1, name2, studio_name FROM entry WHERE competition_id=? AND status<>'withdrawn' ORDER BY lower(name1), id`).all(comp.id);
   return {
-    name: comp.name, event_date: comp.event_date, location: comp.location, year: yearOf(comp),
+    name: comp.name, event_date: comp.event_date, location: comp.location, year: yearOf(comp.event_date),
     open: isOpen(comp), deadline: await deadlineDay(rootDb, comp.id),
     fields: askedFields(comp, categories),
     categories: categories.map((c) => {
       const list = entries.filter((e) => e.category_id === c.id);
       return {
         id: c.id, name: c.name, dances: tournament.dancesOf(c), participants: c.participants,
-        min_age: c.min_age, max_age: c.max_age, started: c.started, count: list.length,
+        age_group: c.age_group, min_age: c.min_age, max_age: c.max_age,
+        starts_on: c.starts_on, session_time: c.session_time, entry_fee: c.entry_fee, started: c.started, count: list.length,
         ...(comp.registration_list_public ? { dancers: list.map((e) => ({ name1: e.name1, name2: e.name2, studio: e.studio_name })) } : {}),
       };
     }),
@@ -173,7 +172,7 @@ function submit(rootDb, slug, body) {
       if (!isOpen(comp)) throw new UserError('error_rg_closed', 409);
       const categories = await categoriesOf(db, id);
       const fields = askedFields(comp, categories);
-      const year = yearOf(comp);
+      const year = yearOf(comp.event_date);
 
       const input = Array.isArray(body.people) ? body.people : [];
       if (input.length < 1 || input.length > 2) throw new UserError('error_rg_name');
@@ -191,13 +190,12 @@ function submit(rootDb, slug, body) {
         .map((cid) => categories.find((c) => c.id === cid));
       if (!chosen.length || chosen.includes(undefined)) throw new UserError('error_rg_category');
       const type = people.length === 2 ? 'couple' : 'solo';
-      // in a couple the older dancer decides
-      const age = people.every((p) => p.birth_year) ? year - Math.min(...people.map((p) => p.birth_year)) : null;
+      const ages = people.every((p) => p.birth_year) ? people.map((p) => year - p.birth_year) : null;
       const [name1, name2 = null] = people.map((p) => `${p.first} ${p.last}`);
       for (const c of chosen) {
         if (c.started) throw new UserError('error_rg_started', 409);
         if (c.participants && c.participants !== type) throw new UserError('error_rg_type');
-        if (hasAgeLimit(c) && (age === null || age < c.min_age || age > c.max_age)) throw new UserError('error_rg_age');
+        if (hasAgeLimit(c) && (!ages || !fits(c, ages))) throw new UserError('error_rg_age');
         const { n, twice } = await db.prepare(
           `SELECT COUNT(*) n, COUNT(*) FILTER (WHERE lower(e.name1)=lower(?) AND lower(COALESCE(e.name2,''))=lower(?)
              AND COALESCE(e.studio_name,'')=?) twice

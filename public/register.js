@@ -35,7 +35,6 @@
     <label class="field"><span>${h(t('rg_first'))}</span><input type="text" name="first${n}" maxlength="50" autocomplete="off" required /></label>
     <label class="field"><span>${h(t('rg_last'))}</span><input type="text" name="last${n}" maxlength="50" autocomplete="off" required /></label>
     ${field('birth_year', `birth_year${n}`)}${field('licence', `licence${n}`)}</div></fieldset>`;
-  const categoryNote = (c) => [c.dances.map(danceName).join(', '), agesText(c)].filter(Boolean).join('. ');
 
   function heading() {
     return `<h1>${h(page.name)}</h1><p class="muted">${h([dayText(page.event_date), page.location].filter(Boolean).join(', '))}</p>`;
@@ -85,17 +84,16 @@
         ? person(1, tf('rg_dancer_n', { n: 1 })) + person(2, tf('rg_dancer_n', { n: 2 })) : person(1, t('rg_dancer'));
       fill(typed);
     }
-    /** Categories of this kind; ones the age does not fit cannot be ticked. */
+    /** Categories of this kind; once the birth years are known, only those they fit. */
     function categories() {
       const ticked = new Set([...form.querySelectorAll('[name=category]:checked')].map((x) => x.value));
-      const years = [...form.querySelectorAll('[name^=birth_year]')].map((x) => x.value.trim());
-      const age = years.length && years.every((y) => /^\d{4}$/.test(y)) ? page.year - Math.min(...years) : null;
-      const list = free.filter((c) => !c.participants || c.participants === kind());
-      form.querySelector('#categories').innerHTML = list.map((c) => {
-        const wrong = age !== null && (age < c.min_age || age > c.max_age) && (c.min_age > 0 || c.max_age < 99);
-        return `<label class="option ${wrong ? 'off' : ''}"><input type="checkbox" name="category" value="${c.id}" ${wrong ? 'disabled' : ticked.has(String(c.id)) ? 'checked' : ''} />
-          <b>${h(c.name)}</b><span class="muted">${h(wrong ? `${t('error_rg_age')}: ${agesText(c)}` : categoryNote(c))}</span></label>`;
-      }).join('') || `<p class="muted" style="margin-top:8px">${h(t('rg_no_categories'))}</p>`;
+      const born = [...form.querySelectorAll('[name^=birth_year]')].map((x) => x.value.trim());
+      const ages = born.length && born.every((y) => /^\d{4}$/.test(y)) ? born.map((y) => page.year - y) : null;
+      const list = free.filter((c) => (!c.participants || c.participants === kind()) && (!ages || Programme.fits(c, ages)));
+      form.querySelector('#categories').innerHTML = `${ages ? `<p class="muted">${h(t('rg_age_only'))}</p>` : ''}
+        ${Programme.arrange(list).map((s) => `<h3 class="small">${h(sectionName(s.id))}</h3>${s.categories.map((c) => `<label class="option"><input type="checkbox" name="category" value="${c.id}" ${ticked.has(String(c.id)) ? 'checked' : ''} />
+          <b>${h(c.name)}</b><span class="muted">${h(categoryFacts(c, page.event_date).join(' · '))}</span></label>`).join('')}`).join('')
+        || `<p class="muted" style="margin-top:8px">${h(t('rg_no_categories'))}</p>`}`;
     }
     people();
     categories();
