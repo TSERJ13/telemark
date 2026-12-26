@@ -108,6 +108,17 @@ test('a mistake in the form creates nothing', async () => {
   assert.strictEqual((await ok(org.get('/api/competitions'))).length, before);
 });
 
+test('the list of tournaments says how far each one is', async () => {
+  const day = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10);
+  await create(names(2), {}, ['Ana', 'Gio']);
+  await ok(org.post('/api/studio/tournaments', { name: 'Later', event_date: day }));
+  const list = await ok(org.get('/api/competitions'));
+  const later = list.find((c) => c.name === 'Later');
+  assert.deepStrictEqual([later.phase, later.categories, later.dancers, later.judges, later.is_owner, later.event_date], ['soon', 0, 0, 0, true, day]);
+  assert.ok(list.some((c) => c.categories === 1 && c.dancers === 2 && c.judges === 2));
+  assert.ok(list.every((c) => !('join_code' in c)));
+});
+
 test('a judge can sign in before anything has started', async () => {
   await create(names(2), {}, ['Ana']);
   const [j] = (await state()).judges;

@@ -150,6 +150,25 @@ async function calendar(rootDb) {
   return [...list.filter((t) => t.phase !== 'over').reverse(), ...list.filter((t) => t.phase === 'over')];
 }
 
+/** The organizer's own and shared tournaments, with how far each one is. */
+async function ofOrganizer(rootDb, organizerId) {
+  const rows = await rootDb.prepare(
+    `SELECT t.*, t.event_date < current_date AS past,
+       (SELECT COUNT(*) FROM category c WHERE c.competition_id=t.id) AS categories,
+       (SELECT COUNT(*) FROM category c WHERE c.competition_id=t.id AND ${OVER}) AS over,
+       (SELECT COUNT(*) FROM round r JOIN category c ON c.id=r.category_id WHERE c.competition_id=t.id) AS started,
+       (SELECT COUNT(*) FROM entry e WHERE e.competition_id=t.id AND e.status<>'withdrawn') AS dancers,
+       (SELECT COUNT(*) FROM official o WHERE o.competition_id=t.id AND o.role='judge') AS judges
+     FROM competition t WHERE t.organizer_id=? OR t.id IN (
+       SELECT competition_id FROM competition_member WHERE organizer_id=? AND role IN ('admin','scrutineer'))
+     ORDER BY t.event_date DESC NULLS LAST, t.id DESC`).all(organizerId, organizerId);
+  return rows.map((t) => ({
+    id: t.id, src_id: t.src_id, name: t.name, event_date: t.event_date, location: t.location,
+    is_locked: t.is_locked, studio_mode: t.studio_mode, is_owner: t.organizer_id === organizerId,
+    phase: phaseOf(t, t), categories: t.categories, dancers: t.dancers, judges: t.judges,
+  }));
+}
+
 /** Places of every category that is over, and what is happening in the others. */
 async function publicResults(rootDb, slug) {
   const comp = await publicTournament(rootDb, slug);
@@ -290,5 +309,5 @@ async function answersByEntry(db) {
 
 module.exports = {
   FIELDS, DEFAULT_FIELDS, cleanFields, askedFields, isOpen, deadlineDay, saveSettings,
-  assignNumbers, open, close, publicPage, publicResults, calendar, submit, answersByEntry,
+  assignNumbers, open, close, publicPage, publicResults, calendar, ofOrganizer, submit, answersByEntry,
 };

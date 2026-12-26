@@ -219,7 +219,7 @@
     });
     form.addEventListener('input', (e) => { if (['other', 'min_age', 'max_age'].includes(e.target.name)) { form.querySelector('.error').textContent = ''; update(); } });
     update();
-    return { update, picked, check: (q) => need[q]?.() || '' };
+    return { update, picked, styles, check: (q) => need[q]?.() || '' };
   }
 
   function addCategories() {
@@ -313,9 +313,29 @@
   // ── New tournament: one question on a screen ─────────────────────────
   const QUESTIONS_NEW = ['basics', 'what', 'how', 'who', 'check'];
   let question = 0; // kept when the language changes
+  let reached = 0;  // the furthest question that was opened
+  /** The tournament so far: every line leads back to its question. */
+  function posterHtml(form, answers) {
+    const f = new FormData(form);
+    const list = (...items) => items.flat().filter(Boolean).join(', ');
+    const n = answers?.picked().length || 0;
+    const lines = [
+      ['what', 'st_poster_dances', list(f.get('ballroom') && t('st_ballroom'), (answers?.styles() || []).map(danceName))],
+      ['how', 'pf_judging', list(t(SYSTEMS.find(([id]) => id === f.get('system'))?.[1] || ''), f.get('system') === 'battle' && f.get('ballroom') && t('st_skating'))], // no battles in ballroom
+      ['who', 'st_poster_who', list(f.getAll('who').filter((k) => !form.querySelector(`[name=who][value=${k}]`).closest('label').hidden).map((k) => t(WHO[k])),
+        f.get('ballroom') ? f.getAll('group').map(groupTitle) : [], answers?.styles().length ? f.getAll('styleGroup').map(groupTitle) : [])],
+      ['check', 'pf_categories', n ? String(n) : ''],
+    ];
+    const line = ([q, label, value]) => {
+      const at = QUESTIONS_NEW.indexOf(q);
+      return `<li><button type="button" data-go="${at}" ${at > reached ? 'disabled' : ''} ${at === question ? 'aria-current="step"' : ''}><small>${h(t(label))}</small>${at <= reached && value ? `<span>${h(value)}</span>` : ''}</button></li>`;
+    };
+    return `<button type="button" class="poster-top" data-go="0" ${question ? '' : 'aria-current="step"'}><b class="${f.get('name').trim() ? '' : 'blank'}">${h(f.get('name').trim() || t('tournament_name'))}</b>
+      <span>${h(list(dayText(f.get('date')), f.get('location').trim()))}</span></button><ol>${lines.map(line).join('')}</ol>`;
+  }
   function showNew() {
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    main.innerHTML = `<div class="narrow"><form novalidate class="questions one">
+    main.innerHTML = `<div class="creator"><form novalidate class="questions one">
       <p class="muted" data-count></p><div class="bar-steps">${QUESTIONS_NEW.map(() => '<i></i>').join('')}</div>
       <section data-q="basics"><h2>${h(t('st_new_basics'))}</h2>
         ${input('name', 'tournament_name', `placeholder="${h(t('st_name_example'))}"`)}
@@ -324,17 +344,20 @@
       ${questionsHtml()}
       <p class="error" role="alert"></p>
       <div class="actions"><button type="button" class="btn" data-back>${h(t('st_back'))}</button><button type="submit" class="btn main"></button></div>
-      <button type="button" class="btn link" data-later style="margin-top:8px">${h(t('st_later'))}</button></form></div>`;
+      <button type="button" class="btn link" data-later style="margin-top:8px">${h(t('st_later'))}</button></form><aside class="poster" aria-label="${h(t('st_poster'))}"></aside></div>`;
     const form = main.querySelector('form');
     const error = form.querySelector('.error');
     const button = form.querySelector('[type=submit]');
+    const poster = main.querySelector('.poster');
     let answers;
     const label = () => {
+      poster.innerHTML = posterHtml(form, answers);
       const last = question === QUESTIONS_NEW.length - 1;
       button.textContent = last ? tf('st_create_n', { n: answers?.picked().length || 0 }) : t('st_next_q');
     };
     const show = (n, focus = true) => {
       question = n;
+      reached = Math.max(reached, n);
       error.textContent = '';
       form.querySelectorAll('[data-q]').forEach((q) => { q.hidden = q.dataset.q !== QUESTIONS_NEW[n]; });
       form.querySelectorAll('.bar-steps i').forEach((x, i) => x.classList.toggle('on', i <= n));
@@ -349,6 +372,17 @@
       title.focus({ preventScroll: true });
     };
     answers = followAnswers(form, [], label);
+    form.addEventListener('input', (e) => { if (['name', 'location'].includes(e.target.name)) label(); });
+    const problemIn = (q) => (q === 'basics' && !form.elements.name.value.trim() ? `${t('tournament_name')}: ${t('st_need_name')}` : answers.check(q));
+    poster.onclick = (e) => {
+      const go = e.target.closest('[data-go]');
+      if (!go) return;
+      // forward only past questions that are answered
+      let n = Math.min(question, +go.dataset.go);
+      while (n < +go.dataset.go && !problemIn(QUESTIONS_NEW[n])) n += 1;
+      show(n);
+      if (n < +go.dataset.go) error.textContent = t(problemIn(QUESTIONS_NEW[n]));
+    };
     form.elements.date.addEventListener('change', () => { // the birth years depend on the year
       const values = new FormData(form);
       const at = question;
@@ -359,16 +393,16 @@
     const create = async (categories) => {
       const f = new FormData(form);
       await api('/api/studio/tournaments', 'POST', { name: f.get('name').trim(), event_date: f.get('date'), location: f.get('location'), registration: {}, categories });
-      question = 0;
+      question = reached = 0;
       state = null;
       onFloor = null;
       connect();
       location.hash = 'overview';
     };
-    onSubmit(form, async (f) => {
+    onSubmit(form, async () => {
       const q = QUESTIONS_NEW[question];
-      if (q === 'basics' && !f.get('name').trim()) { form.elements.name.focus(); throw new Error(`${t('tournament_name')}: ${t('st_need_name')}`); }
-      const problem = answers.check(q);
+      const problem = problemIn(q);
+      if (problem && q === 'basics') form.elements.name.focus();
       if (problem) throw new Error(problem);
       if (question < QUESTIONS_NEW.length - 1) show(question + 1);
       else await create(answers.picked());
@@ -391,17 +425,34 @@
     form.elements.other.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  /** How long until the day of the tournament, in words. */
+  function daysLeft(iso) {
+    if (!iso) return '';
+    const n = Math.round((new Date(`${iso}T12:00`) - new Date().setHours(12, 0, 0, 0)) / 864e5);
+    return n < 0 ? '' : n === 0 ? t('st_today') : n === 1 ? t('st_tomorrow') : tf('st_days_left', { n });
+  }
+
   // ── All tournaments ───────────────────────────────────────────────────
   async function showList() {
     const all = await api('/api/competitions');
     if (location.hash !== '#list') return;
-    main.innerHTML = `<div class="headline"><h1>${h(t('st_tournaments'))}</h1>${all.length ? `<a class="btn main" href="#new">${h(t('st_create'))}</a>` : ''}</div>
-      ${all.length ? `<table class="grid"><thead><tr><th>${h(t('pf_name'))}</th><th>${h(t('event_date'))}</th><th>${h(t('st_location'))}</th><th></th></tr></thead><tbody>
-        ${all.map((c) => `<tr><td class="wide"><b>${h(c.name)}</b></td><td>${h(dayText(c.event_date))}</td><td>${h(c.location || '')}</td>
-          <td class="end"><button class="btn small" data-open="${c.id}" aria-label="${h(`${t('st_open')}: ${c.name}`)}">${h(t('st_open'))}</button></td></tr>`).join('')}</tbody></table>`
+    const past = all.filter((c) => c.phase === 'over');
+    const coming = all.filter((c) => c.phase !== 'over').reverse();
+    const next = coming.find((c) => c.phase === 'live') || coming.find((c) => c.event_date) || coming[0] || past.shift();
+    const tag = (c) => `<span class="tag ${c.phase}">${h(t(`pf_phase_${c.phase}`))}</span>`;
+    const row = (c) => `<li><a href="#overview" data-open="${c.id}">${dateBox(c.event_date)}
+      <span><b>${h(c.name)}</b><small>${h([c.location, tf('pf_n_categories', { n: c.categories }), c.dancers && tf('pf_n_entries', { n: c.dancers })].filter(Boolean).join(', '))}</small></span>${['soon', 'over'].includes(c.phase) ? '' : tag(c)}</a></li>`; // the heading says the rest
+    const group = (title, list) => (list.length ? `<h2 class="group-title">${h(t(title))}</h2><ul class="days">${list.map(row).join('')}</ul>` : '');
+    main.innerHTML = `<div class="headline"><h1>${h(t('st_tournaments'))}</h1>${next ? `<a class="btn main" href="#new">${h(t('st_create'))}</a>` : ''}</div>
+      ${next ? `<section class="next">${dateBox(next.event_date)}
+        <div class="next-name">${tag(next)}<h2>${h(next.name)}</h2><p>${h([next.location, next.phase === 'over' || next.phase === 'live' ? '' : daysLeft(next.event_date)].filter(Boolean).join(', '))}</p></div>
+        <dl>${[['pf_categories', next.categories], ['pf_participants', next.dancers], ['st_step_officials', next.judges]].map(([k, n]) => `<div><dd>${n}</dd><dt>${h(t(k))}</dt></div>`).join('')}</dl>
+        <a class="btn" href="#overview" data-open="${next.id}" aria-label="${h(`${t('st_open')}: ${next.name}`)}">${h(t('st_open'))}</a></section>
+      ${group('pf_filter_soon', coming.filter((c) => c !== next))}${group('pf_filter_over', past)}`
     : `<div class="empty"><p>${h(t('st_none'))}</p><a class="btn main" href="#new">${h(t('st_create'))}</a></div>`}`;
     main.querySelectorAll('[data-open]').forEach((b) => {
-      b.onclick = async () => {
+      b.onclick = async (e) => {
+        e.preventDefault(); // first the server opens it, then the page
         try {
           await api('/api/active-competition', 'POST', { id: +b.dataset.open });
           state = null;
@@ -605,17 +656,16 @@
       const r = state.registration;
       if (!state.categories.length) return `${title('pf_participants')}${empty('st_reg_need_category', link('categories', 'st_add_categories', true))}`;
       const n = people();
-      const registration = r.open
-        ? `<div><b>${h(t('st_reg_is_open'))}${r.deadline ? ` ${h(tf('st_reg_until', { day: dayText(r.deadline) }))}` : ''}</b><span class="link-box" style="padding:8px 12px;margin-top:8px;background:#fff">${h(registerUrl())}</span></div>
-          <div class="actions">${button('share-registration', 'st_share', 'main')}${button('copy-registration', 'st_copy_link')}${button('qr-registration', 'st_qr')}${button('close-registration', 'st_reg_close')}</div>`
-        : `<div><b>${h(t(r.opened ? 'st_reg_is_closed' : 'pf_reg_online'))}</b>${r.opened ? '' : `<p class="muted">${h(t('pf_reg_online_hint'))}</p>`}</div>
-          <div class="actions">${button('open-registration', r.opened ? 'st_reg_reopen' : 'st_reg_open', r.opened ? '' : 'main')}<a class="btn" href="#settings">${h(t('pf_form'))}</a></div>`;
+      const registration = `<div class="signup ${r.open ? 'open' : ''}"><div class="signup-top"><h2>${h(t('st_reg_link'))}</h2><span class="tag ${r.open ? 'open' : ''}">${h(t(r.open ? 'st_reg_is_open' : r.opened ? 'st_reg_is_closed' : 'st_reg_not_yet'))}</span></div>
+        <p>${h(t(r.open ? 'st_reg_send' : 'st_reg_link_off'))}${r.open && r.deadline ? ` ${h(tf('st_reg_last_day', { day: dayText(r.deadline) }))}` : ''}</p>
+        <div class="signup-link"><span class="link-box">${h(registerUrl())}</span>${r.open ? button('copy-registration', 'st_copy_link', 'main') : button('open-registration', 'st_reg_open', 'main')}</div>
+        <div class="actions">${r.open ? `${button('share-registration', 'st_share')}${button('qr-registration', 'st_qr')}<a class="btn" target="_blank" rel="noopener" href="${h(registerUrl())}">${h(t('st_reg_view'))}</a>` : ''}<a class="btn" href="#settings">${h(t('st_reg_ask'))}</a>${r.open ? button('close-registration', 'st_reg_close') : ''}</div></div>`;
       return `${title('pf_participants', `${button('add-dancers', 'st_add_dancers')}${n ? button('download', 'pf_excel') : ''}`)}
-        <div class="notice">${registration}</div>
+        ${registration}
         ${n ? `<div class="tools"><input type="search" data-filter="words" placeholder="${h(t('pf_search_dancer'))}" aria-label="${h(t('pf_search_dancer'))}" />
           <select data-filter="category" aria-label="${h(t('pf_category'))}"><option value="">${h(t('pf_all_categories'))} (${n})</option>${inOrder().map((c) => `<option value="${c.id}">${h(c.name)} (${c.dancers.length})</option>`).join('')}</select></div>
         <table class="grid"><thead><tr><th class="n">№</th><th>${h(t('st_name'))}</th><th>${h(t('pf_category'))}</th><th></th></tr></thead><tbody>
-          ${inOrder().map((c) => c.dancers.map((d) => participantRow(c, d)).join('')).join('')}</tbody></table><p class="muted" data-none hidden style="margin-top:16px">${h(t('pf_nothing_found'))}</p>` : empty('pf_nobody')}`;
+          ${inOrder().map((c) => c.dancers.map((d) => participantRow(c, d)).join('')).join('')}</tbody></table><p class="muted" data-none hidden style="margin-top:16px">${h(t('pf_nothing_found'))}</p>` : empty(r.open ? 'st_reg_nobody' : 'pf_nobody')}`;
     },
 
     timetable() {
@@ -938,7 +988,7 @@
 
   function route() {
     window.scrollTo(0, 0);
-    if (location.hash !== '#new') question = 0;
+    if (location.hash !== '#new') question = reached = 0;
     if (elsewhere()) {
       main.dataset.view = '';
       cabinet.classList.remove('inside');

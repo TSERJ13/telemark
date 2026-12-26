@@ -368,12 +368,7 @@ async function createServer(rootDb, opts = {}) {
   }));
 
   app.get('/api/competitions', organizer, wrap(async (req, res, db) => {
-    res.json(await db.prepare(
-      `SELECT id, src_id, name, event_date, location, is_locked, studio_mode, organizer_id=? AS is_owner FROM competition
-       WHERE organizer_id=? OR id IN (
-         SELECT competition_id FROM competition_member WHERE organizer_id=? AND role IN ('admin','scrutineer'))
-       ORDER BY event_date DESC NULLS LAST, id DESC`
-    ).all(req.session.organizerId, req.session.organizerId, req.session.organizerId));
+    res.json(await registration.ofOrganizer(rootDb, req.session.organizerId));
   }));
 
   async function requireRoomForTournament(organizerId) {

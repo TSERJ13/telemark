@@ -206,3 +206,67 @@ body.site {
   .grid input[name^=fee] { width: 70px; }
   .grid tr:has(input) { gap: 6px 8px; }
 }
+
+/* ── My tournaments: the nearest one large, the rest a line each ── */
+.next { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px 28px; align-items: center; margin-top: 24px; padding: 28px; background: var(--night); color: #fff; border-radius: 12px; }
+.next .date { min-width: 104px; padding: 14px 12px 12px; background: #fff; color: var(--muted); border-radius: 4px; text-align: center; font-size: 15px; line-height: 1.2; }
+.next .date strong { display: block; font: 800 76px/.92 var(--bib); color: var(--on-light); }
+.next h2 { margin: 10px 0 4px; font-size: 40px; line-height: 1; overflow-wrap: anywhere; }
+.next p { color: #dde7ff; }
+.next .tag:not(.open, .live) { background: rgba(255, 255, 255, .16); color: #fff; }
+.next dl { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px 44px; margin: 0; padding-top: 20px; border-top: 1px solid #6a8cdb; }
+.next dl div { display: flex; align-items: baseline; gap: 10px; }
+.next dd { margin: 0; font: 800 34px/1 var(--bib); }
+.next dt { color: #dde7ff; }
+.site .next .btn { background: #fff; border-color: #fff; color: var(--on-light); min-width: 150px; }
+.site .next .btn:hover { background: #e3eafa; }
+.site .next .btn:focus-visible { outline-color: #fff; }
+.next .btn { grid-column: 1 / -1; }
+.group-title { margin-top: 44px; }
+@media (min-width: 760px) {
+  .next { grid-template-columns: auto minmax(0, 1fr) auto; padding: 32px; }
+  .next .btn { grid-column: 3; grid-row: 1; }
+}
+@media (max-width: 480px) { .next { padding: 20px; gap: 18px; } .next .date { min-width: 84px; } .next .date strong { font-size: 60px; } .next h2 { font-size: 32px; } }
+
+/* ── A new tournament: questions on the left, the tournament taking shape on the right ── */
+.creator { max-width: 640px; }
+.poster { display: none; }
+.questions.one section > h2 { font-size: 40px; line-height: 1; margin-bottom: 20px; }
+.questions.one section > h2:has(+ .muted) { margin-bottom: 8px; }
+.questions.one section { margin-top: 28px; }
+.questions.one .actions .btn { flex: 1; min-height: 54px; font-size: 18px; }
+.questions.one .actions [data-back] { flex: none; min-width: 100px; }
+@media (min-width: 900px) {
+  .creator { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 64px; align-items: start; max-width: none; padding-top: 16px; }
+  .questions.one .actions { justify-content: space-between; margin-top: 32px; }
+  .questions.one .actions .btn { flex: none; min-width: 180px; }
+  .questions.one .actions [data-back] { min-width: 120px; }
+  .poster { display: block; position: sticky; top: 24px; overflow: hidden; background: var(--night); color: #fff; border-radius: 12px; }
+  .poster button { display: block; width: 100%; padding: 12px 24px; border: 0; border-left: 4px solid transparent; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+  .poster button:hover:enabled { background: #28499a; }
+  .poster button:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+  .poster button:disabled { cursor: default; }
+  .poster [aria-current] { border-left-color: var(--rose); background: #28499a; }
+  .poster .poster-top { padding: 28px 24px 22px; }
+  .poster-top b { display: block; font: 800 44px/.98 var(--bib); margin-bottom: 10px; }
+  .poster-top .blank { color: #a9bff2; }
+  .poster-top span { color: #dde7ff; }
+  .poster ol { list-style: none; margin: 0; padding: 0 0 8px; }
+  .poster li { border-top: 1px solid #6a8cdb; }
+  .poster small { display: block; font-size: 14px; color: #dde7ff; }
+  .poster li span { display: block; margin-top: 2px; font-weight: 600; }
+}
+
+/* The link dancers register by: always in sight, grey until registration is open */
+.signup { margin-top: 20px; padding: 24px; background: var(--surface2); border-radius: 12px; }
+.signup-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.site .signup .tag:not(.open) { background: #dfe6f6; }
+.signup p { margin-top: 8px; }
+.signup-link { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.site .signup .link-box { flex: 1 1 300px; min-width: 0; margin: 0; padding: 13px 16px; background: #fff; border: 1px solid var(--edge); border-radius: 8px; }
+.site .signup:not(.open) .link-box { color: var(--muted); }
+.signup .actions { flex-wrap: wrap; margin-top: 12px; gap: 10px; }
+.signup .actions .btn { flex: none; }
+.signup [data-do=close-registration] { margin-left: auto; }
+@media (max-width: 560px) { .signup { padding: 18px; } .signup-link .btn, .signup .actions .btn { flex: 1 1 140px; margin: 0; } }

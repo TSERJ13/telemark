@@ -8,12 +8,9 @@
   let failed = false;
   let filter = 'all';
 
-  const month = (iso) => new Date(`${iso}T12:00`).toLocaleDateString(currentLang === 'ru' ? 'ru-RU' : 'en-GB', { month: 'short' }).replace('.', '');
-  const monthName = (iso) => (currentLang === 'ka' ? dayText(iso).split(' ')[1].slice(0, 3) : month(iso));
   function row(c) {
-    const [y, , d] = (c.event_date || '').split('-');
     return `<li><a href="/t/${encodeURIComponent(c.slug)}">
-      <span class="date">${d ? `<strong>${+d}</strong>${h(monthName(c.event_date))} ${y}` : '—'}</span>
+      ${dateBox(c.event_date)}
       <span><b>${h(c.name)}</b><small>${h([c.location, tf('pf_n_categories', { n: c.categories }), c.dancers && tf('pf_n_entries', { n: c.dancers })].filter(Boolean).join(', '))}</small></span>
       <span class="tag ${c.phase}">${h(t(`pf_phase_${c.phase}`))}</span></a></li>`;
   }
