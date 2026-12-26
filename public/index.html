@@ -3,52 +3,43 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="theme-color" content="#3157b0" />
-<title>Telemark: dance tournaments</title>
+<meta name="theme-color" content="#ffffff" />
+<title>Telemark Judging: run a dance competition</title>
 <link rel="stylesheet" href="/theme.css" />
-<meta name="description" content="Run a dance tournament: categories, registration by a link, timetable and results." />
+<meta name="description" content="Online entries, timetable, judging on phones and tablets, and results the moment the last judge confirms." />
 <link rel="icon" type="image/png" href="/logo_telemark.png" />
 <link rel="apple-touch-icon" href="/logo_telemark.png" />
 <link rel="stylesheet" href="/studio.css" />
 <link rel="stylesheet" href="/platform.css" />
+<link rel="stylesheet" href="/home.css" />
 <script src="/ui.js"></script>
 <script src="/i18n.js"></script>
 <script src="/programme.js"></script>
 <script src="/studio-i18n.js"></script>
 <script src="/session.js" data-roles="organizer"></script>
 </head>
-<body class="site">
+<body class="site home-page">
 <header class="bar">
-  <a class="wordmark" href="/">telemark</a>
+  <a class="wordmark" href="/">telemark <span>judging</span></a>
   <nav>
+    <a class="btn link wide-only" href="/tournaments.html" data-i18n="pf_calendar"></a>
     <a class="btn link" id="mine" href="/studio.html#list" data-i18n="st_tournaments" hidden></a>
-    <a class="btn link" id="loginBtn" href="#login" data-i18n="log_in"></a>
+    <a class="btn link" id="loginBtn" href="/#login" data-i18n="log_in"></a>
     <span data-lang-slot></span>
   </nav>
 </header>
 <div id="home">
-  <section class="hero"><div class="in">
-    <div>
-      <h1 data-i18n="pf_title"></h1>
-      <p data-i18n="pf_lead"></p>
-      <div class="actions"><a class="btn paper" id="createBtn" href="#register" data-i18n="st_create"></a><a class="btn" id="seeBtn" href="#calendarTitle" data-i18n="pf_see" hidden></a></div>
+  <section class="hero">
+    <h1 data-i18n="pf_title"></h1>
+    <div class="stage">
+      <div class="pitch"><p data-i18n="pf_lead"></p>
+        <a class="btn main big" data-create href="#register" data-i18n="st_create"></a></div>
+      <div class="demo" id="demo"></div>
     </div>
-    <div class="podium-art" aria-hidden="true">
-      <div class="second"><span class="bib-paper">27</span><b>2</b></div>
-      <div class="first"><span class="bib-paper">104</span><b>1</b></div>
-      <div class="third"><span class="bib-paper">58</span><b>3</b></div>
-    </div>
-  </div></section>
-  <main>
-    <section id="published" hidden>
-      <h2 id="calendarTitle" data-i18n="pf_calendar"></h2>
-      <div class="tools"><div class="chips" id="filters" style="margin:0"></div>
-        <input type="search" id="search" /></div>
-      <div id="calendar" aria-live="polite"></div>
-    </section>
-    <div class="offer" id="tour"></div>
-    <section class="closing"><h2 data-i18n="pf_last"></h2><a class="btn main big" id="createBtn2" href="#register" data-i18n="st_create"></a></section>
-  </main>
+  </section>
+  <div id="sections"></div>
+<footer class="foot"><span class="wordmark">telemark <span>judging</span></span>
+  <nav><a href="/tournaments.html" data-i18n="pf_calendar"></a><a href="/#login" data-i18n="log_in"></a><a href="/#register" data-i18n="create_account"></a></nav></footer>
 </div>
 <main>
   <form id="accountForm" class="account" hidden>
@@ -67,6 +58,7 @@
     <button type="button" class="btn link" style="width:100%" id="backBtn" data-i18n="st_back"></button>
   </form>
 </main>
+<script src="/demo.js"></script>
 <script src="/home.js"></script>
 </body>
 </html>

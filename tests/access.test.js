@@ -41,7 +41,7 @@ const PUBLIC = new Set([
   'get /r/:slug', 'get /api/register/:slug', 'post /api/register/:slug', // dancers register through a link
   'get /t/:slug', 'get /register.html', 'get /api/calendar', 'get /api/calendar/:slug/results', // the public site
   'post /api/judges/tournament', // names of the judges, for whoever has the tournament's code
-  'get /judge', // only a redirect to the page where the code is entered
+  'get /tournaments', 'get /judge', // only a redirect to the page where the code is entered
 ]);
 const routes = [...fs.readFileSync(path.join(__dirname, '../src/server.js'), 'utf8')
   .matchAll(/app\.(get|post|put|patch|delete)\('([^']+)'/g)].map((m) => [m[1], m[2]]);

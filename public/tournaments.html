@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#ffffff" />
+<title>Dance tournaments: Telemark</title>
+<link rel="stylesheet" href="/theme.css" />
+<meta name="description" content="Online entries, timetable, judging on phones and tablets, and results the moment the last judge confirms." />
+<link rel="icon" type="image/png" href="/logo_telemark.png" />
+<link rel="apple-touch-icon" href="/logo_telemark.png" />
+<link rel="stylesheet" href="/studio.css" />
+<link rel="stylesheet" href="/platform.css" />
+<script src="/ui.js"></script>
+<script src="/i18n.js"></script>
+<script src="/programme.js"></script>
+<script src="/studio-i18n.js"></script>
+<script src="/session.js" data-roles="organizer"></script>
+</head>
+<body class="site">
+<header class="bar">
+  <a class="wordmark" href="/">telemark <span>judging</span></a>
+  <nav>
+    <a class="btn link wide-only" href="/tournaments.html" data-i18n="pf_calendar"></a>
+    <a class="btn link" id="mine" href="/studio.html#list" data-i18n="st_tournaments" hidden></a>
+    <a class="btn link" id="loginBtn" href="/#login" data-i18n="log_in"></a>
+    <span data-lang-slot></span>
+  </nav>
+</header>
+<main>
+  <h1 data-i18n="pf_calendar"></h1>
+  <div class="tools" id="tools" hidden><div class="chips" id="filters" style="margin:0"></div><input type="search" id="search" /></div>
+  <div id="calendar" aria-live="polite"></div>
+</main>
+<script src="/calendar.js"></script>
+</body>
+</html>

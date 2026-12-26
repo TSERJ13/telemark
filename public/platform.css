@@ -1,4 +1,4 @@
-/* The site: white pages, the blue of the ballroom for navigation, rose for what is chosen.
+/* The site: white pages, headlines set like back numbers, blue for actions, rose for what is chosen.
    The judging app and the advanced mode stay blue all over (theme.css). */
 body.site {
   color-scheme: light;
@@ -9,8 +9,8 @@ body.site {
 }
 .site ::placeholder { color: #7484ab; }
 .site main { max-width: 1104px; }
-.site h1 { font-size: 30px; }
-.site h2 { font-size: 21px; }
+.site h1 { font: 800 46px/1 var(--bib); letter-spacing: 0; }
+.site h2 { font: 800 30px/1.08 var(--bib); }
 .site h3 { font-size: 20px; }
 .site .btn.main { background: var(--night); border-color: var(--night); color: #fff; }
 .site .btn.main:hover { background: #28499a; }
@@ -31,14 +31,15 @@ body.site {
 .site select { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--edge); border-radius: 8px; min-height: 44px; padding: 8px 12px; max-width: 100%; }
 .site .tm-modal, .site dialog { box-shadow: 0 16px 60px rgba(21, 42, 94, .28); }
 
-/* Blue: the bar on top and the menu of a tournament */
-.site header.bar, .site .side, .site .hero {
-  --ink: #fff; --muted: #dde7ff; --line: #6a8cdb; --edge: #b3c6f3; --accent: #dbe5ff; --surface-hover: #456dc9; --surface: #3c64c0; --danger: #ffd3cf;
-  color: #fff; background: var(--night);
-}
-.site header.bar { padding: 8px max(16px, calc((100% - 1056px) / 2)); border: 0; }
-.site header.bar .btn.link { color: #fff; font-weight: 500; }
-.site header.bar nav { flex-wrap: wrap; }
+/* The bar on top is white; so is the wordmark's paper */
+.site header.bar { padding: 10px max(16px, calc((100% - 1200px) / 2)); background: #fff; border-bottom: 1px solid var(--line); min-height: 64px; }
+.site .wordmark { color: var(--ink); }
+.site .wordmark span { color: var(--rose); font-weight: 700; }
+.site header.bar .btn.link { color: var(--ink); font-weight: 500; font-size: 16px; }
+.site header.bar nav { flex-wrap: wrap; gap: 2px; }
+.site header.bar .btn.main { margin-left: 8px; min-height: 42px; padding: 6px 18px; }
+.site #language-switcher-widget button:hover, .site #language-switcher-widget [aria-pressed=true] { color: var(--ink); }
+.site #language-switcher-widget [aria-pressed=true] { text-decoration-color: var(--rose); }
 @media (max-width: 480px) { .site header.bar { padding: 6px 12px; } #language-switcher-widget button { min-width: 38px; font-size: 14px; } }
 
 /* ── Tables: a row a line; on a phone every row folds into a small block ── */
@@ -80,25 +81,25 @@ body.site {
 
 /* ── A tournament: menu on the left, work on the right ── */
 .cabinet { display: grid; grid-template-columns: minmax(0, 1fr); }
-.side { padding: 0 8px; position: sticky; top: 0; z-index: 4; }
+.side { background: var(--surface2); border-bottom: 1px solid var(--line); padding: 0 8px; position: sticky; top: 0; z-index: 4; }
 .side[hidden] { display: none; }
 .side .of { display: none; }
 .side nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-.side a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 0 12px; color: #fff; text-decoration: none; white-space: nowrap; border-bottom: 4px solid transparent; }
+.side a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 0 12px; color: var(--ink); text-decoration: none; white-space: nowrap; border-bottom: 4px solid transparent; }
 .side a small { font-size: 14px; color: var(--muted); }
-.side a:hover { background: var(--surface-hover); }
-.side [aria-current] { border-bottom-color: #fff; font-weight: 700; }
+.side a:hover { background: #e3eafa; }
+.side [aria-current] { border-bottom-color: var(--rose); font-weight: 700; }
 .site .cabinet main { width: 100%; padding: 24px 16px 80px; margin: 0; max-width: 1080px; }
 @media (min-width: 1000px) {
-  .cabinet.inside { grid-template-columns: 248px minmax(0, 1fr); min-height: calc(100dvh - 60px); }
+  .cabinet.inside { grid-template-columns: 248px minmax(0, 1fr); min-height: calc(100dvh - 65px); }
   .cabinet:not(.inside) main { margin: 0 auto; }
-  .side { padding: 24px 0; }
+  .side { padding: 24px 0; border: 0; border-right: 1px solid var(--line); }
   .side nav { flex-direction: column; position: sticky; top: 16px; }
   .side .of { display: block; padding: 0 20px 18px; }
-  .side .of b { display: block; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+  .side .of b { display: block; font: 800 28px/1.05 var(--bib); margin-bottom: 4px; overflow-wrap: anywhere; }
   .side .of span { font-size: 14px; color: var(--muted); }
   .side a { padding: 0 20px; border-bottom: 0; border-left: 4px solid transparent; }
-  .side [aria-current] { border-left-color: #fff; background: var(--surface-hover); }
+  .side [aria-current] { border-left-color: var(--rose); background: #fff; }
   .site .cabinet.inside main { padding: 28px 36px 80px; }
 }
 .headline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
@@ -137,48 +138,6 @@ body.site {
 .floor .card { border: 0; margin: 0; padding: 0; }
 .site .floor .state.now { color: var(--rose); }
 
-/* ── Home page ── */
-.hero { padding: 40px max(16px, calc((100% - 1056px) / 2)) 0; overflow: hidden; }
-.hero .in { display: grid; gap: 40px 48px; align-items: end; }
-.hero h1 { font-size: clamp(34px, 5.2vw, 60px); line-height: 1.08; letter-spacing: -.01em; max-width: 14ch; text-wrap: balance; }
-.hero p { margin-top: 18px; font-size: clamp(17px, 1.6vw, 20px); line-height: 1.5; color: var(--muted); max-width: 44ch; }
-.hero .actions { flex-wrap: wrap; margin-top: 28px; }
-.hero .actions .btn { flex: none; min-height: 54px; padding: 0 24px; font-size: 18px; }
-@media (min-width: 860px) { .hero { padding-top: 64px; } .hero .in { grid-template-columns: 1.1fr 1fr; } .hero .in > :first-child { padding-bottom: 72px; } }
-
-/* The podium: back numbers of the first three, standing on their places */
-.podium-art { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 6px; max-width: 520px; width: 100%; margin: 0 auto; }
-.podium-art .bib-paper { display: grid; place-items: center; height: 1.55em; margin: 0 8% 14px; font: 800 clamp(48px, 6.4vw, 84px)/1 var(--bib); color: #152a5e; }
-.podium-art b { display: block; padding-top: 14px; text-align: center; font: 800 clamp(34px, 4vw, 52px)/1 var(--bib); color: #fff; background: #5479d3; border-radius: 6px 6px 0 0; }
-.podium-art .first b { height: clamp(130px, 17vw, 220px); background: var(--rose); }
-.podium-art .second b { height: clamp(88px, 11.5vw, 148px); }
-.podium-art .third b { height: clamp(58px, 7.5vw, 96px); }
-
-.site #home main { padding-top: 0; padding-bottom: 0; }
-#published { padding: 56px 0 24px; scroll-margin-top: 0; }
-.site #home h2 { font-size: clamp(24px, 3vw, 34px); line-height: 1.2; text-wrap: balance; }
-.offer section { display: grid; gap: 24px 64px; align-items: center; padding: 56px 0; border-bottom: 1px solid var(--line); }
-.offer p { margin-top: 12px; font-size: 18px; line-height: 1.55; color: var(--muted); max-width: 42ch; }
-@media (min-width: 860px) { .offer section { grid-template-columns: 1fr 1.25fr; padding: 72px 0; } }
-.example { padding: clamp(18px, 3vw, 32px); background: var(--surface2); border-radius: 10px; min-width: 0; }
-.example ul { list-style: none; margin: 0; padding: 4px 20px; background: #fff; border-radius: 6px; }
-.example li { display: grid; grid-template-columns: auto 1fr auto; gap: 0 14px; align-items: center; min-height: 58px; border-top: 1px solid var(--line); }
-.example li:first-child { border: 0; }
-.example li > span { color: var(--muted); }
-.example b { font-size: 17px; overflow-wrap: anywhere; }
-.example small { font-size: 15px; color: var(--muted); text-align: right; }
-.example .picks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.example .picks span { padding: 9px 15px; background: #fff; border: 1px solid var(--edge); border-radius: 8px; }
-.example .picks .on-chip { background: var(--rose); border-color: var(--rose); color: #fff; font-weight: 600; }
-.example .address { margin-bottom: 16px; padding: 14px 20px; background: var(--night); color: #fff; border-radius: 6px; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
-.example .results li { min-height: 76px; }
-.example .results li > span { display: flex; align-items: center; gap: 16px; }
-.example .results i { width: 22px; font: 800 38px/1 var(--bib); color: var(--night); }
-.example .results li:first-child i { color: var(--rose); }
-.example .num { display: inline-block; min-width: 62px; padding: 8px; font-size: 28px; text-align: center; }
-@media (max-width: 480px) { .example ul { padding: 2px 14px; } .example li { grid-template-columns: auto 1fr; padding: 10px 0; } .example small { grid-column: 2; text-align: left; } .example .results li > span { grid-row: span 2; } }
-.closing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px; padding: 56px 0 80px; }
-.closing .btn { width: auto; flex: none; padding: 0 28px; }
 .days { list-style: none; margin: 16px 0 0; padding: 0; }
 .days a { display: grid; grid-template-columns: 64px 1fr auto; gap: 4px 18px; align-items: center; padding: 14px 8px 14px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .days li:last-child a { border-bottom: 1px solid var(--line); }
@@ -199,7 +158,7 @@ body.site {
 .tabs a:hover { color: var(--ink); }
 .tabs [aria-current] { color: var(--ink); border-bottom-color: var(--rose); }
 .site main.register { max-width: 900px; padding-bottom: 40px; }
-.site .register h1 { font-size: clamp(26px, 5vw, 36px); }
+.site .register h1 { font-size: clamp(44px, 8vw, 76px); line-height: .95; }
 .site .register .entry-form { border: 0; margin: 0; }
 .about { white-space: pre-line; margin-top: 20px; max-width: 70ch; }
 .place-1 { color: var(--rose); }
@@ -218,7 +177,7 @@ body.site {
 @media (max-width: 480px) {
   .site header.bar { flex-wrap: nowrap; gap: 8px; }
   .site header.bar nav { flex-wrap: nowrap; gap: 0; }
-  .site header.bar .wordmark { font-size: 21px; }
+  .site header.bar .wordmark { font-size: 21px; } .site header.bar .wordmark span { display: none; }
   .site header.bar .btn.link { font-size: 14px; padding: 6px; white-space: nowrap; }
   .site #language-switcher-widget button { min-width: 32px; font-size: 13px; padding-left: 4px; padding-right: 4px; }
 }
