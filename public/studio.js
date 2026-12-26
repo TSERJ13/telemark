@@ -44,7 +44,7 @@
 
   const radios = (name, options, value) => options.map(([id, key]) => `<label class="chip"><input type="radio" name="${name}" value="${id}" ${id === value ? 'checked' : ''} />
     <span>${h(t(key))}</span></label>`).join('');
-  /** `c`: the category being changed; a new one also takes dancers. */
+  /** `c`: the category being changed, if any. */
   const categoryFields = (c) => `
     ${input('category', 'st_category_name', `placeholder="${h(t('st_category_example'))}" value="${h(c?.name)}"`)}
     <fieldset><legend>${h(t('st_participants'))}</legend><div class="chips">
@@ -59,8 +59,7 @@
     <fieldset><legend>${h(t('st_system'))}</legend>
       ${SYSTEMS.map(([id, key]) => `<label class="option"><input type="radio" name="system" value="${id}" ${id === (c?.judging_system || 'skating') ? 'checked' : ''} />
         <b>${h(t(key))}</b><span class="muted">${h(t(`${key}_hint`))}</span></label>`).join('')}
-    </fieldset>
-    ${c ? '' : area('dancers', 'st_dancers', 'st_dancers_optional', 4, '')}`;
+    </fieldset>`;
 
   function readCategory(f) {
     const age = (name, none) => {
@@ -70,7 +69,7 @@
     };
     const c = {
       name: f.get('category').trim(), dances: f.getAll('dances'), participants: f.get('participants'),
-      min_age: age('min_age', 0), max_age: age('max_age', 99), dancers: f.get('dancers') || '',
+      min_age: age('min_age', 0), max_age: age('max_age', 99),
       ...(f.get('system') ? { judging_system: f.get('system') } : {}), // none ticked: a system set in the advanced mode stays
     };
     if (!c.name) throw new Error(`${t('st_category_name')}: ${t('st_need_name')}`);

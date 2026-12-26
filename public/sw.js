@@ -1,4 +1,4 @@
-const CACHE_NAME = 'telemark-v11';
+const CACHE_NAME = 'telemark-v12';
 const ASSETS = [
   '/judge.html',
   '/theme.css',
