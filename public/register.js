@@ -31,13 +31,44 @@
   const field = (key, name = key) => (page.fields[key] ? `
     <label class="field"><span>${h(t(`rg_${key}`))}${page.fields[key] === 'optional' ? ` <small class="inline">${h(t('rg_optional'))}</small>` : ''}</span>
       <input type="text" name="${name}" ${ATTRS[key]} ${page.fields[key] === 'required' ? 'required' : ''} /></label>` : '');
-  const person = (n, title) => `<fieldset data-person="${n}"><legend>${h(title)}</legend><div class="pair">
+  const person = (n, title) => `<div class="who" role="group" aria-label="${h(title || t('rg_dancer'))}">${title ? `<b class="who-title">${h(title)}</b>` : ''}
     <label class="field"><span>${h(t('rg_first'))}</span><input type="text" name="first${n}" maxlength="50" autocomplete="off" required /></label>
     <label class="field"><span>${h(t('rg_last'))}</span><input type="text" name="last${n}" maxlength="50" autocomplete="off" required /></label>
-    ${field('birth_year', `birth_year${n}`)}${field('licence', `licence${n}`)}</div></fieldset>`;
+    ${field('birth_year', `birth_year${n}`)}${field('licence', `licence${n}`)}</div>`;
+
+  /** "Solo 4-Dance Junior 1" -> "4 dances"; a name the organizer typed stays as it is. */
+  function label(c) {
+    const words = Programme.shortName(c).replace(/^\d+-Dance/, (x) => x.replace('-', '')).split(' ');
+    const known = words.map((w) => {
+      const n = /^(\d+)Dance$/.exec(w);
+      return n ? tf(n[1] === '1' ? 'rg_n_dance' : n[1] < 5 ? 'rg_n_dances' : 'rg_n_many', { n: n[1] })
+        : { Standard: t('st_standard'), Latin: t('st_latin'), Beginners: t('rg_beginners') }[w];
+    });
+    return known.every(Boolean) ? known.join(', ') : Programme.shortName(c);
+  }
+  const LETTER = { W: 'W', T: 'T', VW: 'V', F: 'F', Q: 'Q', SB: 'S', CC: 'C', RU: 'R', PD: 'P', JI: 'J' };
+  /** Categories as a sheet: a row each, a column for every dance, a dot where it is danced. */
+  function sheet(list, own, ticked) {
+    const dances = Programme.DANCES.filter((d) => list.some((c) => c.dances.includes(d)));
+    const fees = list.some((c) => Number(c.entry_fee));
+    const gap = (d) => (d === 'SB' || (d === dances.find((x) => Programme.DANCES.indexOf(x) > 4) && d !== dances[0]) ? 'latin' : '');
+    const row = (c) => {
+      const more = [Programme.groupName(c.age_group) !== own && Programme.shortName(c) !== c.name && Programme.groupName(c.age_group),
+        c.session_time && [c.starts_on && c.starts_on !== page.event_date ? c.starts_on.split('-').reverse().slice(0, 2).join('.') : '', c.session_time].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+      return `<label class="line"><input type="checkbox" name="category" value="${c.id}" ${ticked.has(String(c.id)) ? 'checked' : ''}
+          aria-label="${h([c.name, ...categoryFacts(c, page.event_date)].join(', '))}" />
+        <span class="what"><b>${h(label(c))}</b>${more ? `<small>${h(more)}</small>` : ''}</span>
+        ${dances.map((d) => `<i class="${c.dances.includes(d) ? 'on' : ''} ${gap(d)}"></i>`).join('')}
+        ${fees ? `<span class="fee">${Number(c.entry_fee) || ''}</span>` : ''}</label>`;
+    };
+    return `<div class="sheet" style="--n:${dances.length}"><div class="line top" aria-hidden="true"><span></span><span class="what"></span>
+        ${dances.map((d) => `<span class="d ${gap(d)}">${LETTER[d]}</span>`).join('')}${fees ? `<span class="fee">${h(t('rg_fee'))}</span>` : ''}</div>
+      ${Programme.arrange(list).flatMap((s) => s.categories).map(row).join('')}</div>
+      <p class="key">${dances.map((d) => `<span><b>${LETTER[d]}</b> ${h(danceName(d))}</span>`).join(' ')}</p>`;
+  }
 
   function heading() {
-    return `<h1>${h(page.name)}</h1><p class="muted">${h([dayText(page.event_date), page.location].filter(Boolean).join(', '))}</p>`;
+    return `<h1>${h(page.name)}</h1><p class="muted">${h([dayText(page.event_date), page.location].filter(Boolean).join(', '))}${page.open && page.deadline && !done ? `. <b>${h(tf('rg_until', { day: dayText(page.deadline) }))}</b>` : ''}</p>`;
   }
   function board() {
     const lists = page.categories.filter((c) => c.dancers?.length);
@@ -57,23 +88,22 @@
         <p class="muted" style="margin-top:12px">${h(t('rg_done_hint'))}</p>
         ${page.open ? `<button class="btn main big" style="margin-top:20px" id="another">${h(t('rg_another'))}</button>` : ''}</section>${board()}`;
       const again = document.getElementById('another');
-      if (again) again.onclick = () => { const keep = done.shared; done = null; render(); fill(keep); window.scrollTo(0, 0); };
+      if (again) again.onclick = () => { const keep = done.shared; done = null; render(); fill(keep); main.querySelector('[name=first1]').focus({ preventScroll: true }); window.scrollTo(0, 0); };
       return;
     }
     if (!page.open) { main.innerHTML = `${heading()}<section class="card"><h2>${h(t('error_rg_closed'))}</h2></section>${board()}`; return; }
 
     const free = page.categories.filter((c) => !c.started);
     const kinds = [['solo', 'rg_solo'], ['couple', 'rg_couple']].filter(([k]) => free.some((c) => !c.participants || c.participants === k));
-    main.innerHTML = `${heading()}${page.deadline ? `<p class="state now" style="margin-top:8px">${h(tf('rg_until', { day: dayText(page.deadline) }))}</p>` : ''}
-      <form class="card" novalidate>
-        <fieldset ${kinds.length > 1 ? '' : 'hidden'}><legend>${h(t('rg_kind'))}</legend><div class="chips">${kinds.map(([k, label], i) => `
-          <label class="chip"><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'} /><span>${h(t(label))}</span></label>`).join('')}</div></fieldset>
-        <div id="people"></div>
-        <div class="pair" style="margin-top:20px">${SHARED.map((k) => field(k)).join('')}</div>
-        <fieldset><legend>${h(t('rg_categories'))}</legend><p class="muted">${h(t('rg_categories_hint'))}</p><div id="categories"></div></fieldset>
-        <label class="switch" style="margin-top:28px"><input type="checkbox" name="consent" /><span>${h(t('rg_consent'))}</span></label>
-        <p class="error" role="alert"></p>
-        <button type="submit" class="btn main big" style="margin-top:20px">${h(t('rg_submit'))}</button>
+    main.innerHTML = `${heading()}
+      <form class="entry-form" novalidate>
+        <div class="chips two" role="radiogroup" aria-label="${h(t('rg_kind'))}" ${kinds.length > 1 ? '' : 'hidden'}>${kinds.map(([k, name], i) => `
+          <label class="chip"><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'} /><span>${h(t(name))}</span></label>`).join('')}</div>
+        <div class="fields"><div id="people"></div>${SHARED.map((k) => field(k)).join('')}</div>
+        <div id="categories" aria-live="polite"></div>
+        <label class="switch"><input type="checkbox" name="consent" /><span>${h(t('rg_consent'))}</span></label>
+        <div class="ticket"><p class="error" role="alert"></p><div class="row"><p id="summary"></p>
+          <button type="submit" class="btn main">${h(t('rg_submit'))}</button></div></div>
       </form>${board()}`;
     const form = main.querySelector('form');
     const kind = () => form.elements.kind.value;
@@ -81,24 +111,35 @@
     function people() {
       const typed = Object.fromEntries(new FormData(form));
       form.querySelector('#people').innerHTML = kind() === 'couple'
-        ? person(1, tf('rg_dancer_n', { n: 1 })) + person(2, tf('rg_dancer_n', { n: 2 })) : person(1, t('rg_dancer'));
+        ? person(1, tf('rg_dancer_n', { n: 1 })) + person(2, tf('rg_dancer_n', { n: 2 })) : person(1, '');
       fill(typed);
     }
-    /** Categories of this kind; once the birth years are known, only those they fit. */
+    /** Categories of this kind; if ages matter, only after the birth years and only those they fit. */
     function categories() {
       const ticked = new Set([...form.querySelectorAll('[name=category]:checked')].map((x) => x.value));
       const born = [...form.querySelectorAll('[name^=birth_year]')].map((x) => x.value.trim());
-      const ages = born.length && born.every((y) => /^\d{4}$/.test(y)) ? born.map((y) => page.year - y) : null;
-      const list = free.filter((c) => (!c.participants || c.participants === kind()) && (!ages || Programme.fits(c, ages)));
-      form.querySelector('#categories').innerHTML = `${ages ? `<p class="muted">${h(t('rg_age_only'))}</p>` : ''}
-        ${Programme.arrange(list).map((s) => `<h3 class="small">${h(sectionName(s.id))}</h3>${s.categories.map((c) => `<label class="option"><input type="checkbox" name="category" value="${c.id}" ${ticked.has(String(c.id)) ? 'checked' : ''} />
-          <b>${h(c.name)}</b><span class="muted">${h(categoryFacts(c, page.event_date).join(' · '))}</span></label>`).join('')}`).join('')
-        || `<p class="muted" style="margin-top:8px">${h(t('rg_no_categories'))}</p>`}`;
+      const ages = born.length && born.every((y) => /^(19|20)\d\d$/.test(y) && y <= page.year) ? born.map((y) => page.year - y) : null;
+      const all = free.filter((c) => !c.participants || c.participants === kind());
+      const list = ages ? all.filter((c) => Programme.fits(c, ages)) : all;
+      const own = ages ? Programme.groupName(Programme.groupOf(ages)) : '';
+      const wait = !ages && all.some(Programme.hasAgeLimit);
+      form.querySelector('#categories').innerHTML = `<h2>${h(t('rg_categories'))}${own ? `: ${h(own)}` : ''}</h2>
+        <p class="muted">${h(t(wait ? (born.length > 1 ? 'rg_need_years' : 'rg_need_year') : list.length ? 'rg_tap' : 'rg_no_categories'))}</p>
+        ${wait || !list.length ? '' : sheet(list, own, ticked)}`;
+    }
+    /** What is about to be sent, always in sight next to the button. */
+    function summary() {
+      const f = Object.fromEntries(new FormData(form));
+      const names = [1, 2].map((n) => [f[`first${n}`], f[`last${n}`]].map((x) => (x || '').trim()).filter(Boolean).join(' ')).filter(Boolean).join(' & ');
+      const picked = [...form.querySelectorAll('[name=category]:checked')].map((x) => free.find((c) => c.id === +x.value));
+      const fee = picked.reduce((sum, c) => sum + Number(c.entry_fee || 0), 0);
+      form.querySelector('#summary').innerHTML = `<b>${h(names)}</b><span>${h([tf('rg_chosen', { n: picked.length }), fee && tf('rg_total', { fee })].filter(Boolean).join(', '))}</span>`;
     }
     people();
     categories();
-    form.addEventListener('change', (e) => { if (e.target.name === 'kind') { people(); categories(); } });
-    form.addEventListener('input', (e) => { if (e.target.name.startsWith('birth_year')) categories(); });
+    summary();
+    form.addEventListener('change', (e) => { if (e.target.name === 'kind') { people(); categories(); } summary(); });
+    form.addEventListener('input', (e) => { if (e.target.name.startsWith('birth_year')) categories(); summary(); });
     form.onsubmit = (e) => { e.preventDefault(); send(form); };
   }
 
@@ -150,6 +191,7 @@
     fill(Object.fromEntries(typed));
     now.querySelector('[name^=birth_year]')?.dispatchEvent(new Event('input', { bubbles: true }));
     for (const el of now.elements) if (el.type === 'checkbox' && !el.disabled) el.checked = typed.getAll(el.name).includes(el.value);
+    now.dispatchEvent(new Event('change'));
   });
   call('GET').then((p) => { page = p; }, (e) => { problem = e.message; }).then(render);
 })();

@@ -46,6 +46,17 @@ test('the ready-made programme has its own names and lands in the right sections
   assert.ok(!P.groupName('constructor') && !P.agesOf('toString'));
 });
 
+test('the registration page shortens names and names the group of a dancer', () => {
+  const short = (name) => P.shortName(P.TEMPLATE.find((c) => c.name === name));
+  assert.strictEqual(short('Solo 1-Dance Beginners Juvenile 1'), '1-Dance Beginners');
+  assert.strictEqual(short('Solo 4-Dance Juvenile 1+2 Latin'), '4-Dance Latin');
+  assert.strictEqual(short('Rising Stars Latin'), 'Latin');
+  assert.strictEqual(P.shortName({ name: 'Batumi prize', participants: 'solo', age_group: 'jun1' }), 'Batumi prize');
+  assert.strictEqual(P.shortName({ name: 'Solo Juvenile 1', participants: 'solo', age_group: 'juv1' }), 'Solo Juvenile 1');
+  assert.deepStrictEqual([[9], [10], [13, 8], [15], [18], [19], [36, 31], [36, 29], [72, 70]].map((a) => P.groupOf(a)),
+    ['juv1', 'juv2', 'jun1', 'jun2', 'youth', 'adult', 'sen1', 'adult', 'sen5']);
+});
+
 test('a whole programme is created at once, or not at all', async () => {
   await tournament('2026-12-19');
   const pick = P.TEMPLATE.filter((c) => !c.off);

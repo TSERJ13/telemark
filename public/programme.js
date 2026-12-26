@@ -86,6 +86,17 @@
       groupName(age_group), style].filter(Boolean).join(' ');
   }
 
+  /** WDSF group of a dancer or couple of these ages. */
+  const groupOf = (ages) => ['juv1', 'juv2', 'jun1', 'jun2', 'youth', 'sen5', 'sen4', 'sen3', 'sen2', 'sen1', 'adult']
+    .find((id) => fits({ age_group: id, ...agesOf(id) }, ages));
+  /** The name without what the reader already knows: "Solo 4-Dance Junior 1" -> "4-Dance". */
+  function shortName(c) {
+    const group = groupName(c.age_group);
+    const rest = c.participants === 'solo' ? c.name.replace(/^Solo /, '') : c.name;
+    if (!group || !` ${rest} `.includes(` ${group} `)) return c.name;
+    return ` ${rest} `.replace(` ${group} `, ' ').trim() || c.name;
+  }
+
   // Ready-made programme: [participants, dances, groups, name]; off = not ticked at first
   const TEMPLATE = [
     ['solo', ['CC'], ['juv1', 'juv2', 'jun1', 'jun2plus'], 'Solo 1-Dance Beginners {group}'],
@@ -114,5 +125,5 @@
     return { ...c, name: name ? name.replace('{group}', groupName(age_group)) : nameOf(c), off: !!off };
   }));
 
-  return { GROUPS, CHOICES, TEMPLATE, groupName, agesOf, hasAgeLimit, fits, yearsOf, yearOf, shortDances, sectionOf, arrange, nameOf };
+  return { DANCES: [...STANDARD, ...LATIN], GROUPS, CHOICES, TEMPLATE, groupName, agesOf, hasAgeLimit, fits, yearsOf, yearOf, shortDances, sectionOf, arrange, nameOf, groupOf, shortName };
 });

@@ -174,9 +174,59 @@ h3.small { font-size: 20px; margin-top: 24px; }
 .wrap-actions { flex-wrap: wrap; }
 .wrap-actions .btn { flex: 1 1 150px; }
 
-.register { max-width: 720px; }
-.register fieldset + div, .register #people > fieldset { margin-top: 24px; }
-.register legend { font-size: 20px; }
-.register #people + .pair + fieldset { margin-top: 32px; }
+.register { max-width: 720px; padding-bottom: 32px; }
+.register h1 { font-size: 28px; }
+.register h2 { font-size: 20px; }
+.entry-form { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 16px; }
+.entry-form .two { margin: 0 0 16px; }
+.entry-form .chip span { min-height: 40px; }
+.fields { display: grid; grid-template-columns: 1.2fr 1.5fr .9fr 1.2fr; gap: 12px; align-items: end; }
+.fields #people, .who { display: contents; }
+.who-title { grid-column: 1 / -1; }
+.fields .field { margin: 0; min-width: 0; font-size: 14px; }
+.fields .field > span { font-size: 14px; overflow-wrap: anywhere; }
+.fields small.inline { margin-left: 0; }
+.fields .field input { margin-top: 4px; min-height: 44px; padding: 8px 12px; }
+.fields .field:has([name=note]) { grid-column: 1 / -1; }
+.fields:has([name=first2]) .field:has([name^=birth_year], [name^=licence]):last-child { grid-column: span 2; }
+#categories { margin-top: 24px; }
+.entry-form .switch { margin-top: 20px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+
+/* Categories as a judge's sheet: one line each, a dot under every dance */
+.sheet { margin-top: 8px; border-bottom: 1px solid var(--line); }
+.sheet .line { display: flex; align-items: center; min-height: 44px; padding: 4px 8px; border-top: 1px solid var(--line); cursor: pointer; }
+.sheet .line.top { min-height: 28px; border: 0; cursor: default; font-size: 14px; font-weight: 600; color: var(--muted); }
+.sheet input, .sheet .top > :first-child { width: 22px; height: 22px; margin: 0 12px 0 0; flex: none; }
+.sheet .what { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.sheet small { display: block; font-size: 13px; color: var(--muted); }
+.sheet i, .sheet .d { flex: 0 0 clamp(15px, 4.4vw, 30px); text-align: center; }
+.sheet i::before { content: ''; display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: var(--line); vertical-align: middle; }
+.sheet i.on::before { width: 11px; height: 11px; background: #fff; }
+.sheet .latin { margin-left: 6px; }
+.sheet .fee { flex: 0 0 auto; width: 44px; text-align: right; }
+.sheet .line:has(:checked) { background: var(--rose); }
+.sheet .line:has(:checked) small { color: #fff; }
+.sheet .line:has(:checked) i:not(.on)::before { opacity: .5; }
+.sheet .line:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; }
+.sheet input:focus-visible { outline: 0; }
+.key { font-size: 13px; color: var(--muted); margin-top: 8px; display: flex; flex-wrap: wrap; gap: 0 12px; }
+
+/* Stays at the bottom of the screen while the form is filled in */
+.ticket { position: sticky; bottom: 0; margin: 16px -16px 0; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: var(--surface-active); border-top: 1px solid var(--line); z-index: 2; }
+.ticket .error { margin: 0 0 8px; }
+.ticket p { min-width: 0; line-height: 1.3; }
+.ticket #summary b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket #summary span { font-size: 14px; color: var(--muted); }
+.ticket .btn { flex: none; min-height: 48px; }
+/* a field reached with the keyboard must not hide behind it */
+.entry-form :is(input, .line) { scroll-margin-bottom: 110px; }
+@media (max-width: 560px) {
+  .fields { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fields .field:last-child { grid-column: auto !important; }
+  .sheet .line { padding: 4px; }
+  .sheet input, .sheet .top > :first-child { margin-right: 8px; }
+  .sheet i, .sheet .d { flex-basis: 4vw; font-size: 13px; }
+  .sheet .fee { width: 38px; font-size: 13px; }
+}
 input[aria-invalid] { border: 2px solid var(--danger); }
 small.inline { display: inline; margin-left: 6px; }
