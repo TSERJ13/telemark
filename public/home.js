@@ -5,7 +5,6 @@
   const h = escapeHtml;
   const FILTERS = ['all', 'open', 'soon', 'over'];
   let list = null; // null: not loaded yet
-  let failed = false;
   let filter = 'all';
 
   // ── Calendar ──────────────────────────────────────────────────────────
@@ -19,28 +18,41 @@
       <span class="tag ${c.phase}">${h(t(`pf_phase_${c.phase}`))}</span></a></li>`;
   }
   function calendar() {
+    $('published').hidden = $('seeBtn').hidden = !list?.length; // nothing published yet: the page starts with the tour
+    if (!list?.length) return;
     $('filters').innerHTML = FILTERS.map((f) => `<label class="chip"><input type="radio" name="filter" value="${f}" ${f === filter ? 'checked' : ''} /><span>${h(t(`pf_filter_${f}`))}</span></label>`).join('');
-    const words = $('search').value.trim().toLowerCase();
-    const shown = (list || []).filter((c) => (filter === 'all' || c.phase === filter || (filter === 'soon' && c.phase === 'live'))
-      && `${c.name} ${c.location || ''}`.toLowerCase().includes(words));
-    $('tools').hidden = !list?.length;
     $('search').placeholder = t('pf_search_tournament');
     $('search').setAttribute('aria-label', t('pf_search_tournament'));
-    $('calendar').innerHTML = !list ? `<p class="muted" style="margin-top:16px">${h(t(failed ? 'st_offline_msg' : 'pf_loading'))}</p>`
-      : shown.length ? `<ul class="days">${shown.map(row).join('')}</ul>`
-      : `<div class="empty"><p>${h(t(list.length ? 'pf_nothing_found' : 'pf_calendar_empty'))}</p></div>`;
+    const words = $('search').value.trim().toLowerCase();
+    const shown = list.filter((c) => (filter === 'all' || c.phase === filter || (filter === 'soon' && c.phase === 'live'))
+      && `${c.name} ${c.location || ''}`.toLowerCase().includes(words));
+    $('calendar').innerHTML = shown.length ? `<ul class="days">${shown.map(row).join('')}</ul>` : `<div class="empty"><p>${h(t('pf_nothing_found'))}</p></div>`;
   }
+
+  // ── What the site does, each part shown with a small example ──────────
+  const NAMES = {
+    en: ['Anna Reed', 'Leo Marsh', 'Mia Stone'], ka: ['ანა ბერიძე', 'ლუკა მაისურაძე', 'ნია გელაშვილი'], ru: ['Анна Белова', 'Лев Орлов', 'Мия Соколова'],
+  };
+  function tour() {
+    const names = NAMES[currentLang] || NAMES.en;
+    const chip = (key, on) => `<span class="${on ? 'on-chip' : ''}">${h(danceName(key))}</span>`;
+    const line = (a, b, c = '') => `<li><span>${a}</span><b>${h(b)}</b><small>${h(c)}</small></li>`;
+    const bib = (n) => `<span class="num bib-paper">${n}</span>`;
+    const parts = [
+      ['pf_how_1', `<div class="picks">${chip('BR', true)}${chip('HH')}<span>${h(t('pf_ex_ballroom'))}</span><span>Salsa</span></div>
+        <ul>${line('1', 'Breaking 1 vs 1 Kids', yearsOf(0, 11))}${line('2', 'Breaking 1 vs 1 12–15', yearsOf(12, 15))}${line('3', 'Breaking 1 vs 1 16+', yearsOf(16, 199))}</ul>`],
+      ['pf_how_2', `<div class="address">telemark.one/r/spring-cup</div>
+        <ul>${names.map((n, i) => line(i + 1, n, `${t('pf_ex_studio')} ${['Rondo', 'Tempo', 'Allegro'][i]}`)).join('')}</ul>`],
+      ['pf_how_3', `<ul class="results">${names.map((n, i) => line(`<i>${i + 1}</i>${bib([104, 27, 58][i])}`, n, `${t('pf_ex_studio')} ${['Rondo', 'Tempo', 'Allegro'][i]}`)).join('')}</ul>`],
+    ];
+    $('tour').innerHTML = parts.map(([key, example]) => `<section><div><h2>${h(t(key))}</h2><p>${h(t(`${key}_text`))}</p></div>
+      <div class="example" aria-hidden="true">${example}</div></section>`).join('');
+  }
+  const yearsOf = (from, to) => yearsText({ min_age: from, max_age: to >= 199 ? Programme.NONE : to }, new Date().getFullYear());
   $('filters').addEventListener('change', (e) => { filter = e.target.value; calendar(); });
   $('search').addEventListener('input', calendar);
-  fetch('/api/calendar').then((r) => (r.ok ? r.json() : Promise.reject())).then((x) => { list = x; }, () => { failed = true; }).then(calendar);
-
-  $('judgeForm').onsubmit = (e) => {
-    e.preventDefault();
-    const code = $('judgeCode').value.replace(/\D/g, '');
-    if (code.length === 5) location.href = `/judge.html#t=${code}`;
-    else if (code.length === 6) location.href = `/judge.html#code=${code}`;
-    else $('judgeError').textContent = t('error_no_tournament');
-  };
+  fetch('/api/calendar').then((r) => (r.ok ? r.json() : [])).then((x) => { list = x; calendar(); }, () => {}); // without the list the rest of the page still works
+  $('seeBtn').onclick = (e) => { e.preventDefault(); $('published').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
 
   // ── Account ───────────────────────────────────────────────────────────
   let registering = true;
@@ -53,7 +65,7 @@
     $('accountForm').hidden = !account;
     $('mine').hidden = !signedIn;
     $('loginBtn').hidden = signedIn;
-    $('createBtn').href = signedIn ? '/studio.html#new' : '#register';
+    $('createBtn').href = $('createBtn2').href = signedIn ? '/studio.html#new' : '#register';
     $('formTitle').textContent = $('submitBtn').textContent = t(registering ? 'create_account' : 'log_in');
     $('switchBtn').textContent = t(registering ? 'st_have_account' : 'create_account');
     $('nameField').hidden = !registering;
@@ -68,9 +80,9 @@
   $('switchBtn').onclick = () => { location.hash = registering ? 'login' : 'register'; };
   $('backBtn').onclick = () => { location.hash = ''; };
   window.addEventListener('hashchange', show);
-  window.addEventListener('languageChanged', () => { show(); calendar(); });
+  window.addEventListener('languageChanged', () => { show(); calendar(); tour(); });
   show();
-  calendar();
+  tour();
 
   const ERRORS = {
     'Invalid email or password': 'st_bad_login', 'Enter a valid email address': 'st_bad_email',

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#3157b0" />
 <title>Telemark: dance tournaments</title>
 <link rel="stylesheet" href="/theme.css" />
-<meta name="description" content="Dance tournaments: registration, timetable, judging on tablets and results." />
+<meta name="description" content="Run a dance tournament: categories, registration by a link, timetable and results." />
 <link rel="icon" type="image/png" href="/logo_telemark.png" />
 <link rel="apple-touch-icon" href="/logo_telemark.png" />
 <link rel="stylesheet" href="/studio.css" />
@@ -31,25 +31,23 @@
     <div>
       <h1 data-i18n="pf_title"></h1>
       <p data-i18n="pf_lead"></p>
-      <div class="actions"><a class="btn paper" id="createBtn" href="#register" data-i18n="st_create"></a></div>
+      <div class="actions"><a class="btn paper" id="createBtn" href="#register" data-i18n="st_create"></a><a class="btn" id="seeBtn" href="#calendarTitle" data-i18n="pf_see" hidden></a></div>
     </div>
-    <form class="judge" id="judgeForm" novalidate>
-      <label for="judgeCode" data-i18n="pf_judge_box"></label>
-      <div class="row"><input type="text" class="bib-paper" id="judgeCode" inputmode="numeric" maxlength="7" placeholder="12345" autocomplete="off" />
-        <button class="btn" data-i18n="st_enter"></button></div>
-      <p class="error" role="alert" id="judgeError"></p>
-    </form>
+    <div class="podium-art" aria-hidden="true">
+      <div class="second"><span class="bib-paper">27</span><b>2</b></div>
+      <div class="first"><span class="bib-paper">104</span><b>1</b></div>
+      <div class="third"><span class="bib-paper">58</span><b>3</b></div>
+    </div>
   </div></section>
   <main>
-    <h2 data-i18n="pf_calendar"></h2>
-    <div class="tools" id="tools" hidden><div class="chips" id="filters" style="margin:0"></div>
-      <input type="search" id="search" /></div>
-    <div id="calendar" aria-live="polite"></div>
-    <section class="how"><h2 data-i18n="pf_how"></h2>
-      <div><h3 data-i18n="pf_how_1"></h3><p data-i18n="pf_how_1_text"></p></div>
-      <div><h3 data-i18n="pf_how_2"></h3><p data-i18n="pf_how_2_text"></p></div>
-      <div><h3 data-i18n="pf_how_3"></h3><p data-i18n="pf_how_3_text"></p></div>
+    <section id="published" hidden>
+      <h2 id="calendarTitle" data-i18n="pf_calendar"></h2>
+      <div class="tools"><div class="chips" id="filters" style="margin:0"></div>
+        <input type="search" id="search" /></div>
+      <div id="calendar" aria-live="polite"></div>
     </section>
+    <div class="offer" id="tour"></div>
+    <section class="closing"><h2 data-i18n="pf_last"></h2><a class="btn main big" id="createBtn2" href="#register" data-i18n="st_create"></a></section>
   </main>
 </div>
 <main>

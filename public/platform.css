@@ -120,7 +120,7 @@ body.site {
 /* The tournament's code for tablets */
 .tablet { display: grid; gap: 16px 32px; align-items: center; margin-top: 16px; padding: 20px; background: var(--surface2); border-radius: 8px; }
 .code { display: inline-block; padding: 14px 26px; font-size: 60px; letter-spacing: .06em; user-select: all; justify-self: start; }
-.tablet ol, .how ol { margin: 0; padding-left: 22px; line-height: 1.7; }
+.tablet ol { margin: 0; padding-left: 22px; line-height: 1.7; }
 @media (min-width: 640px) { .tablet { grid-template-columns: auto 1fr; } }
 .halves .code { font-size: 48px; padding: 12px 20px; margin-top: 12px; }
 .pin { display: inline-block; padding: 7px 12px; font-size: 26px; letter-spacing: .06em; }
@@ -138,17 +138,47 @@ body.site {
 .site .floor .state.now { color: var(--rose); }
 
 /* ── Home page ── */
-.hero { padding: 36px max(16px, calc((100% - 1056px) / 2)) 44px; }
-.hero .in { display: grid; gap: 32px 64px; align-items: end; }
-.hero h1 { font-size: clamp(32px, 5vw, 50px); line-height: 1.12; max-width: 17ch; }
-.hero p { margin-top: 14px; font-size: 18px; color: var(--muted); max-width: 52ch; }
-.hero .actions { flex-wrap: wrap; }
-.hero .actions .btn { flex: none; min-height: 52px; font-size: 17px; }
-.hero .judge label { font-weight: 600; font-size: 17px; }
-.hero .judge .row { margin-top: 8px; align-items: stretch; }
-.site .hero .judge input { background: #fff; color: #152a5e; margin: 0; height: 64px; font-size: 34px; letter-spacing: .06em; border: 0; flex: 1; width: 100%; min-width: 0; padding: 0 12px; border-radius: 3px; }
-.hero .judge .error { font-size: 15px; }
-@media (min-width: 860px) { .hero .in { grid-template-columns: 1.5fr 1fr; } }
+.hero { padding: 40px max(16px, calc((100% - 1056px) / 2)) 0; overflow: hidden; }
+.hero .in { display: grid; gap: 40px 48px; align-items: end; }
+.hero h1 { font-size: clamp(34px, 5.2vw, 60px); line-height: 1.08; letter-spacing: -.01em; max-width: 14ch; text-wrap: balance; }
+.hero p { margin-top: 18px; font-size: clamp(17px, 1.6vw, 20px); line-height: 1.5; color: var(--muted); max-width: 44ch; }
+.hero .actions { flex-wrap: wrap; margin-top: 28px; }
+.hero .actions .btn { flex: none; min-height: 54px; padding: 0 24px; font-size: 18px; }
+@media (min-width: 860px) { .hero { padding-top: 64px; } .hero .in { grid-template-columns: 1.1fr 1fr; } .hero .in > :first-child { padding-bottom: 72px; } }
+
+/* The podium: back numbers of the first three, standing on their places */
+.podium-art { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 6px; max-width: 520px; width: 100%; margin: 0 auto; }
+.podium-art .bib-paper { display: grid; place-items: center; height: 1.55em; margin: 0 8% 14px; font: 800 clamp(48px, 6.4vw, 84px)/1 var(--bib); color: #152a5e; }
+.podium-art b { display: block; padding-top: 14px; text-align: center; font: 800 clamp(34px, 4vw, 52px)/1 var(--bib); color: #fff; background: #5479d3; border-radius: 6px 6px 0 0; }
+.podium-art .first b { height: clamp(130px, 17vw, 220px); background: var(--rose); }
+.podium-art .second b { height: clamp(88px, 11.5vw, 148px); }
+.podium-art .third b { height: clamp(58px, 7.5vw, 96px); }
+
+.site #home main { padding-top: 0; padding-bottom: 0; }
+#published { padding: 56px 0 24px; scroll-margin-top: 0; }
+.site #home h2 { font-size: clamp(24px, 3vw, 34px); line-height: 1.2; text-wrap: balance; }
+.offer section { display: grid; gap: 24px 64px; align-items: center; padding: 56px 0; border-bottom: 1px solid var(--line); }
+.offer p { margin-top: 12px; font-size: 18px; line-height: 1.55; color: var(--muted); max-width: 42ch; }
+@media (min-width: 860px) { .offer section { grid-template-columns: 1fr 1.25fr; padding: 72px 0; } }
+.example { padding: clamp(18px, 3vw, 32px); background: var(--surface2); border-radius: 10px; min-width: 0; }
+.example ul { list-style: none; margin: 0; padding: 4px 20px; background: #fff; border-radius: 6px; }
+.example li { display: grid; grid-template-columns: auto 1fr auto; gap: 0 14px; align-items: center; min-height: 58px; border-top: 1px solid var(--line); }
+.example li:first-child { border: 0; }
+.example li > span { color: var(--muted); }
+.example b { font-size: 17px; overflow-wrap: anywhere; }
+.example small { font-size: 15px; color: var(--muted); text-align: right; }
+.example .picks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.example .picks span { padding: 9px 15px; background: #fff; border: 1px solid var(--edge); border-radius: 8px; }
+.example .picks .on-chip { background: var(--rose); border-color: var(--rose); color: #fff; font-weight: 600; }
+.example .address { margin-bottom: 16px; padding: 14px 20px; background: var(--night); color: #fff; border-radius: 6px; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.example .results li { min-height: 76px; }
+.example .results li > span { display: flex; align-items: center; gap: 16px; }
+.example .results i { width: 22px; font: 800 38px/1 var(--bib); color: var(--night); }
+.example .results li:first-child i { color: var(--rose); }
+.example .num { display: inline-block; min-width: 62px; padding: 8px; font-size: 28px; text-align: center; }
+@media (max-width: 480px) { .example ul { padding: 2px 14px; } .example li { grid-template-columns: auto 1fr; padding: 10px 0; } .example small { grid-column: 2; text-align: left; } .example .results li > span { grid-row: span 2; } }
+.closing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px; padding: 56px 0 80px; }
+.closing .btn { width: auto; flex: none; padding: 0 28px; }
 .days { list-style: none; margin: 16px 0 0; padding: 0; }
 .days a { display: grid; grid-template-columns: 64px 1fr auto; gap: 4px 18px; align-items: center; padding: 14px 8px 14px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .days li:last-child a { border-bottom: 1px solid var(--line); }
@@ -159,10 +189,6 @@ body.site {
 .days b { font-size: 18px; overflow-wrap: anywhere; }
 .days small { display: block; color: var(--muted); font-size: 15px; }
 @media (max-width: 560px) { .days a { grid-template-columns: 52px 1fr; gap: 6px 14px; } .days .tag { grid-column: 2; justify-self: start; } }
-.how { margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--line); display: grid; gap: 28px 40px; }
-.how h3 { font-size: 18px; } .how p { color: var(--muted); margin-top: 4px; }
-@media (min-width: 760px) { .how { grid-template-columns: repeat(3, 1fr); } }
-.how > h2 { grid-column: 1 / -1; }
 .account { width: 100%; max-width: 440px; margin: 24px auto; }
 .account .btn.link { width: 100%; }
 
