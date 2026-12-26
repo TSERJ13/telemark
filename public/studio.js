@@ -1,6 +1,6 @@
 /**
  * The organizer's page.
- *   #list, #new                      all tournaments; the questions that create one
+ *   #list, #new, #account            all tournaments; the questions that create one; the organizer's profile
  *   #overview, #categories, #participants, #judges, #timetable, #run, #results, #settings
  *                                    parts of the open tournament (SECTIONS)
  * In the competition part the server says what the next step is, and a
@@ -413,6 +413,41 @@
     });
   }
 
+  // ── Profile ───────────────────────────────────────────────────────────
+  /** The name and email, also for the bar on top. */
+  async function whoAmI() {
+    const me = await api('/api/me');
+    localStorage.setItem('telemark_name', me.name || '');
+    localStorage.setItem('telemark_scrutineer_email', me.email);
+    window.dispatchEvent(new Event('profileChanged'));
+    return me;
+  }
+  async function showAccount() {
+    const me = await whoAmI();
+    if (location.hash !== '#account') return;
+    main.innerHTML = `<div class="profile"><h1>${h(t('pr_title'))}</h1>
+      <form id="nameForm"><h2>${h(t('pr_about'))}</h2>${input('display_name', 'your_name', `required autocomplete="name" value="${h(me.name || '')}"`)}
+        <label class="field"><span>${h(t('email'))}</span><input type="email" value="${h(me.email)}" readonly /></label>
+        <p class="error" role="alert"></p><button type="submit" class="btn main">${h(t('st_save'))}</button></form>
+      <form id="passwordForm"><h2>${h(t('pr_password'))}</h2>${me.isAdmin ? `<p>${h(t('error_admin_password'))}</p>` : `<p class="muted">${h(t('pr_password_hint'))}</p>
+        <input type="email" autocomplete="username" value="${h(me.email)}" hidden />
+        <label class="field"><span>${h(t('pr_password_now'))}</span><input type="password" name="current" required autocomplete="current-password" /></label>
+        <label class="field"><span>${h(t('pr_password_new'))}</span><small>${h(t('password_rule'))}</small><input type="password" name="password" required minlength="10" maxlength="200" autocomplete="new-password" /></label>
+        <p class="error" role="alert"></p><button type="submit" class="btn main">${h(t('pr_password_save'))}</button>`}</form></div>`;
+    onSubmit(document.getElementById('nameForm'), async (f) => {
+      await api('/api/account', 'PUT', Object.fromEntries(f));
+      await whoAmI();
+      showToast(t('pf_saved'), 'success');
+    });
+    if (me.isAdmin) return;
+    const form = document.getElementById('passwordForm');
+    onSubmit(form, async (f) => {
+      await api('/api/account/password', 'POST', Object.fromEntries(f));
+      form.reset();
+      showToast(t('pr_password_saved'), 'success');
+    });
+  }
+
   // ── The open tournament ───────────────────────────────────────────────
   /** Who dances against whom; with votes once the round is counted. */
   const battleRows = (battles, kind) => `<ul class="list battles">${battles.map(({ heat, sides }) => `<li><small>${h(kind === 'final' ? t(heat === 1 ? 'st_r_final' : 'st_third_place') : tf('st_battle_n', { n: heat }))}</small>
@@ -655,7 +690,7 @@
   };
 
   const section = () => (SECTIONS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
-  const elsewhere = () => ['#new', '#list'].includes(location.hash);
+  const elsewhere = () => ['#new', '#list', '#account'].includes(location.hash);
 
   function menu() {
     const count = { categories: state.categories.length, participants: people(), judges: state.judges.length, run: state.categories.length ? `${over()}/${state.categories.length}` : '' };
@@ -908,7 +943,7 @@
       main.dataset.view = '';
       cabinet.classList.remove('inside');
       side.hidden = true;
-      if (location.hash === '#new') showNew(); else showList().catch(fail);
+      if (location.hash === '#new') showNew(); else (location.hash === '#account' ? showAccount : showList)().catch(fail);
     } else {
       if (state) render();
       refresh();
@@ -923,7 +958,7 @@
     if (!typed) return;
     putBack(typed);
   });
-  document.getElementById('signOut').onclick = async () => { await TMSession.signOut(); location.href = '/'; };
+  whoAmI().catch(() => {});
   connect();
   route();
 })();

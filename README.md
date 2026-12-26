@@ -22,8 +22,11 @@ are described in `.env.example`.
 
 ## Website and app
 
-- The **website** (`/`) has two parts. For everyone: the calendar of published tournaments and a page for each one
-  (`/t/...`: about, registration, participants, timetable, results). For organizers: an account and their tournaments.
+- The **website** (`/`) has two parts. For everyone: the home page, the calendar of published tournaments (`/tournaments`) and a page for each one
+  (`/t/...`: about, registration, participants, timetable, results). For organizers: an account, a profile and their tournaments.
+  The bar on top is the same everywhere (`public/bar.js`). `scripts/desk-pictures.js` makes the pictures of the workspace on the home page.
+- A forgotten **password** is replaced through a link by email (`src/core/mail.js`). This needs `RESEND_API_KEY`; without it
+  the page says that letters are not set up. The account from `ADMIN_EMAIL` keeps the password from `ADMIN_PASSWORD`.
 - The **app** (`/judge`) is for judges only: tournament code, own name, PIN, and judge. It installs from the browser to the home
   screen. `npm run app` puts the same pages into the Android project; the website is not part of it.
 

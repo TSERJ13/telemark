@@ -27,7 +27,7 @@
 
   function forget(r) {
     localStorage.removeItem(KEYS[r]);
-    if (r === 'organizer') localStorage.removeItem('telemark_scrutineer_email');
+    if (r === 'organizer') ['telemark_scrutineer_email', 'telemark_name'].forEach((k) => localStorage.removeItem(k));
   }
 
   const plainFetch = window.fetch.bind(window);

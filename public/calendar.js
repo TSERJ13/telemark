@@ -7,8 +7,6 @@
   let list = null; // null: not loaded yet
   let failed = false;
   let filter = 'all';
-  $('mine').hidden = !TMSession.token();
-  $('loginBtn').hidden = !!TMSession.token();
 
   const month = (iso) => new Date(`${iso}T12:00`).toLocaleDateString(currentLang === 'ru' ? 'ru-RU' : 'en-GB', { month: 'short' }).replace('.', '');
   const monthName = (iso) => (currentLang === 'ka' ? dayText(iso).split(' ')[1].slice(0, 3) : month(iso));

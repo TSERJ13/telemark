@@ -16,6 +16,7 @@ const { WebSocketServer } = require('ws');
 const J          = require('./core/judging');
 const results    = require('./core/results');
 const security   = require('./core/security');
+const { mailer, resetLetter } = require('./core/mail');
 const officials  = require('./core/officials');
 const tournament = require('./core/tournament');
 const printouts  = require('./core/printouts');
@@ -152,6 +153,11 @@ async function createServer(rootDb, opts = {}) {
     key: process.env.DANCESPORT_KEY || supaCfg.key,
   };
   const wdsfCfg = opts.wdsf || { url: process.env.WDSF_URL, apiKey: process.env.WDSF_KEY };
+  const sendMail = opts.mail !== undefined ? opts.mail : mailer({ key: process.env.RESEND_API_KEY, from: process.env.MAIL_FROM });
+  // Links in letters never follow the Host header, which anyone can fake
+  const siteUrl = process.env.PUBLIC_URL || (process.env.RENDER ? 'https://telemark.one' : null);
+  // This account's password is ADMIN_PASSWORD: a password chosen on the site would last until the next start
+  const isAdmin = (email) => !!admin.email && !!admin.password && email === String(admin.email).trim().toLowerCase();
   const registrationOpen = opts.registration ?? process.env.REGISTRATION !== 'off';
 
   // ── HTTP + WebSocket server ────────────────────────────────────────────────
@@ -444,8 +450,23 @@ async function createServer(rootDb, opts = {}) {
     const official = officialId
       ? await db.prepare('SELECT id, full_name, role, judge_letter FROM official WHERE id=?').get(officialId)
       : null;
-    const isAdmin = kind === 'organizer' && !!admin.email && email === String(admin.email).trim().toLowerCase();
-    res.json({ kind, email, official, isAdmin });
+    const { name } = (kind === 'organizer' && await rootDb.prepare('SELECT display_name AS name FROM organizer WHERE id=?').get(req.session.organizerId)) || {};
+    res.json({ kind, email, name: name || null, official, isAdmin: kind === 'organizer' && isAdmin(email) });
+  }));
+
+  app.put('/api/account', organizer, wrap(async (req, res) => {
+    const name = String(req.body.display_name ?? '').trim().slice(0, 120);
+    if (!name) throw new UserError('error_no_name');
+    await rootDb.prepare('UPDATE organizer SET display_name=? WHERE id=?').run(name, req.session.organizerId);
+    res.json({ ok: true, name });
+  }));
+
+  app.post('/api/account/password', organizer, wrap(async (req, res) => {
+    if (isAdmin(req.session.email)) throw new UserError('error_admin_password');
+    const forget = await security.countAttempt(rootDb, 'organizer', [{ key: `password:${req.session.organizerId}`, max: 10 }]);
+    await security.changePassword(rootDb, req.session, req.body.current, req.body.password);
+    await forget();
+    res.json({ ok: true });
   }));
 
   app.get('/api/judges', staff, wrap(async (req, res, db) => {
@@ -1035,7 +1056,7 @@ async function createServer(rootDb, opts = {}) {
     const user = await security.createOrganizer(rootDb, { email, password, displayName: display_name });
     const token = await security.issueSession(rootDb, { kind: 'organizer', organizerId: user.id });
     setSessionCookie(req, res, 'organizer', token);
-    res.status(201).json({ ok: true, token, email: user.email });
+    res.status(201).json({ ok: true, token, email: user.email, name: String(display_name ?? '').trim() });
   }));
 
   app.post('/api/auth/login', anyone, wrap(async (req, res) => {
@@ -1053,7 +1074,33 @@ async function createServer(rootDb, opts = {}) {
     const last = await rootDb.prepare('SELECT id FROM competition WHERE organizer_id=? ORDER BY id DESC LIMIT 1').get(user.id);
     if (last) await security.openTournament(rootDb, await security.findSession(rootDb, token), last.id);
     setSessionCookie(req, res, 'organizer', token);
-    res.json({ ok: true, token, email: user.email });
+    res.json({ ok: true, token, email: user.email, name: user.display_name });
+  }));
+
+  /** The answer is the same whether or not the account exists. */
+  app.post('/api/auth/forgot', anyone, wrap(async (req, res) => {
+    if (!sendMail) throw new UserError('error_mail_off', 503);
+    const email = String(req.body.email ?? '').trim().toLowerCase();
+    if (!email.includes('@')) throw new UserError('Enter a valid email address');
+    await security.countAttempt(rootDb, 'organizer', [{ key: `forgot:${req.ip}`, max: 10 }, { key: `forgot:${email}`, max: 3 }]);
+    res.json({ ok: true });
+    // after the answer, so its time does not show which emails have an account
+    try {
+      if (isAdmin(email)) return console.warn('Password letter not sent: this account uses ADMIN_PASSWORD');
+      const reset = await security.requestReset(rootDb, email);
+      if (reset) await sendMail({ to: reset.email, ...resetLetter(`${siteUrl || originOf(req)}/#reset=${reset.token}`, req.body.lang) });
+    } catch (e) {
+      console.error('Password letter was not sent:', e.message);
+    }
+  }));
+
+  app.post('/api/auth/reset', anyone, wrap(async (req, res) => {
+    const forget = await security.countAttempt(rootDb, 'organizer', [{ key: `reset:${req.ip}`, max: 20 }]);
+    const user = await security.resetPassword(rootDb, req.body.token, req.body.password);
+    await forget();
+    const token = await security.issueSession(rootDb, { kind: 'organizer', organizerId: user.id });
+    setSessionCookie(req, res, 'organizer', token);
+    res.json({ ok: true, token, email: user.email, name: user.display_name });
   }));
 
   app.post('/api/auth/logout', signedIn, wrap(async (req, res, db) => {

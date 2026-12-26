@@ -35,12 +35,17 @@ async function matches(secret, hash, salt) {
 const MIN_PASSWORD = 10;
 const cleanEmail = (email) => String(email ?? '').trim().toLowerCase();
 
-async function createOrganizer(db, { email, password, displayName }) {
-  email = cleanEmail(email);
-  if (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError('Enter a valid email address');
+function checkPassword(password) {
   password = String(password ?? '');
   if (password.length < MIN_PASSWORD) throw new UserError(`Password must be at least ${MIN_PASSWORD} characters`);
   if (password.length > 200) throw new UserError('Password is too long');
+  return password;
+}
+
+async function createOrganizer(db, { email, password, displayName }) {
+  email = cleanEmail(email);
+  if (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError('Enter a valid email address');
+  password = checkPassword(password);
   const salt = newSalt();
   const { id } = await db.prepare(
     `INSERT INTO organizer (email, display_name, password_hash, password_salt) VALUES (?,?,?,?)
@@ -58,6 +63,43 @@ async function verifyLogin(db, email, password) {
     return null;
   }
   return (await matches(password, user.password_hash, user.password_salt)) && user.is_active ? user : null;
+}
+
+/** The secret of a reset link for this email, or null when there is no such account. Earlier links stop working. */
+async function requestReset(db, email) {
+  const user = await db.prepare('SELECT id, email FROM organizer WHERE email=? AND is_active').get(cleanEmail(email));
+  if (!user) return null;
+  const token = crypto.randomBytes(32).toString('hex');
+  await db.prepare("DELETE FROM organizer_token WHERE organizer_id=? AND purpose='reset_password'").run(user.id);
+  await db.prepare("INSERT INTO organizer_token (token_hash, organizer_id, purpose, expires_at) VALUES (?,?,'reset_password', now() + interval '1 hour')")
+    .run(sha256(token), user.id);
+  return { token, email: user.email };
+}
+
+/** Set a new password with a reset link, once. Every device is signed out. */
+async function resetPassword(db, token, password) {
+  password = checkPassword(password);
+  const salt = newSalt();
+  const hash = await hashSecret(password, salt);
+  const { organizer_id: id } = await db.prepare(
+    `UPDATE organizer_token SET used_at=now() WHERE token_hash=? AND purpose='reset_password' AND used_at IS NULL AND expires_at > now()
+     RETURNING organizer_id`).get(sha256(token)) || {};
+  const user = id && await db.prepare(
+    `UPDATE organizer SET password_hash=?, password_salt=?, email_verified_at=COALESCE(email_verified_at, now())
+     WHERE id=? AND is_active RETURNING id, email, display_name`).get(hash, salt, id);
+  if (!user) throw new UserError('error_reset_link', 400);
+  await db.prepare('DELETE FROM auth_session WHERE organizer_id=?').run(user.id);
+  return user;
+}
+
+/** Change the password of a signed-in organizer; their other devices are signed out. */
+async function changePassword(db, session, current, password) {
+  password = checkPassword(password);
+  if (!(await verifyLogin(db, session.email, current))) throw new UserError('error_password_now', 400);
+  const salt = newSalt();
+  await db.prepare('UPDATE organizer SET password_hash=?, password_salt=? WHERE id=?').run(await hashSecret(password, salt), salt, session.organizerId);
+  await db.prepare('DELETE FROM auth_session WHERE organizer_id=? AND token_hash<>?').run(session.organizerId, session.tokenHash);
+  await db.prepare('DELETE FROM organizer_token WHERE organizer_id=?').run(session.organizerId);
 }
 
 /**
@@ -162,6 +204,7 @@ const revokeOfficial = (db, officialId) =>
 async function cleanup(db) {
   await db.prepare('DELETE FROM auth_session WHERE expires_at < now()').run();
   await db.prepare("DELETE FROM login_attempt WHERE attempted_at < now() - interval '1 day'").run();
+  await db.prepare("DELETE FROM organizer_token WHERE expires_at < now() - interval '1 day'").run();
 }
 
 /* ---- login limits --------------------------------------------------- */
@@ -193,7 +236,7 @@ async function countAttempt(db, scope, limits) {
 }
 
 module.exports = {
-  createOrganizer, verifyLogin, syncAdminAccount,
+  createOrganizer, verifyLogin, requestReset, resetPassword, changePassword, syncAdminAccount,
   isPinSet, setChairmanPin, verifyPin, setLocked, isLocked,
   issueSession, findSession, openTournament, revokeSession, revokeOfficial, cleanup,
   countAttempt,

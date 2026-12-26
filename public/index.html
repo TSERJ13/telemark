@@ -19,20 +19,11 @@
 <script src="/session.js" data-roles="organizer"></script>
 </head>
 <body class="site home-page">
-<header class="bar">
-  <a class="wordmark" href="/">telemark <span>judging</span></a>
-  <nav>
-    <a class="btn link wide-only" href="/tournaments.html" data-i18n="pf_calendar"></a>
-    <a class="btn link" id="mine" href="/studio.html#list" data-i18n="st_tournaments" hidden></a>
-    <a class="btn link" id="loginBtn" href="/#login" data-i18n="log_in"></a>
-    <span data-lang-slot></span>
-  </nav>
-</header>
+<header class="bar"></header><script src="/bar.js"></script>
 <div id="home">
   <section class="hero">
-    <h1 data-i18n="pf_title"></h1>
     <div class="stage">
-      <div class="pitch"><p data-i18n="pf_lead"></p>
+      <div class="pitch"><h1 data-i18n="pf_title"></h1><p data-i18n="pf_lead"></p>
         <a class="btn main big" data-create href="#register" data-i18n="st_create"></a></div>
       <div class="demo" id="demo"></div>
     </div>
@@ -47,14 +38,15 @@
     <p id="formHint" style="margin-top:6px"></p>
     <label class="field" id="nameField" style="margin-top:16px"><span data-i18n="your_name"></span>
       <input type="text" id="displayName" autocomplete="name" maxlength="120" /></label>
-    <label class="field"><span data-i18n="email"></span>
+    <label class="field" id="emailField"><span data-i18n="email"></span>
       <input type="email" id="email" required autocomplete="username" /></label>
-    <label class="field"><span data-i18n="password"></span>
+    <label class="field" id="passwordField"><span data-i18n="password"></span>
       <small id="passwordHint" data-i18n="password_rule"></small>
       <input type="password" id="password" required /></label>
     <p class="error" role="alert" id="accountError"></p>
     <button class="btn main big" style="margin-top:20px" id="submitBtn"></button>
-    <button type="button" class="btn link" style="width:100%;margin-top:8px" id="switchBtn"></button>
+    <button type="button" class="btn link" style="width:100%;margin-top:8px" id="forgotBtn" data-i18n="pw_forgot"></button>
+    <button type="button" class="btn link" style="width:100%" id="switchBtn"></button>
     <button type="button" class="btn link" style="width:100%" id="backBtn" data-i18n="st_back"></button>
   </form>
 </main>

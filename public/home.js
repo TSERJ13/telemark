@@ -1,4 +1,4 @@
-/** Home page: what Telemark Judging does, and the organizer's account (#register, #login). */
+/** Home page: what Telemark Judging does, and the organizer's account (#register, #login, #forgot, #reset=…). */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -28,29 +28,45 @@
   }
 
   // ── Account ───────────────────────────────────────────────────────────
-  let registering = true;
+  let mode = null; // register, login, forgot (asks for a letter) or reset (came from the letter)
+  const MODES = {
+    register: { title: 'create_account', hint: 'st_register_hint', other: ['login', 'st_have_account'], url: '/api/auth/register' },
+    login: { title: 'log_in', hint: 'st_login_hint', other: ['register', 'create_account'], url: '/api/auth/login' },
+    forgot: { title: 'pw_forgot_title', hint: 'pw_forgot_hint', button: 'pw_send', other: ['login', 'log_in'], url: '/api/auth/forgot' },
+    reset: { title: 'pw_new_title', hint: 'pw_new_hint', button: 'pw_save', other: ['forgot', 'pw_again'], url: '/api/auth/reset' },
+  };
   function show() {
-    const account = ['#register', '#login'].includes(location.hash);
+    const asked = location.hash.slice(1).split('=')[0];
+    mode = Object.hasOwn(MODES, asked) ? asked : null;
     const signedIn = !!TMSession.token();
-    if (account && signedIn) { location.replace('/studio.html#list'); return; }
-    registering = location.hash !== '#login';
-    $('home').hidden = account;
-    $('accountForm').hidden = document.querySelector('main').hidden = !account;
-    $('mine').hidden = !signedIn;
-    $('loginBtn').hidden = signedIn;
+    if (signedIn && ['register', 'login'].includes(mode)) { location.replace('/studio.html#list'); return; }
+    $('home').hidden = !!mode;
+    $('accountForm').hidden = document.querySelector('main').hidden = !mode;
     document.querySelectorAll('[data-create]').forEach((a) => { a.href = signedIn ? '/studio.html#new' : '#register'; });
-    $('formTitle').textContent = $('submitBtn').textContent = t(registering ? 'create_account' : 'log_in');
-    $('switchBtn').textContent = t(registering ? 'st_have_account' : 'create_account');
-    $('nameField').hidden = !registering;
-    $('password').autocomplete = registering ? 'new-password' : 'current-password';
-    $('password').minLength = registering ? 10 : 0;
-    $('passwordHint').hidden = !registering;
-    $('displayName').required = registering;
-    $('formHint').textContent = t(registering ? 'st_register_hint' : 'st_login_hint');
+    if (!mode) return;
+    const m = MODES[mode];
+    const newPassword = mode === 'register' || mode === 'reset';
+    $('formTitle').textContent = t(m.title);
+    $('formHint').textContent = t(m.hint);
+    $('submitBtn').textContent = t(m.button || m.title);
+    $('submitBtn').hidden = false;
+    $('submitBtn').disabled = false;
+    $('switchBtn').textContent = t(m.other[1]);
+    $('forgotBtn').hidden = mode !== 'login';
+    $('nameField').hidden = mode !== 'register';
+    $('displayName').required = mode === 'register';
+    $('emailField').hidden = mode === 'reset';
+    $('email').required = mode !== 'reset';
+    $('passwordField').hidden = mode === 'forgot';
+    $('password').required = mode !== 'forgot';
+    $('password').autocomplete = newPassword ? 'new-password' : 'current-password';
+    $('password').minLength = newPassword ? 10 : 0;
+    $('passwordHint').hidden = !newPassword;
     $('accountError').textContent = '';
-    if (account) window.scrollTo(0, 0);
+    window.scrollTo(0, 0);
   }
-  $('switchBtn').onclick = () => { location.hash = registering ? 'login' : 'register'; };
+  $('switchBtn').onclick = () => { location.hash = MODES[mode].other[0]; };
+  $('forgotBtn').onclick = () => { location.hash = 'forgot'; };
   $('backBtn').onclick = () => { location.hash = ''; };
   window.addEventListener('hashchange', show);
   window.addEventListener('languageChanged', () => { sections(); show(); });
@@ -60,6 +76,7 @@
   const ERRORS = {
     'Invalid email or password': 'st_bad_login', 'Enter a valid email address': 'st_bad_email',
     'Too many attempts. Try again in 15 minutes.': 'st_too_many', 'Registration is closed': 'st_registration_closed',
+    'Password must be at least 10 characters': 'password_rule',
     'An account with this email already exists': 'st_email_taken',
   };
   $('accountForm').onsubmit = async (e) => {
@@ -67,18 +84,25 @@
     $('submitBtn').disabled = true;
     $('accountError').textContent = '';
     try {
-      const res = await fetch(registering ? '/api/auth/register' : '/api/auth/login', {
+      const res = await fetch(MODES[mode].url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: $('email').value, password: $('password').value, display_name: $('displayName').value }),
+        body: JSON.stringify({ email: $('email').value, password: $('password').value, display_name: $('displayName').value, lang: currentLang, token: location.hash.split('=')[1] }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Login failed');
+      if (mode === 'forgot') {
+        $('formTitle').textContent = t('pw_sent_title');
+        $('formHint').textContent = tf('pw_sent', { email: $('email').value.trim() });
+        $('emailField').hidden = $('submitBtn').hidden = true;
+        return;
+      }
       TMSession.set('organizer', data.token);
       localStorage.setItem('telemark_scrutineer_email', data.email);
-      location.href = registering ? '/studio.html#new' : '/studio.html#list';
+      localStorage.setItem('telemark_name', data.name || '');
+      location.href = mode === 'register' ? '/studio.html#new' : '/studio.html#list';
     } catch (error) {
-      $('accountError').textContent = error instanceof TypeError ? t('st_offline_msg') : ERRORS[error.message] ? t(ERRORS[error.message]) : error.message;
+      $('accountError').textContent = error instanceof TypeError ? t('st_offline_msg') : t(ERRORS[error.message] || error.message);
       $('submitBtn').disabled = false;
     }
   };

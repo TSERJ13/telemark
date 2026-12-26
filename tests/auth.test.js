@@ -22,9 +22,9 @@ test('configured admin can log in; wrong password cannot', () => withServer({ ad
   assert.strictEqual((await login('admin@example.com', 'wrong')).status, 401);
 }));
 
-test('no built-in account and no public password reset', () => withServer({}, async ({ srv, login }) => {
+test('no built-in account; without a link from a letter nobody can set a password', () => withServer({}, async ({ srv, login }) => {
   assert.strictEqual((await login('admin@example.com', admin.password)).status, 401);
-  assert.strictEqual((await srv.call('POST', '/api/auth/reset')).status, 404);
+  assert.strictEqual((await srv.call('POST', '/api/auth/reset', { email: admin.email, password: 'a brand new password' })).status, 400);
 }));
 
 test('repeated failures are throttled', () => withServer({ admin }, async ({ login }) => {

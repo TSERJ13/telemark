@@ -566,7 +566,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.lang = code;
-    btn.textContent = label;
+    btn.textContent = document.querySelector('[data-lang-slot=names]') ? name : label;
     btn.title = name;
     btn.setAttribute('aria-label', name);
     btn.onclick = () => setLanguage(code);
