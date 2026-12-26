@@ -219,6 +219,7 @@ async function drawRound(db, roundId, opts = {}) {
   const entries = await entriesForRound(db, round);
   if (!entries.length) throw new UserError('No entries to draw');
 
+  if (round.draw_mode === 'battle' && !opts.heats) throw new UserError('error_battle_draw', 409);
   const maxPerHeat = opts.maxPerHeat ?? 8;
   const numHeats = round.draw_mode === 'solo_rotation' ? 1 : (opts.numHeats ?? Math.max(1, Math.ceil(entries.length / maxPerHeat)));
   const seed = opts.seed ?? (Date.now() & 0x7fffffff);
@@ -250,7 +251,10 @@ async function drawRound(db, roundId, opts = {}) {
       const rd = dancesRows[dIdx];
       let assign;
 
-      if (round.draw_mode === 'fixed_heats') {
+      if (opts.heats) { // battles: who meets whom is already known
+        const counts = {};
+        assign = new Map([...opts.heats].map(([eid, heatNo]) => [eid, { heatNo, orderIdx: (counts[heatNo] = (counts[heatNo] || 0) + 1) - 1 }]));
+      } else if (round.draw_mode === 'fixed_heats') {
         const temp = distributeFixed(entries, numHeats);
         assign = new Map();
         const counts = {};

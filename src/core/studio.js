@@ -11,6 +11,7 @@ const { UserError } = require('./errors');
 const tournament = require('./tournament');
 const officials = require('./officials');
 const registration = require('./registration');
+const battle = require('./battle');
 
 const MAX_DANCERS = 200;
 const MAX_JUDGES = 15;
@@ -50,7 +51,7 @@ async function addDancers(db, catId, value) {
   if (n + list.length > MAX_DANCERS) throw new UserError(`No more than ${MAX_DANCERS} dancers in a category`);
   const { participants } = await db.prepare('SELECT participants FROM category WHERE id=?').get(catId);
   for (const line of list) {
-    const { name1, name2 } = parseDancer(line);
+    const { name1, name2 } = participants === 'group' ? { name1: tournament.text(line, 120), name2: null } : parseDancer(line);
     if (participants === 'couple' && !name2) throw new UserError('error_need_partner');
     if (participants === 'solo' && name2) throw new UserError('error_solo_only');
     await db.prepare(
@@ -117,6 +118,7 @@ function createTournament(db, organizerId, body) {
     const own = db.forCompetition(created.id);
     await registration.saveSettings(own, body.registration || {});
     if (body.category) await addCategory(own, body.category);
+    if (body.categories?.length) await addCategories(own, body.categories);
     await addJudges(own, body.judges);
     return created;
   });
@@ -144,6 +146,7 @@ async function state(db, comp, { isOnline, panelOf }) {
     c.rounds = rounds.filter((r) => r.category_id === c.id).map((r) => ({ id: r.id, kind: r.kind, label: roundLabel(r.kind), status: r.status }));
     const last = rounds.filter((r) => r.category_id === c.id).at(-1);
     if (!last || last.status === 'closed') continue;
+    if (battle.isBattle(c, last.kind)) c.battles = await battle.battlesOf(db, last.id);
     // who has confirmed which dance of the round being judged
     const dances = await db.prepare('SELECT id, dance_code FROM round_dance WHERE round_id=? ORDER BY dance_order').all(last.id);
     const done = await db.prepare(

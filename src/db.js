@@ -217,7 +217,7 @@ function roundLabel(kind) {
   const MAP = {
     final: 'Final', semifinal: '1/2 Final', quarterfinal: '1/4 Final',
     r8: '1/8 Final', r16: '1/16 Final', r32: '1/32 Final',
-    r64: '1/64 Final', r128: '1/128 Final', redance: 'Redance', grading: 'Grading',
+    r64: '1/64 Final', r128: '1/128 Final', redance: 'Redance', grading: 'Grading', qualification: 'Selection',
   };
   return MAP[kind] || kind;
 }

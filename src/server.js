@@ -22,6 +22,7 @@ const printouts  = require('./core/printouts');
 const { exportCompetition } = require('./core/backup');
 const studio = require('./core/studio');
 const registration = require('./core/registration');
+const battle = require('./core/battle');
 const { UserError } = require('./core/errors');
 const { createSupabase } = require('./sync/supabaseClient');
 const { pushResults }    = require('./sync/push');
@@ -317,17 +318,19 @@ async function createServer(rootDb, opts = {}) {
    * Create and draw the next round of a category. Creating a round replaces one
    * with the same number, so refuse once judges have started marking that one.
    */
-  function startRound(db, categoryId, { ordinal, judgesLimit, ...round }) {
+  function startRound(db, categoryId, { ordinal, judgesLimit, heats, battles, ...round }) {
     return db.lockTx(`rounds:${categoryId}`, async () => {
       const marked = await db.prepare(
         `SELECT 1 FROM round r JOIN round_dance rd ON rd.round_id=r.id JOIN mark m ON m.round_dance_id=rd.id
          WHERE r.category_id=? AND r.ordinal>=? LIMIT 1`
       ).get(categoryId, ordinal);
       if (marked) throw new UserError('The next round already has marks.', 409);
+      const { judging_system } = await db.prepare('SELECT judging_system FROM category WHERE id=?').get(categoryId);
+      if (battle.isBattle({ judging_system }, round.kind) && !heats) throw new UserError('error_battle_draw', 409);
       await db.prepare('DELETE FROM round WHERE category_id=? AND ordinal>?').run(categoryId, ordinal);
       const created = await createRound(db, categoryId, { ordinal, ...round });
       if (judgesLimit) await db.prepare('UPDATE round SET active_judges_limit=? WHERE id=?').run(judgesLimit, created.id);
-      const draw = await drawRound(db, created.id);
+      const draw = await drawRound(db, created.id, heats ? { heats, numHeats: battles || Math.max(...heats.values()) } : {});
       await db.prepare("UPDATE category SET status='running' WHERE id=?").run(categoryId);
       broadcast(db, 'round:created', { categoryId, roundId: created.id, kind: round.kind });
       return { id: created.id, numHeats: draw.numHeats };
@@ -1550,6 +1553,8 @@ async function createServer(rootDb, opts = {}) {
     if (!tournament.JUDGING_SYSTEMS.includes(req.body.system)) throw new UserError('Unknown judging system');
     const started = await db.prepare('SELECT 1 FROM round WHERE category_id=? LIMIT 1').get(+req.params.catId);
     if (started) throw new UserError('This category has already started', 409);
+    const cat = await db.prepare('SELECT name, dances FROM category WHERE id=?').get(+req.params.catId);
+    if (req.body.system === 'battle' && tournament.dancesOf(cat).length > 1) throw new UserError('error_battle_one_dance');
     await db.prepare('UPDATE category SET judging_system=? WHERE id=?').run(req.body.system, +req.params.catId);
     res.json({ ok: true });
   }));
@@ -1570,13 +1575,16 @@ async function createServer(rootDb, opts = {}) {
 
     const dances = tournament.dancesOf(cat);
     const finalsCount = cat.finals_count || 6;
-    const { kind, recallCount } = cat.judging_system === 'grading' ? { kind: 'grading', recallCount: null }
+    const versus = cat.judging_system === 'battle' ? await battle.firstRound(db, catId) : {};
+    const { kind, recallCount } = cat.judging_system === 'battle' ? versus
+      : cat.judging_system === 'grading' ? { kind: 'grading', recallCount: null }
       : cat.first_round_kind
         ? { kind: cat.first_round_kind, recallCount: recallFor(cat.first_round_kind, finalsCount) }
         : firstRoundKind(n, finalsCount);
     const round = await startRound(db, catId, {
       ordinal: 1, kind, dances, recallCount,
-      drawMode: kind === 'final' || kind === 'grading' ? 'fixed_heats' : 'random_all_same',
+      drawMode: versus.heats ? 'battle' : kind === 'final' || kind === 'grading' ? 'fixed_heats' : 'random_all_same',
+      heats: versus.heats,
       starCouplesEnabled: !!starCouplesEnabled,
       judgesLimit: tournament.integer(judgesLimit, { min: 1, max: 99, name: 'Number of judges', fallback: null }),
     });
@@ -1661,13 +1669,15 @@ async function createServer(rootDb, opts = {}) {
   app.get('/api/scrutineer/round/:rid/results', viewer, wrap(async (req, res, db) => {
     const round = await db.prepare('SELECT * FROM round WHERE id=?').get(+req.params.rid);
     if (!round) return res.status(404).json({ error: 'Round not found' });
+    const { judging_system } = await db.prepare('SELECT judging_system FROM category WHERE id=?').get(round.category_id);
+    const battles = battle.isBattle({ judging_system }, round.kind) ? await battle.battlesOf(db, round.id) : undefined;
     if (round.kind === 'final') {
       const rows = await db.prepare(
         `SELECT p.place, p.tie, e.start_number AS number, e.name1, e.name2, e.disqualified
          FROM category_placing p JOIN entry e ON e.id=p.entry_id
          WHERE p.category_id=? ORDER BY p.place, e.start_number`
       ).all(round.category_id);
-      return res.json({ kind: 'final', label: 'Final', rows });
+      return res.json({ kind: 'final', label: 'Final', rows, battles });
     }
     if (round.kind === 'grading') {
       const rows = await db.prepare(
@@ -1684,7 +1694,7 @@ async function createServer(rootDb, opts = {}) {
        FROM recall_result rr JOIN entry e ON e.id=rr.entry_id
        WHERE rr.round_id=? ORDER BY rr.recalled DESC, rr.crosses DESC, e.start_number`
     ).all(round.id);
-    res.json({ kind: 'recall', label: roundLabel(round.kind), rows });
+    res.json({ kind: 'recall', label: roundLabel(round.kind), rows, battles });
   }));
 
   app.post('/api/scrutineer/round/:rid/recall', staff, wrap(async (req, res, db) => {
@@ -1720,6 +1730,14 @@ async function createServer(rootDb, opts = {}) {
     const prev = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
     if (prev.status !== 'closed') throw new UserError('Round must be closed before creating the next one.');
     if (['final', 'grading'].includes(prev.kind)) throw new UserError('This was the last round.');
+    const own = await db.prepare('SELECT judging_system FROM category WHERE id=?').get(prev.category_id);
+    if (own.judging_system === 'battle') {
+      const next = await battle.nextRound(db, prev);
+      const round = await startRound(db, prev.category_id, {
+        ordinal: prev.ordinal + 1, ...next, dances: await dancesOfRound(db, prev.id), drawMode: 'battle', judgesLimit: prev.active_judges_limit,
+      });
+      return { roundId: round.id, kind: roundLabel(next.kind), recalledCount: next.heats.size, numHeats: round.numHeats };
+    }
 
     const next = { category_id: prev.category_id, ordinal: prev.ordinal + 1, star_couples_enabled: prev.star_couples_enabled };
     const couples = (await entriesForRound(db, next)).length;

@@ -13,10 +13,12 @@
  *   5.5  number of marks for next round is configurable (recall_count)
  *
  * FINAL round       : judge gives each couple a unique place 1..N.
+ * BATTLES           : judge gives one cross in every pair, to the winner.
  * INTERMEDIATE round: judge gives crosses to exactly `recall_count` couples.
  */
 
 const { audit } = require('../db');
+const { isBattle } = require('./battle');
 
 /* ---- read: the marking view for one judge on one dance ------------ */
 async function getMarkingView(db, roundDanceId, officialId) {
@@ -46,6 +48,7 @@ async function getMarkingView(db, roundDanceId, officialId) {
     )
     .all(officialId, roundDanceId);
 
+  const battle = isBattle({ judging_system: judgingSystem }, rd.kind);
   const heats = {};
   let confirmed = false;
   for (const c of couples) {
@@ -66,10 +69,13 @@ async function getMarkingView(db, roundDanceId, officialId) {
   });
   }
 
-  const isFinal = String(rd.kind).toLowerCase() === 'final';
-  const isGrading = String(rd.kind).toLowerCase() === 'grading' || judgingSystem === 'grading';
   const numCouples = couples.length;
-  const target = isFinal ? numCouples : rd.recall_count;
+  const pairs = Object.values(heats).filter((h) => h.length > 1).length;
+  // someone without an opponent goes on without being judged
+  if (battle) for (const [n, h] of Object.entries(heats)) if (h.length < 2) delete heats[n];
+  const isFinal = String(rd.kind).toLowerCase() === 'final' && !battle;
+  const isGrading = String(rd.kind).toLowerCase() === 'grading' || judgingSystem === 'grading';
+  const target = battle ? pairs : isFinal ? numCouples : rd.recall_count;
 
   const cs = await db
     .prepare('SELECT value, signed_at FROM checksum WHERE round_dance_id=? AND official_id=?')
@@ -80,6 +86,7 @@ async function getMarkingView(db, roundDanceId, officialId) {
     dance: rd.dance_code,
     kind: rd.kind,
     isFinal,
+    battle,
     isGrading,
     gradingScaleMax: 3,
     target,               // final: place 1..N ; intermediate: crosses to give
@@ -141,6 +148,12 @@ function setCross(db, roundDanceId, officialId, entryId, value) {
   return changeMarks(db, roundDanceId, officialId, async () => {
     if (value) {
       const view = await getMarkingView(db, roundDanceId, officialId);
+      if (view.battle) { // one winner in a pair
+        const pair = Object.values(view.heats).find((h) => h.some((c) => c.entry_id === entryId));
+        if (!pair) return { ok: false, reason: 'not-judged' };
+        for (const c of pair) if (c.cross && c.entry_id !== entryId) await upsertMark(db, roundDanceId, officialId, c.entry_id, { cross_mark: 0 });
+        return upsertMark(db, roundDanceId, officialId, entryId, { cross_mark: 1 });
+      }
       const crossed = Object.values(view.heats).flat().filter((c) => c.cross);
       if (!crossed.some((c) => c.entry_id === entryId) && crossed.length >= view.target) {
         return { ok: false, reason: 'limit', target: view.target };

@@ -474,6 +474,7 @@
   </style>
   <script src="/ui.js"></script>
   <script src="/i18n.js"></script>
+  <script src="/programme.js"></script>
   <script src="/studio-i18n.js"></script>
 <script src="/session.js" data-roles="organizer chairman" data-public></script>
 </head>
@@ -666,7 +667,7 @@
             <a href="/print/results/${r.id}${printQuery}" target="_blank" style="font-size:13px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--success-bg);color:var(--success);border:1px solid rgba(18, 36, 92, .35);font-weight:600;display:inline-flex;align-items:center;gap:4px">
               ${t('rs_protocol')}
             </a>
-            ${!isFinal && r.kind !== 'grading' ? `<a href="/print/dropped/${r.id}${printQuery}" target="_blank" style="font-size:13px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">${t('rs_dropped')}</a>` : ''}
+            ${!isFinal && r.kind !== 'grading' && cat.judging_system !== 'battle' ? `<a href="/print/dropped/${r.id}${printQuery}" target="_blank" style="font-size:13px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">${t('rs_dropped')}</a>` : ''}
             ${isPublic ? '' : `<a href="/print/draw/${r.id}" target="_blank" style="font-size:13px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">Draw &amp; Heats</a>`}
             ${isPublic ? '' : `<a href="/print/checksum/${r.id}" target="_blank" style="font-size:13px;padding:4px 10px;border-radius:6px;text-decoration:none;background:var(--surface-active);color:var(--muted);border:1px solid var(--border);font-weight:600;display:inline-flex;align-items:center">Checksum Sheet</a>`}
           </div>` : ''}
@@ -689,7 +690,15 @@
             const tableContainer = document.createElement('div');
             tableContainer.className = 'results-table-container';
 
-            if (String(res.kind).toLowerCase() === 'grading') {
+            const battles = (res.battles || []).flatMap(({ heat, sides }) => [
+              `<tr><td colspan="3" style="color:var(--muted);padding-bottom:0;border:0">${r.kind === 'final' ? t(heat === 1 ? 'st_r_final' : 'st_third_place') : tf('st_battle_n', { n: heat })}</td></tr>`,
+              ...sides.map((s) => `<tr><td class="td-number"><span class="bib-paper">${s.number}</span></td>
+                <td class="td-couple" style="${s.won ? '' : 'opacity:.75;font-weight:400'}">${escapeHtml(name(s))}${s.won ? ' ✓' : ''}</td><td class="td-crosses">${sides.length > 1 ? s.votes : ''}</td></tr>`)]).join('');
+            const battleTable = battles && `<table><tbody>${battles}</tbody></table>`;
+
+            if (battles && r.kind !== 'final') {
+              tableContainer.innerHTML = battleTable;
+            } else if (String(res.kind).toLowerCase() === 'grading') {
               tableContainer.innerHTML = `
                 <table>
                   <thead>
@@ -715,7 +724,7 @@
             } else if (String(res.kind).toLowerCase() === 'final') {
               // Compute tie range labels: group tied rows and show "13-15" format
               const rowsWithLabel = computePlaceLabels(res.rows);
-              tableContainer.innerHTML = `
+              tableContainer.innerHTML = `${battleTable || ''}
                 <table>
                   <thead>
                     <tr>

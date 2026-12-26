@@ -145,10 +145,30 @@ dialog .judge-code { display: block; width: 100%; padding: 22px 8px; font-size: 
 .chip.age input:checked + span small { color: #fff; }
 
 /* Categories as in a printed programme: a section title, then numbered lines */
-h2.part { margin-top: 36px; font-size: 20px; }
-.cat { border-top: 1px solid var(--line); padding: 14px 0 4px; margin-top: 12px; }
-.cat b { font-size: 18px; overflow-wrap: anywhere; }
-.cat + .cat { margin-top: 4px; }
+h2.part { margin-top: 28px; font-size: 20px; }
+.cat { border-top: 1px solid var(--line); padding: 8px 0; margin-top: 8px; }
+.cat b { font-size: 17px; overflow-wrap: anywhere; }
+.cat + .cat { margin-top: 0; }
+/* Questions that make the categories */
+.questions section + section { margin-top: 32px; }
+.questions.one section { margin-top: 20px; }
+.questions h2:focus { outline: 0; }
+.questions h3.small { font-size: 17px; }
+.questions .pick { margin-top: 12px; }
+.questions .tiles + .field { margin-top: 16px; }
+.pair.ages { margin-top: 12px; max-width: 340px; grid-template-columns: 1fr 1fr; }
+.bar-steps { display: flex; gap: 6px; margin-top: 8px; }
+.bar-steps i { flex: 1; height: 4px; background: var(--line); }
+.bar-steps i.on { background: #fff; }
+/* Battles: a pair in a line */
+.battles li { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 10px 0; }
+.battles small { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
+.battles .entry { gap: 10px; font-size: 16px; min-width: 0; }
+.battles .entry > :nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.battles .entry b { margin-left: auto; font-size: 20px; }
+.battles .num { min-width: 48px; font-size: 24px; }
+.battles .won { color: var(--ok); font-weight: 600; }
+@media (max-width: 560px) { .battles li { grid-template-columns: 1fr; } }
 /* The ready-made programme */
 .pick { margin-top: 24px; }
 .pick label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
@@ -187,7 +207,8 @@ h3.small { font-size: 20px; margin-top: 24px; }
 .fields .field > span { font-size: 14px; overflow-wrap: anywhere; }
 .fields small.inline { margin-left: 0; }
 .fields .field input { margin-top: 4px; min-height: 44px; padding: 8px 12px; }
-.fields .field:has([name=note]) { grid-column: 1 / -1; }
+.fields .wide { grid-column: span 2; }
+.fields .all, .fields .field:has([name=note]) { grid-column: 1 / -1; }
 .fields:has([name=first2]) .field:has([name^=birth_year], [name^=licence]):last-child { grid-column: span 2; }
 #categories { margin-top: 24px; }
 .entry-form .switch { margin-top: 20px; font-size: 14px; line-height: 1.4; color: var(--muted); }
@@ -196,6 +217,7 @@ h3.small { font-size: 20px; margin-top: 24px; }
 .sheet { margin-top: 8px; border-bottom: 1px solid var(--line); }
 .sheet .line { display: flex; align-items: center; min-height: 44px; padding: 4px 8px; border-top: 1px solid var(--line); cursor: pointer; }
 .sheet .line.top { min-height: 28px; border: 0; cursor: default; font-size: 14px; font-weight: 600; color: var(--muted); }
+.sheet .top.bare { display: none; }
 .sheet input, .sheet .top > :first-child { width: 22px; height: 22px; margin: 0 12px 0 0; flex: none; }
 .sheet .what { flex: 1; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
 .sheet small { display: block; font-size: 13px; color: var(--muted); }
@@ -222,7 +244,7 @@ h3.small { font-size: 20px; margin-top: 24px; }
 .entry-form :is(input, .line) { scroll-margin-bottom: 110px; }
 @media (max-width: 560px) {
   .fields { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .fields .field:last-child { grid-column: auto !important; }
+  .fields .field:last-child:not(.all) { grid-column: auto !important; }
   .sheet .line { padding: 4px; }
   .sheet input, .sheet .top > :first-child { margin-right: 8px; }
   .sheet i, .sheet .d { flex-basis: 4vw; font-size: 13px; }

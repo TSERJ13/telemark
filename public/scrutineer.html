@@ -369,6 +369,7 @@
 </style>
   <script src="/ui.js"></script>
   <script src="/i18n.js"></script>
+<script src="/programme.js"></script>
 <script src="/studio-i18n.js"></script>
 <script src="/pro-i18n.js"></script>
 <script src="/session.js" data-roles="organizer chairman"></script>
@@ -775,6 +776,7 @@ async function renderCat(c){
               <option value="js3.0" style="background:#3c64c0;color:#fff" ${fresh.judging_system === 'js3.0' ? 'selected' : ''}>Absolute WDSF JS 3.0 (Points)</option>
               <option value="grading" style="background:#3c64c0;color:#fff" ${fresh.judging_system === 'grading' ? 'selected' : ''}>Grading / Festival (Grades)</option>
               <option value="criteria" style="background:#3c64c0;color:#fff" ${fresh.judging_system === 'criteria' ? 'selected' : ''}>Criteria (Artistic)</option>
+              <option value="battle" style="background:#3c64c0;color:#fff" ${fresh.judging_system === 'battle' ? 'selected' : ''}>Battle (one against one)</option>
             </select>
           </div>
         </div>
@@ -1094,8 +1096,6 @@ async function showResults(container,r){
 }
 
 function name(x){return x.name2?x.name1+' & '+x.name2:x.name1;}
-function danceName(code){return ({W:'Waltz',T:'Tango',VW:'Viennese Waltz',F:'Foxtrot',Q:'Quickstep',
-  SB:'Samba',CC:'Cha Cha',RU:'Rumba',PD:'Paso Doble',JI:'Jive'}[code])||code;}
 
 // ------------------------------------------------------------
 

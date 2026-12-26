@@ -37,6 +37,13 @@ main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 20px 20
 .pdot.on { background: #ffc94d; border-color: #8d5a00; }
 .studio .tile-dots { display: none; }
 
+/* Battle: two numbers face to face */
+.versus { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 640px; }
+.side { min-height: 132px; border: 0; font-size: 80px; }
+.side.on { background: var(--rose); color: #fff; }
+.side:active { transform: scale(.98); }
+.side:disabled { cursor: default; }
+
 /* Places and grades */
 .row { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
 .bib { flex: none; width: 92px; padding: 10px 6px; font-size: 48px; }

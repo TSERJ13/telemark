@@ -14,6 +14,7 @@ const Setup = (() => {
     ['js3.0', 'WDSF JS 3.0 (Points)'],
     ['grading', 'Grading / Festival'],
     ['criteria', 'Criteria (Artistic)'],
+    ['battle', 'Battle (one against one)'],
   ];
   const DIALOG_CSS = 'background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:24px;width:min(520px,92vw);max-height:90vh;overflow-y:auto';
   const INPUT_CSS = 'width:100%;box-sizing:border-box;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);padding:10px 12px;border-radius:10px;font:inherit;font-size:14px';
@@ -61,12 +62,12 @@ const Setup = (() => {
   function fieldHtml(f) {
     const label = `<label for="f-${f.name}" style="${LABEL_CSS}">${escapeHtml(f.label)}</label>`;
     if (f.type === 'dances') {
-      return `<span style="${LABEL_CSS}">${escapeHtml(f.label)}</span>` + DANCE_GROUPS.map(([group, codes]) => `
+      return `<span style="${LABEL_CSS}">${escapeHtml(f.label)}</span>` + [...DANCE_GROUPS, ['st_dances_other', [...Programme.STYLES, ...f.value.filter((c) => c.startsWith('~'))]]].map(([group, codes]) => `
         <fieldset style="border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 8px">
           <legend style="font-size:11px;color:var(--muted)">${t(group)}</legend>
           <div style="display:flex;flex-wrap:wrap;gap:6px 14px">
           ${codes.map((c) => `<label style="font-size:13px;display:inline-flex;gap:6px;align-items:center;cursor:pointer">
-            <input type="checkbox" name="${f.name}" value="${c}" ${f.value.includes(c) ? 'checked' : ''} /> ${danceName(c)}</label>`).join('')}
+            <input type="checkbox" name="${f.name}" value="${c}" ${f.value.includes(c) ? 'checked' : ''} /> ${escapeHtml(danceName(c))}</label>`).join('')}
           </div>
         </fieldset>`).join('');
     }

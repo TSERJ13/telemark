@@ -41,7 +41,7 @@ function cleanFields(input) {
 /** Fields of the form as dancers see it: an age limit always needs the birth year. */
 const askedFields = (comp, categories) => ({
   ...comp.registration_fields,
-  ...(categories.some(hasAgeLimit) ? { birth_year: 'required' } : {}),
+  ...(categories.some((c) => hasAgeLimit(c) && c.participants !== 'group') ? { birth_year: 'required' } : {}),
 });
 
 const isOpen = (comp) => comp.registration_open
@@ -175,8 +175,11 @@ function submit(rootDb, slug, body) {
       const year = yearOf(comp.event_date);
 
       const input = Array.isArray(body.people) ? body.people : [];
-      if (input.length < 1 || input.length > 2) throw new UserError('error_rg_name');
-      const people = input.map((p) => readPerson(p, fields, year));
+      if (body.kind !== 'group' && (input.length < 1 || input.length > 2)) throw new UserError('error_rg_name');
+      const group = body.kind === 'group';
+      const team = group ? { name: line(body.team, 100), members: line(body.members, 500) } : null;
+      if (group && !team.name) throw new UserError('error_rg_team');
+      const people = group ? [] : input.map((p) => readPerson(p, fields, year));
       const answers = {};
       for (const [key, spec] of Object.entries(FIELDS)) {
         if (spec.person || !fields[key]) continue;
@@ -189,13 +192,14 @@ function submit(rootDb, slug, body) {
       const chosen = [...new Set((Array.isArray(body.categoryIds) ? body.categoryIds : []).map(Number))]
         .map((cid) => categories.find((c) => c.id === cid));
       if (!chosen.length || chosen.includes(undefined)) throw new UserError('error_rg_category');
-      const type = people.length === 2 ? 'couple' : 'solo';
-      const ages = people.every((p) => p.birth_year) ? people.map((p) => year - p.birth_year) : null;
-      const [name1, name2 = null] = people.map((p) => `${p.first} ${p.last}`);
+      const type = group ? 'group' : people.length === 2 ? 'couple' : 'solo';
+      const ages = !group && people.every((p) => p.birth_year) ? people.map((p) => year - p.birth_year) : null;
+      const [name1, name2 = null] = group ? [team.name] : people.map((p) => `${p.first} ${p.last}`);
       for (const c of chosen) {
         if (c.started) throw new UserError('error_rg_started', 409);
-        if (c.participants && c.participants !== type) throw new UserError('error_rg_type');
-        if (hasAgeLimit(c) && (!ages || !fits(c, ages))) throw new UserError('error_rg_age');
+        if (c.participants ? c.participants !== type : group) throw new UserError('error_rg_type');
+        // a group knows its own ages
+        if (!group && hasAgeLimit(c) && (!ages || !fits(c, ages))) throw new UserError('error_rg_age');
         const { n, twice } = await db.prepare(
           `SELECT COUNT(*) n, COUNT(*) FILTER (WHERE lower(e.name1)=lower(?) AND lower(COALESCE(e.name2,''))=lower(?)
              AND COALESCE(e.studio_name,'')=?) twice
@@ -213,7 +217,7 @@ function submit(rootDb, slug, body) {
           `INSERT INTO registration (competition_id, category_id, entry_id, name1, name2, studio_name, contact_phone,
              contact_email, note, details, status, consent_at)
            VALUES (?,?,?,?,?,?,?,?,?,?::jsonb,'approved',now())`
-        ).run(id, c.id, entry.id, name1, name2, studio, phone, email, note, JSON.stringify({ people, ...rest }));
+        ).run(id, c.id, entry.id, name1, name2, studio, phone, email, note, JSON.stringify({ people, ...(group ? { members: team.members } : {}), ...rest }));
       }
       return { competitionId: id, categories: chosen.map((c) => c.name) };
     });

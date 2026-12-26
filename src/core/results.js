@@ -12,6 +12,7 @@
 const skating = require('./skating');
 const { audit } = require('../db');
 const { UserError } = require('./errors');
+const battle = require('./battle');
 
 /* judges (officials) that participate, ordered by letter for stable columns */
 async function judgesOf(db, competitionId) {
@@ -77,7 +78,8 @@ async function loadMarks(db, roundId) {
 
 /* ---- INTERMEDIATE: recall by total crosses ------------------------ */
 async function computeRecall(db, roundId) {
-  const { round, judges } = await roundContext(db, roundId);
+  const { round, cat, judges } = await roundContext(db, roundId);
+  if (battle.isBattle(cat, round.kind)) return battle.compute(db, round, judges, await loadMarks(db, roundId));
   if (!round.recall_count) throw new UserError('This round has no recall: compute it as a final');
   const entries = await entriesInRound(db, roundId);
   const counted = new Set(judges.map((j) => j.id));
@@ -116,6 +118,7 @@ async function computeRecall(db, roundId) {
 /* ---- FINAL: rules 1-8, write placing + final_place --------------- */
 async function computeFinal(db, roundId) {
   const { round, cat, dances, judges } = await roundContext(db, roundId);
+  if (battle.isBattle(cat, round.kind)) return battle.compute(db, round, judges, await loadMarks(db, roundId));
   const entries = await entriesInRound(db, roundId);
 
   if (cat.judging_system === 'grading' || round.kind === 'grading') {

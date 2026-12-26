@@ -6,11 +6,10 @@ const crypto = require('node:crypto');
 const { audit, ROUND_LADDER } = require('../db');
 const { UserError } = require('./errors');
 
-const PARTICIPANTS = ['solo', 'couple'];
-const JUDGING_SYSTEMS = ['skating', 'js3.0', 'grading', 'criteria'];
+const PARTICIPANTS = ['solo', 'couple', 'group'];
+const JUDGING_SYSTEMS = ['skating', 'js3.0', 'grading', 'criteria', 'battle'];
 const programme = require('../../public/programme');
 
-const DANCES = ['W', 'T', 'VW', 'F', 'Q', 'SB', 'CC', 'RU', 'PD', 'JI'];
 // dancesport.ge uses some other codes for the same dances
 const DANCE_ALIAS = { SW: 'W', SF: 'F', S: 'SB', CH: 'CC', R: 'RU', J: 'JI' };
 
@@ -40,9 +39,9 @@ function dateOrNull(v) {
 /** "SW,Q,CH" (or an array) -> ['W','Q','CC'], without unknown codes or repeats. */
 function parseDances(value) {
   const codes = (Array.isArray(value) ? value : String(value ?? '').split(','))
-    .map((c) => String(c).trim().toUpperCase())
-    .map((c) => DANCE_ALIAS[c] || c);
-  return [...new Set(codes)].filter((c) => DANCES.includes(c));
+    .map((c) => String(c).trim())
+    .map((c) => (c.startsWith('~') ? c : DANCE_ALIAS[c.toUpperCase()] || c.toUpperCase()));
+  return [...new Set(codes.map(programme.danceCode))].filter(Boolean);
 }
 
 /** Older imports have no dance list; read the codes from the category name. */
@@ -93,6 +92,7 @@ function categoryFields(b) {
   if (!dances.length) throw new UserError('Choose at least one dance');
   const system = b.judging_system || 'skating';
   if (!JUDGING_SYSTEMS.includes(system)) throw new UserError('Unknown judging system');
+  if (system === 'battle' && dances.length > 1) throw new UserError('error_battle_one_dance');
   const f = {
     name,
     dances: dances.join(','),

@@ -12,6 +12,7 @@
 const QRCode = require('qrcode');
 const skating = require('./skating');
 const { loadMarks } = require('./results');
+const battle = require('./battle');
 const tournament = require('./tournament');
 const plan = require('../../public/programme');
 const { getActiveCompetition, roundLabel } = require('../db');
@@ -21,11 +22,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 /** Both partners shown — boy & girl names */
 const coupleName = (e) => e.name2 ? `${e.name1} & ${e.name2}` : e.name1;
 
-const DANCE = {
-  W:'Waltz', T:'Tango', VW:'Viennese Waltz', F:'Foxtrot', Q:'Quickstep',
-  SB:'Samba', CC:'Cha Cha', RU:'Rumba', PD:'Paso Doble', JI:'Jive',
-};
-const dname = (c) => DANCE[c] || c;
+const dname = (c) => plan.danceName(c);
 
 const dateTime = (d) => new Date(d).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
@@ -152,7 +149,7 @@ async function programme(db, lang) {
   const counts = list.some((r) => Number(r.entries));
   const fees = list.some((r) => Number(r.entry_fee));
   const dayName = (d) => String(d || '').split('-').reverse().slice(0, 2).join('.');
-  const sectionName = (id) => (id === 'proam' ? w.proam : id.split('_').map((x) => w[x]).join(': '));
+  const sectionName = (id) => (id === 'proam' ? w.proam : id.startsWith('dance_') ? dname(id.slice(6)) : id.split('_').map((x) => w[x]).join(': '));
   const width = 4 + days.length + fees + counts;
   const body = `<style>.plan td{padding:4px 7px;border:1px solid #bbb;background:#fff !important}.plan tr.part td{background:#c9d8f7 !important;font-weight:700}
     .plan th{text-transform:none;letter-spacing:0;border:1px solid #1a1a1a}.plan tr{page-break-inside:avoid}.plan .part{page-break-after:avoid}
@@ -215,7 +212,7 @@ async function roundDraw(db, roundId) {
     ).all(rd.id);
     const heats = {};
     rows.forEach(r => (heats[r.heat_number]||=[]).push(r));
-    body += `<h3>${dname(rd.dance_code)}</h3>
+    body += `<h3>${esc(dname(rd.dance_code))}</h3>
     <table><thead><tr><th class="n">Heat</th><th class="n">No.</th><th>Partner 1</th><th>Partner 2</th><th>Studio</th></tr></thead><tbody>`;
     for (const [h, entries] of Object.entries(heats)) {
       entries.forEach((e, i) => {
@@ -253,7 +250,7 @@ async function roundDrawByCouple(db, roundId) {
     heatMap[e.id] = {};
     for (const r of await heatStmt.all(roundId, e.id)) heatMap[e.id][r.dance_code] = r.heat_number;
   }
-  const danceHeaders = dances.map(d=>`<th class="n">${esc(d.dance_code)}</th>`).join('');
+  const danceHeaders = dances.map(d=>`<th class="n">${esc(plan.shortDances([d.dance_code]))}</th>`).join('');
   const rowsHtml = entries.map(e => {
     const cells = dances.map(d => {
       const h = heatMap[e.id][d.dance_code];
@@ -283,7 +280,7 @@ async function judgingSheet(db, roundId, officialId) {
      WHERE rd.round_id=? ORDER BY e.start_number`
   ).all(roundId);
   const isFinal = round.kind === 'final';
-  const cols = dances.map(d=>`<th class="n">${esc(d.dance_code)}</th>`).join('');
+  const cols = dances.map(d=>`<th class="n">${esc(plan.shortDances([d.dance_code]))}</th>`).join('');
   const note = isFinal ? 'Place (1…N) in each dance' : 'X = recall, − = no';
   const body = `
 <h2>${esc(cat.name)} · Round ${round.ordinal} · ${roundLabel(round.kind)}
@@ -324,7 +321,7 @@ async function checksumReport(db, roundId, copies = 3) {
     `SELECT cs.* FROM checksum cs JOIN round_dance rd ON rd.id=cs.round_dance_id WHERE rd.round_id=?`
   ).all(roundId)).map(r => [`${r.round_dance_id}:${r.official_id}`, r]));
   const csOf = { get: (dance, official) => checksums.get(`${dance}:${official}`) };
-  const header = `<tr><th>Judge</th>${dances.map(d=>`<th class="n">${esc(d.dance_code)}</th>`).join('')}<th>Signed</th></tr>`;
+  const header = `<tr><th>Judge</th>${dances.map(d=>`<th class="n">${esc(plan.shortDances([d.dance_code]))}</th>`).join('')}<th>Signed</th></tr>`;
   const rows = judges.map(j => {
     const cells = dances.map(d => {
       const cs = csOf.get(d.id, j.id);
@@ -352,6 +349,7 @@ async function resultsSkating(db, roundId) {
   const c = await comp(db);
   const round  = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
   const cat    = await db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
+  if (battle.isBattle(cat, round.kind)) return battleResults(db, c, cat, round);
   const dances = await db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
   let judges = await db.prepare(
     `SELECT o.id, o.judge_letter, o.full_name FROM category_judge cj
@@ -399,7 +397,7 @@ async function resultsSkating(db, roundId) {
           ${i===0?`<td class="n"${rs}><b>${f.place}${f.tie?'=':''}</b></td>`:''}
           ${i===0?`<td class="n"${rs}>${e.start_number}</td>`:''}
           ${i===0?`<td${rs}>${esc(e.name1)}<br><small>${esc(e.name2||'')}</small></td>`:''}
-          <td class="n">${esc(d.dance_code)}</td>
+          <td class="n">${esc(plan.shortDances([d.dance_code]))}</td>
           <td class="n">${det.tq.toFixed(2)}</td><td class="n">${det.mm.toFixed(2)}</td>
           <td class="n">${det.ps.toFixed(2)}</td><td class="n">${det.cp.toFixed(2)}</td>
           <td class="n">${det.total.toFixed(2)}</td>
@@ -443,7 +441,7 @@ async function resultsSkating(db, roundId) {
     });
   });
 
-  const danceCols = dances.map(d=>`<th class="n">${esc(d.dance_code)}</th>`).join('');
+  const danceCols = dances.map(d=>`<th class="n">${esc(plan.shortDances([d.dance_code]))}</th>`).join('');
   const rows = final.map(f => {
     const e = numById.get(f.id);
     const cells = dances.map(d=>`<td class="n">${placeInDance[d.dance_code][f.id]??''}</td>`).join('');
@@ -525,6 +523,7 @@ async function resultsQualification(db, roundId) {
   const c = await comp(db);
   const round  = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
   const cat    = await db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
+  if (battle.isBattle(cat, round.kind)) return battleResults(db, c, cat, round);
   const dances = await db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId);
   let judges = await db.prepare(
     `SELECT o.id, o.judge_letter, o.full_name FROM category_judge cj
@@ -583,7 +582,7 @@ async function resultsQualification(db, roundId) {
   let th1 = `<tr><th rowspan="2" class="n">Rk</th><th rowspan="2" class="n">No.</th><th rowspan="2">Partner 1</th><th rowspan="2">Partner 2</th>`;
   let th2 = `<tr>`;
   for (const rd of dances) {
-    th1 += `<th colspan="${judges.length+1}" class="c" style="background:#333">${esc(rd.dance_code)}</th>`;
+    th1 += `<th colspan="${judges.length+1}" class="c" style="background:#333">${esc(plan.shortDances([rd.dance_code]))}</th>`;
     for (const j of judges) th2 += `<th class="n" style="font-size:9px">${esc(j.judge_letter||'?')}</th>`;
     th2 += `<th class="n" style="font-weight:700;background:#555;color:#fff">Σ</th>`;
   }
@@ -667,11 +666,24 @@ async function missingList(db) {
   return page('Missing / Excused', c, body);
 }
 
+/* ─── battles of a round ──────────────────────────────────────────────── */
+async function battleResults(db, c, cat, round) {
+  const name = (heat) => (round.kind === 'final' ? (heat === 1 ? 'Final' : 'Third place') : `Battle ${heat}`);
+  const side = (s) => (s ? `<td class="n">${s.number}</td><td>${s.won ? `<b>${esc(coupleName(s))}</b>` : esc(coupleName(s))}</td>` : '<td></td><td class="muted">no opponent</td>');
+  const body = `<h2>${esc(cat.name)} · ${roundLabel(round.kind)}</h2>
+<table><thead><tr><th>Battle</th><th class="n">No.</th><th>Dancer</th><th class="c">Votes</th><th class="n">No.</th><th>Dancer</th></tr></thead><tbody>
+${(await battle.battlesOf(db, round.id)).map(({ heat, sides: [a, b] }) => `<tr><td>${name(heat)}</td>${side(a)}<td class="c"><b>${b ? `${a.votes ?? '–'} : ${b.votes ?? '–'}` : ''}</b></td>${side(b)}</tr>`).join('')}
+</tbody></table><p class="muted">The winner is in bold. If the votes are equal, the first judge decides.</p>
+<div class="sign"><div class="line">Scrutineer</div><div class="line">Chairman</div></div>`;
+  return page(`${cat.name} · ${roundLabel(round.kind)}`, c, body);
+}
+
 /* ─── Dropped out list ────────────────────────────────────────────────── */
 async function droppedOutList(db, roundId) {
   const c = await comp(db);
   const round = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
   const cat   = await db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
+  if (battle.isBattle(cat, round.kind)) return battleResults(db, c, cat, round);
   const entries = await db.prepare(
     `SELECT DISTINCT e.id, e.start_number, e.name1, e.name2 FROM heat_entry he
      JOIN round_dance rd ON rd.id=he.round_dance_id JOIN entry e ON e.id=he.entry_id

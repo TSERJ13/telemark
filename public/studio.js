@@ -10,7 +10,9 @@
   const main = document.getElementById('main');
   const h = escapeHtml;
   const DANCES = [['st_standard', ['W', 'T', 'VW', 'F', 'Q']], ['st_latin', ['SB', 'CC', 'RU', 'PD', 'JI']]];
-  const SYSTEMS = [['skating', 'st_skating'], ['js3.0', 'st_ajs'], ['grading', 'st_grading']];
+  // [id, name, only for dances other than ballroom]
+  const SYSTEMS = [['battle', 'st_battle', true], ['js3.0', 'st_points'], ['skating', 'st_skating'], ['grading', 'st_grading']];
+  const WHO = { solo: 'st_solo', couple: 'st_couple', group: 'st_group' };
 
   const STEPS = ['categories', 'registration', 'officials', 'run'];
   // What the registration form can ask, besides the name
@@ -47,49 +49,185 @@
   const year = () => Programme.yearOf(state.competition.event_date);
   const ageChip = (id, name, c, on) => `<label class="chip age"><input type="radio" name="group" value="${id}" ${on ? 'checked' : ''} />
     <span>${h(name)}<small>${h(yearsText(c, year()))}</small></span></label>`;
-  /** Ages set before there were groups, or in the advanced mode. */
-  const ownAges = (c) => !!c && !c.age_group && Programme.hasAgeLimit(c);
-  /** `c`: the category being changed, if any. */
-  const categoryFields = (c) => `
-    <fieldset><legend>${h(t('st_participants'))}</legend><div class="chips">
-      ${radios('participants', [['solo', 'st_solo'], ['couple', 'st_couple']], c ? c.participants : 'solo')}</div></fieldset>
-    <fieldset><legend>${h(t('st_ages'))}</legend><p class="muted">${h(t('st_ages_hint'))}</p>
-      ${ownAges(c) ? `<div class="chips">${ageChip('keep', t('st_ages_kept'), c, true)}</div>` : ''}
-      ${Programme.CHOICES.map(([title, ids]) => `<p class="muted" style="margin-top:12px">${h(t(title))}</p><div class="chips">
-        ${ids.map((id) => ageChip(id, Programme.groupName(id) || t('st_any_age'), Programme.agesOf(id) || { min_age: 0, max_age: 99 }, !ownAges(c) && (c?.age_group || '') === id)).join('')}</div>`).join('')}</fieldset>
-    <fieldset><legend>${h(t('st_dances'))}</legend>
-      ${DANCES.map(([group, codes]) => `<p class="muted" style="margin-top:8px">${h(t(group))}</p><div class="chips">
-        ${codes.map((d) => `<label class="chip"><input type="checkbox" name="dances" value="${d}" ${c?.dances.includes(d) ? 'checked' : ''} /><span>${danceName(d)}</span></label>`).join('')}</div>`).join('')}
-    </fieldset>
-    <fieldset><legend>${h(t('st_system'))}</legend>
-      ${SYSTEMS.map(([id, key]) => `<label class="option"><input type="radio" name="system" value="${id}" ${id === (c?.judging_system || 'skating') ? 'checked' : ''} />
-        <b>${h(t(key))}</b><span class="muted">${h(t(`${key}_hint`))}</span></label>`).join('')}
-    </fieldset>
-    ${input('category', 'st_category_name', `placeholder="${h(t('st_category_example'))}" value="${h(c?.name)}"`)}`;
+  const systems = (value, style) => SYSTEMS.map(([id, key, only]) => `<label class="option" ${only && !style ? 'hidden' : ''}><input type="radio" name="system" value="${id}" ${id === value ? 'checked' : ''} />
+    <b>${h(t(key))}</b><span class="muted">${h(t(`${key}_hint`))}</span></label>`).join('');
+  /** Ages typed in as numbers; used where no group fits. */
+  const ageBoxes = (c, on) => `<div class="pair ages" ${on ? '' : 'hidden'}>${[['min_age', 'st_age_from', on && c.min_age ? c.min_age : ''], ['max_age', 'st_age_to', on && c.max_age < Programme.NONE ? c.max_age : '']]
+    .map(([name, key, v]) => `<label class="field"><span>${h(t(key))}</span><input type="text" inputmode="numeric" maxlength="2" name="${name}" value="${v}" /></label>`).join('')}</div>`;
+  function readAges(f) {
+    const [from, to] = ['min_age', 'max_age'].map((k) => (f.get(k) || '').trim());
+    const own = { min_age: Number(from || 0), max_age: to ? Number(to) : Programme.NONE };
+    if (!(from || to) || ![from, to].every((x) => /^\d*$/.test(x)) || own.min_age > own.max_age) throw new Error('st_bad_ages');
+    return own;
+  }
+  const groupsFor = (style) => (style ? [['st_ages_plain', Programme.STYLE_GROUPS]] : Programme.CHOICES);
+  const groupTitle = (id) => Programme.groupName(id) || t('st_any_age');
+  const agesFor = (id) => Programme.agesOf(id) || { min_age: 0, max_age: Programme.NONE };
 
-  const chosenIn = (f) => ({ participants: f.get('participants'), age_group: f.get('group') === 'keep' ? '' : f.get('group'), dances: f.getAll('dances') });
+  /** Change one category. */
+  const categoryFields = (c) => {
+    const style = Programme.isStyle(c.dances);
+    const own = !c.age_group && Programme.hasAgeLimit(c);
+    const lists = groupsFor(style);
+    return `<fieldset><legend>${h(t('st_participants'))}</legend><div class="chips">
+      ${radios('participants', Object.entries(WHO).filter(([k]) => k !== 'group' || style), c.participants)}</div></fieldset>
+    <fieldset><legend>${h(t('st_ages'))}</legend>${style ? '' : `<p class="muted">${h(t('st_ages_hint'))}</p>`}
+      ${lists.map(([title, ids], n) => `${style ? '' : `<p class="muted" style="margin-top:12px">${h(t(title))}</p>`}<div class="chips">
+        ${ids.map((id) => ageChip(id, groupTitle(id), agesFor(id), !own && (c.age_group || '') === id)).join('')}
+        ${n === lists.length - 1 ? `<label class="chip"><input type="radio" name="group" value="own" ${own ? 'checked' : ''} /><span>${h(t('st_own_ages'))}</span></label>` : ''}</div>`).join('')}
+      ${ageBoxes(c, own)}</fieldset>
+    ${style ? '' : `<fieldset><legend>${h(t('st_dances'))}</legend>${danceChips('dances', c.dances)}</fieldset>`}
+    <fieldset><legend>${h(t('st_system'))}</legend>${style ? `<input type="hidden" name="dances" value="${h(c.dances[0])}" />` : ''}${systems(c.judging_system, style)}</fieldset>
+    ${input('category', 'st_category_name', `value="${h(c.name)}"`)}`;
+  };
+  const danceChips = (name, on = []) => DANCES.map(([group, codes]) => `<p class="muted" style="margin-top:8px">${h(t(group))}</p><div class="chips">
+    ${codes.map((d) => `<label class="chip"><input type="checkbox" name="${name}" value="${d}" ${on.includes(d) ? 'checked' : ''} /><span>${h(danceName(d))}</span></label>`).join('')}</div>`).join('');
+
+  function chosenIn(f) {
+    const group = f.get('group');
+    return {
+      participants: f.get('participants'), dances: f.getAll('dances'), age_group: group === 'own' ? '' : group,
+      ...(group === 'own' ? readAges(f) : agesFor(group)), ...(f.get('system') ? { judging_system: f.get('system') } : {}), // none ticked: a system set in the advanced mode stays
+    };
+  }
   /** The name follows the choices until the organizer types another one. */
   function nameItself(form, name) {
     let last = name;
     form.addEventListener('change', (e) => {
+      if (e.target.name === 'group') form.querySelector('.ages').hidden = e.target.value !== 'own';
       if (e.target.name === 'category') return;
       const box = form.elements.category;
       if (box.value.trim() && box.value !== last) return;
-      const c = chosenIn(new FormData(form));
-      box.value = last = c.dances.length ? Programme.nameOf(c) : '';
+      try {
+        const c = chosenIn(new FormData(form));
+        box.value = last = c.dances.length ? Programme.nameOf(c) : '';
+      } catch { /* the ages are not complete yet */ }
     });
   }
   function readCategory(f) {
-    const { age_group, ...rest } = chosenIn(f);
-    const c = {
-      ...rest, name: f.get('category').trim(),
-      ...(f.get('group') === 'keep' ? {} : { age_group, min_age: 0, max_age: 99 }), // the server sets the ages of a group
-      ...(f.get('system') ? { judging_system: f.get('system') } : {}), // none ticked: a system set in the advanced mode stays
-    };
+    const c = { ...chosenIn(f), name: f.get('category').trim() };
     if (!c.participants) throw new Error('st_need_kind');
     if (!c.dances.length) throw new Error('st_need_dance');
     if (!c.name) throw new Error(`${t('st_category_name')}: ${t('st_need_name')}`);
     return c;
+  }
+
+  // ── A few questions, and the categories make themselves ───────────────
+  const tick = (name, value, title, small = '', on = false) => `<label class="chip age"><input type="checkbox" name="${name}" value="${h(value)}" ${on ? 'checked' : ''} />
+    <span>${h(title)}${small ? `<small>${h(small)}</small>` : ''}</span></label>`;
+  const setName = (dances) => (dances.length === 5 ? t(dances[0] === 'W' ? 'st_standard' : 'st_latin') : tf('st_n_dances', { n: dances.length }));
+
+  /** Questions about the categories; `had`: categories of the tournament, whose answers come ticked. */
+  function questionsHtml(had = []) {
+    const last = had.at(-1);
+    const styles = new Set(had.filter((c) => Programme.isStyle(c.dances)).map((c) => c.dances[0]));
+    const own = [...styles].filter((d) => d.startsWith('~'));
+    return `
+      <section data-q="what"><h2>${h(t('st_new_what'))}</h2><p class="muted">${h(t('st_new_what_hint'))}</p><div class="chips tiles">
+        ${tick('ballroom', '1', t('st_ballroom'), t('st_ballroom_hint'), had.some((c) => !Programme.isStyle(c.dances)))}
+        ${[...Programme.STYLES, ...own].map((d) => tick('style', d, danceName(d), '', styles.has(d))).join('')}</div>
+        ${input('other', 'st_own_dance', `placeholder="${h(t('st_own_dance_example'))}" maxlength="30"`)}</section>
+      <section data-q="how"><h2>${h(t('st_new_how'))}</h2>${systems('', true)}<input type="hidden" name="system_chosen" />
+        <p class="muted" data-note="ballroom" style="margin-top:12px" hidden>${h(t('st_battle_ballroom'))}</p></section>
+      <section data-q="who"><h2>${h(t('st_new_who'))}</h2><div class="chips">
+        ${Object.entries(WHO).map(([k, key]) => tick('who', k, t(key), '', last ? last.participants === k : k === 'solo')).join('')}</div>
+        <div data-for="ballroom"><h3 class="small">${h(t('st_sets'))}</h3><div class="chips">
+          ${Programme.SETS.map((d, n) => tick('set', n, setName(d), Programme.shortDances(d))).join('')}${tick('set', 'own', t('st_own_set'))}</div>
+          <div data-own-set hidden>${danceChips('dance')}</div>
+          <h3 class="small">${h(t('st_ages'))}</h3><p class="muted">${h(t('st_ages_hint'))}</p>
+          <div class="chips">${Programme.CHOICES.flatMap(([, ids]) => ids).map((id) => tick('group', id, groupTitle(id), yearsIn(agesFor(id)))).join('')}</div></div>
+        <div data-for="style"><h3 class="small">${h(t('st_ages_plain'))}</h3><div class="chips">
+          ${Programme.STYLE_GROUPS.map((id) => tick('styleGroup', id, groupTitle(id), yearsIn(agesFor(id)))).join('')}${tick('ownAges', '1', t('st_own_ages'))}</div>${ageBoxes()}</div></section>
+      <section data-q="check"><h2>${h(t('st_new_check'))}</h2><div data-list></div></section>`;
+  }
+  /** Birth years for these ages; the date comes from the form of a new tournament. */
+  const yearsIn = (ages) => yearsText(ages, Programme.yearOf(main.querySelector('form [name=date]')?.value || (location.hash === '#new' ? '' : state?.competition.event_date)));
+
+  /** Reads the answers and keeps the list of categories up to date. Returns { list, check(question) }. */
+  function followAnswers(form, had, changed) {
+    const have = new Set(had.map((c) => c.name));
+    const off = new Set(); // names the organizer unticked
+    let list = [];
+    const f = () => new FormData(form);
+    const styles = () => {
+      const typed = f().get('other').trim();
+      return [...new Set([...f().getAll('style'), ...(typed ? [Programme.ownDance(typed)] : [])])].filter(Boolean);
+    };
+    const own = () => (f().get('ownAges') && styles().length ? readAges(f()) : null);
+    const sets = () => f().getAll('set').map((n) => (n === 'own' ? Programme.DANCES.filter((d) => f().getAll('dance').includes(d)) : Programme.SETS[n])).filter((d) => d.length);
+    const need = {
+      what: () => {
+        if (f().get('other').trim() && !Programme.ownDance(f().get('other'))) return 'st_bad_dance';
+        return styles().length || f().get('ballroom') ? '' : 'st_need_dance';
+      },
+      how: () => '',
+      who: () => {
+        if (!f().getAll('who').length) return 'st_need_kind';
+        if (f().get('ballroom') && !sets().length) return 'st_need_set';
+        if (f().get('ballroom') && !f().getAll('group').length) return 'st_need_age';
+        if (styles().length && !f().getAll('styleGroup').length && !f().get('ownAges')) return 'st_need_age';
+        try { own(); } catch (e) { return e.message; }
+        return '';
+      },
+      check: () => (picked().length ? '' : 'st_new_check_none'),
+    };
+    const picked = () => list.filter((c) => !have.has(c.name) && !off.has(c.name));
+
+    function update() {
+      const some = styles();
+      const ballroom = !!f().get('ballroom');
+      form.querySelector('[data-for=ballroom]').hidden = !ballroom;
+      form.querySelector('[data-for=style]').hidden = !some.length;
+      form.querySelector('[data-own-set]').hidden = !f().getAll('set').includes('own');
+      form.querySelector('.ages').hidden = !f().get('ownAges');
+      form.querySelector('[name=who][value=group]').closest('label').hidden = !some.length;
+      const battle = form.querySelector('[name=system][value=battle]');
+      battle.closest('label').hidden = !some.length;
+      // until the organizer chooses: as last time with this dance, or the usual way
+      if (!f().get('system_chosen') || (battle.checked && !some.length)) {
+        const before = had.findLast((c) => (some.length ? c.dances[0] === some[0] : !Programme.isStyle(c.dances)))?.judging_system;
+        const usual = SYSTEMS.some(([id]) => id === before) ? before : !some.length ? 'skating' : some.some((d) => Programme.BATTLE_STYLES.includes(d)) ? 'battle' : 'js3.0';
+        form.querySelector(`[name=system][value="${usual}"]`).checked = true;
+      }
+      form.querySelector('[data-note=ballroom]').hidden = !(ballroom && battle.checked);
+      let ages = null;
+      try { ages = own(); } catch { /* not complete yet */ }
+      const names = new Set();
+      list = Programme.combine({
+        styles: some, sets: ballroom ? sets() : [], who: f().getAll('who'), system: f().get('system'),
+        groups: f().getAll('group'), styleGroups: f().getAll('styleGroup'), own: ages,
+      }).filter((c) => !(c.participants === 'group' && !some.length) && !names.has(c.name) && names.add(c.name)); // the own ages belong to styles
+      const box = form.querySelector('[data-list]');
+      box.innerHTML = list.length ? `<p class="muted">${h(t('st_new_check_hint'))}</p><div class="pick">${list.map((c, n) => `<label><input type="checkbox" name="pick" value="${n}"
+          ${have.has(c.name) ? 'disabled' : off.has(c.name) ? '' : 'checked'} /><span>${h(c.name)}<small>${h(have.has(c.name) ? t('st_generate_exists')
+        : [yearsIn(c) && tf('st_born', { years: yearsIn(c) }), t(SYSTEMS.find(([id]) => id === c.judging_system)[1])].filter(Boolean).join(', '))}</small></span></label>`).join('')}</div>`
+        : `<p class="muted">${h(t('st_new_check_none'))}</p>`;
+      changed(picked());
+    }
+    form.addEventListener('change', (e) => {
+      form.querySelector('.error').textContent = ''; // answered
+      if (e.target.name === 'system') form.elements.system_chosen.value = '1';
+      if (e.target.name === 'pick') {
+        const { name } = list[e.target.value];
+        if (e.target.checked) off.delete(name); else off.add(name);
+        changed(picked());
+      } else update();
+    });
+    form.addEventListener('input', (e) => { if (['other', 'min_age', 'max_age'].includes(e.target.name)) { form.querySelector('.error').textContent = ''; update(); } });
+    update();
+    return { update, picked, check: (q) => need[q]?.() || '' };
+  }
+
+  function addCategories() {
+    let answers;
+    const d = formDialog(t('st_add_categories'), `<div class="questions">${questionsHtml(state.categories)}</div>`, () => {
+      for (const q of ['what', 'who', 'check']) { const problem = answers.check(q); if (problem) throw new Error(problem); }
+      return api('/api/studio/categories/batch', 'POST', { categories: answers.picked() });
+    });
+    const button = d.querySelector('[type=submit]');
+    answers = followAnswers(d.querySelector('form'), state.categories, (list) => {
+      button.textContent = list.length ? tf('st_add_n', { n: list.length }) : t('st_add');
+    });
   }
 
   /** Ready-made programme: tick, and all the categories are there. */
@@ -181,29 +319,85 @@
     return d;
   }
 
-  // ── New tournament ────────────────────────────────────────────────────
+  // ── New tournament: one question on a screen ─────────────────────────
+  const QUESTIONS_NEW = ['basics', 'what', 'how', 'who', 'check'];
+  let question = 0; // kept when the language changes
   function showNew() {
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    main.innerHTML = `<div class="narrow"><h1>${h(t('st_create'))}</h1><form>
-      <section class="card">
+    main.innerHTML = `<div class="narrow"><form novalidate class="questions one">
+      <p class="muted" data-count></p><div class="bar-steps">${QUESTIONS_NEW.map(() => '<i></i>').join('')}</div>
+      <section data-q="basics"><h2>${h(t('st_new_basics'))}</h2>
         ${input('name', 'tournament_name', `placeholder="${h(t('st_name_example'))}"`)}
-        <label class="field"><span>${h(t('event_date'))}</span><input type="date" name="date" value="${today}" /></label>
-        ${input('location', 'st_location', `placeholder="${h(t('st_location_example'))}"`)}</section>
-      <section class="card"><h2>${h(t('st_form_title'))}</h2><p class="muted" style="margin:4px 0 16px">${h(t('st_form_hint'))}</p>
-        ${questions({ birth_year: 'required', studio: 'required' })}</section>
+        <div class="pair" style="margin-top:20px"><label class="field"><span>${h(t('event_date'))}</span><input type="date" name="date" value="${today}" /></label>
+        ${input('location', 'st_location', `placeholder="${h(t('st_location_example'))}"`)}</div></section>
+      ${questionsHtml()}
       <p class="error" role="alert"></p>
-      <button type="submit" class="btn main big" style="margin-top:16px">${h(t('st_create'))}</button></form></div>`;
-    onSubmit(main.querySelector('form'), async (f) => {
-      const name = f.get('name').trim();
-      if (!name) throw new Error(`${t('tournament_name')}: ${t('st_need_name')}`);
-      await api('/api/studio/tournaments', 'POST', {
-        name, event_date: f.get('date'), location: f.get('location'), registration: { fields: readQuestions((k) => f.get(k)) },
-      });
+      <div class="actions"><button type="button" class="btn" data-back>${h(t('st_back'))}</button><button type="submit" class="btn main"></button></div>
+      <button type="button" class="btn link" data-later style="margin-top:8px">${h(t('st_later'))}</button></form></div>`;
+    const form = main.querySelector('form');
+    const error = form.querySelector('.error');
+    const button = form.querySelector('[type=submit]');
+    let answers;
+    const label = () => {
+      const last = question === QUESTIONS_NEW.length - 1;
+      button.textContent = last ? tf('st_create_n', { n: answers?.picked().length || 0 }) : t('st_next_q');
+    };
+    const show = (n, focus = true) => {
+      question = n;
+      error.textContent = '';
+      form.querySelectorAll('[data-q]').forEach((q) => { q.hidden = q.dataset.q !== QUESTIONS_NEW[n]; });
+      form.querySelectorAll('.bar-steps i').forEach((x, i) => x.classList.toggle('on', i <= n));
+      form.querySelector('[data-count]').textContent = tf('st_step_of', { n: n + 1, all: QUESTIONS_NEW.length });
+      form.querySelector('[data-back]').hidden = !n;
+      form.querySelector('[data-later]').hidden = QUESTIONS_NEW[n] !== 'what';
+      label();
+      if (!focus) return;
+      window.scrollTo(0, 0);
+      const title = form.querySelector(`[data-q="${QUESTIONS_NEW[n]}"] h2`);
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    };
+    answers = followAnswers(form, [], label);
+    form.elements.date.addEventListener('change', () => { // the birth years depend on the year
+      const values = new FormData(form);
+      const at = question;
+      showNew();
+      putBack(values);
+      show(at, false);
+    });
+    const create = async (categories) => {
+      const f = new FormData(form);
+      await api('/api/studio/tournaments', 'POST', { name: f.get('name').trim(), event_date: f.get('date'), location: f.get('location'), registration: {}, categories });
+      question = 0;
       state = null;
       chosen = null;
       connect();
       location.hash = '';
+    };
+    onSubmit(form, async (f) => {
+      const q = QUESTIONS_NEW[question];
+      if (q === 'basics' && !f.get('name').trim()) { form.elements.name.focus(); throw new Error(`${t('tournament_name')}: ${t('st_need_name')}`); }
+      const problem = answers.check(q);
+      if (problem) throw new Error(problem);
+      if (question < QUESTIONS_NEW.length - 1) show(question + 1);
+      else await create(answers.picked());
     });
+    form.querySelector('[data-back]').onclick = () => show(question - 1);
+    form.querySelector('[data-later]').onclick = async (e) => {
+      e.target.disabled = true;
+      try { await create([]); } catch (err) { error.textContent = t(err.message); e.target.disabled = false; }
+    };
+    show(question, false);
+  }
+  /** Keep what was typed when the form is drawn again. */
+  function putBack(typed) {
+    const form = main.querySelector('form');
+    for (const el of form.elements) {
+      if (!el.name || el.name === 'pick') continue;
+      if (['checkbox', 'radio'].includes(el.type)) el.checked = typed.getAll(el.name).includes(el.value);
+      else if (typed.has(el.name)) el.value = typed.get(el.name);
+    }
+    form.elements.other.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   // ── All tournaments ───────────────────────────────────────────────────
@@ -234,27 +428,34 @@
     <div class="row" style="flex:none;gap:4px"><button class="bib-paper judge-code" data-do="invite" data-id="${j.id}">${showPasscode(j.passcode)}</button>
     <button class="btn x" data-do="drop-judge" data-id="${j.id}" aria-label="${h(`${t('delete')}: ${j.name}`)}">✕</button></div></li>`;
 
+  /** Who dances against whom; with votes once the round is counted. */
+  const battleRows = (battles, kind) => `<ul class="list battles">${battles.map(({ heat, sides }) => `<li><small>${h(kind === 'final' ? t(heat === 1 ? 'st_r_final' : 'st_third_place') : tf('st_battle_n', { n: heat }))}</small>
+    ${sides.map((s) => `<span class="entry ${s.won ? 'won' : ''}"><span class="num bib-paper">${s.number}</span><span>${h(nameOf(s))}${s.won ? ' ✓' : ''}</span>${sides.length > 1 && s.votes !== null ? `<b>${s.votes}</b>` : ''}</span>`).join('')}
+    ${sides.length > 1 ? '' : `<span class="muted">${h(t('st_no_opponent'))}</span>`}</li>`).join('')}</ul>`;
+
   function resultList(round) {
     const r = results.get(round.id);
     if (!r) return '';
+    if (r.battles && r.kind === 'recall') return battleRows(r.battles, round.kind);
     if (r.kind === 'recall') {
       return `<p style="margin-top:12px;font-weight:600">${h(t('st_goes_on'))}</p><ul class="list">
         ${r.rows.filter((x) => x.recalled).map((x) => `<li><span class="entry"><span class="num bib-paper">${x.number}</span>${h(nameOf(x))}</span></li>`).join('')}</ul>`;
     }
     const mark = (x) => (r.kind === 'grading' ? (x.grade ? t(`st_medal_${x.grade}`) : '—') : x.place);
     return `<ul class="list">${r.rows.map((x) => `<li><span class="entry"><span class="place ${x.place === 1 || x.grade === 'I' ? 'first' : ''}" ${r.kind === 'grading' ? 'style="font-size:16px;min-width:5.5em"' : ''}>${h(mark(x))}</span>${h(nameOf(x))}</span>
-      <span class="num bib-paper">${x.number}</span></li>`).join('')}</ul>`;
+      <span class="num bib-paper">${x.number}</span></li>`).join('')}</ul>${r.battles ? battleRows(r.battles, round.kind) : ''}`;
   }
 
-  const about = (c) => [c.participants && t(c.participants === 'solo' ? 'st_solo' : 'st_couple'), ...categoryFacts(c, state.competition.event_date)].filter(Boolean).join(' · ');
+  const about = (c) => [c.participants && t(WHO[c.participants]), ...categoryFacts(Programme.isStyle(c.dances) ? { ...c, dances: [] } : c, state.competition.event_date)].filter(Boolean).join(' · ');
   const firstRound = (c) => (c.judging_system === 'grading' ? 'grading'
+    : c.judging_system === 'battle' ? (c.dancers.length > 1 ? Programme.battleRound(c.dancers.length) : null)
     : c.dancers.length <= 8 ? 'final' : c.dancers.length <= 12 ? 'semifinal' : c.dancers.length <= 24 ? 'quarterfinal' : null);
 
   /** What a dancer wrote, in one line. */
   const answersOf = (d) => {
     const a = d.answers || {};
     const people = (a.people || []).map((p) => [p.birth_year, p.licence].filter(Boolean).join(', ')).filter(Boolean).join(' / ');
-    return [people, a.studio || d.studio_name, a.coach, a.class, a.country, a.city, a.phone, a.email, a.note].filter(Boolean).join(' · ');
+    return [people, a.members, a.studio || d.studio_name, a.coach, a.class, a.country, a.city, a.phone, a.email, a.note].filter(Boolean).join(' · ');
   };
   const dancerRows = (c) => c.dancers.map((d) => `<li><span class="entry">${d.start_number ? `<span class="num bib-paper">${d.start_number}</span>` : ''}
     <span>${h(nameOf(d))}<span class="sub">${h(answersOf(d))}</span></span></span>
@@ -277,19 +478,21 @@
     if (!round) {
       const first = firstRound(c);
       body = (first ? `<p class="muted" style="margin-top:8px">${h(tf('st_starts_with', { round: roundName(first) }))}</p>` : '')
-        + step('start', t('st_start'), c.dancers.length ? blocked : t('st_need_dancers'));
+        + step('start', t('st_start'), c.dancers.length > (c.judging_system === 'battle' ? 1 : 0) ? blocked : t(c.judging_system === 'battle' ? 'error_battle_two' : 'st_need_dancers'))
+        + (c.judging_system === 'battle' && c.dancers.length > 1 && state.judges.length && state.judges.length % 2 === 0 ? `<p class="muted" style="margin-top:8px">${h(t('st_battle_even'))}</p>` : '');
     } else if (running) {
       const judges = c.progress.judges;
       const late = judges.filter((j) => j.done < j.total);
       const recall = !['final', 'grading'].includes(round.kind);
-      body = `<div class="progress">${judges.map((j) => `<span class="${j.done === j.total ? 'on' : ''}">${h(j.name)} ${j.done === j.total ? '✓' : `${j.done}/${j.total}`}</span>`).join('')}</div>
+      body = `${c.battles ? battleRows(c.battles, round.kind) : ''}<div class="progress">${judges.map((j) => `<span class="${j.done === j.total ? 'on' : ''}">${h(j.name)} ${j.done === j.total ? '✓' : `${j.done}/${j.total}`}</span>`).join('')}</div>
         ${step('finish', t(recall ? 'st_finish_recall' : 'st_finish_final'),
           !judges.length ? t('st_need_judge') : late.length ? tf('st_waiting_for', { names: late.map((j) => j.name).join(', ') }) : '')}`;
     } else {
       body = resultList(round);
       if (!finished) {
         const n = (results.get(round.id)?.rows || []).filter((x) => x.recalled).length;
-        body += step('next', tf('st_next', { round: roundName(n <= 6 || round.kind === 'semifinal' ? 'final' : n <= 12 || round.kind === 'quarterfinal' ? 'semifinal' : 'quarterfinal') }), blocked);
+        const battles = results.get(round.id)?.battles;
+        body += step('next', tf('st_next', { round: roundName(c.judging_system === 'battle' ? Programme.battleRound(battles ? battles.length : n, true) : n <= 6 || round.kind === 'semifinal' ? 'final' : n <= 12 || round.kind === 'quarterfinal' ? 'semifinal' : 'quarterfinal') }), blocked);
       }
     }
     return `<section class="card"><div class="row"><div>
@@ -332,16 +535,18 @@
   const VIEWS = {
     categories: () => {
       const some = state.categories.length;
-      const add = `<button class="btn big ${some ? '' : 'main'}" style="margin-top:16px" data-do="add-category">${h(t('st_add_category'))}</button>
-        <button class="btn big" style="margin-top:12px" data-do="generate">${h(t('st_generate'))}</button>`;
+      const ballroom = !some || state.categories.some((c) => !Programme.isStyle(c.dances));
+      const add = `<div class="actions wrap-actions"><button class="btn ${some ? '' : 'main'}" data-do="add-category">${h(t('st_add_categories'))}</button>
+        ${ballroom ? `<button class="btn" data-do="generate">${h(t('st_generate'))}</button>` : ''}</div>`;
       if (!some) return `<p class="card" style="font-size:18px">${h(t('st_categories_empty'))}</p>${add}`;
-      return `<div class="actions wrap-actions"><button class="btn" data-do="schedule">${h(t('st_schedule'))}</button>
-          <a class="btn" target="_blank" rel="noopener" href="/print/programme?lang=${currentLang}">${h(t('st_print_programme'))}</a></div>
+      return `${add}
         ${Programme.arrange(state.categories).map((s) => `<h2 class="part">${h(sectionName(s.id))}</h2>${s.categories.map((c) => `<section class="cat"><div class="row"><div><b>${c.no}. ${h(c.name)}</b>
-          <p class="muted">${h(categoryFacts(c, state.competition.event_date).join(' · '))}</p></div>
-          <div class="row" style="flex:none;gap:0">${c.rounds.length ? '' : `<button class="btn" data-do="edit-category" data-id="${c.id}">${h(t('st_edit'))}</button>`}
-          <button class="btn x" data-do="drop-category" data-id="${c.id}" aria-label="${h(`${t('delete')}: ${c.name}`)}">✕</button></div></div>${dancersOf(c)}</section>`).join('')}`).join('')}
-        ${add}${toStep('registration')}`;
+          <p class="muted">${h([...categoryFacts(Programme.isStyle(c.dances) ? { ...c, dances: [] } : c, state.competition.event_date), ...SYSTEMS.filter(([id]) => id === c.judging_system).map(([, key]) => t(key))].filter(Boolean).join(', '))}</p></div>
+          <div class="row" style="flex:none;gap:0">${c.rounds.length ? '' : `<button class="btn link" data-do="edit-category" data-id="${c.id}" aria-label="${h(`${t('st_edit')}: ${c.name}`)}">${h(t('st_edit'))}</button>`}
+          <button class="btn x" data-do="drop-category" data-id="${c.id}" aria-label="${h(`${t('delete')}: ${c.name}`)}">✕</button></div></div>${c.dancers.length ? dancersOf(c) : ''}</section>`).join('')}`).join('')}
+        <div class="actions wrap-actions"><button class="btn" data-do="schedule">${h(t('st_schedule'))}</button>
+          <a class="btn" target="_blank" rel="noopener" href="/print/programme?lang=${currentLang}">${h(t('st_print_programme'))}</a></div>
+        ${toStep('registration')}`;
     },
 
     registration() {
@@ -427,7 +632,7 @@
   /** The list as a file Excel opens. */
   function download() {
     const person = (n) => [`rg_dancer_n:${n}`, `rg_birth_year:${n}`, `rg_licence:${n}`];
-    const shared = ['studio', 'coach', 'class', 'country', 'city', 'phone', 'email', 'note'];
+    const shared = ['members', 'studio', 'coach', 'class', 'country', 'city', 'phone', 'email', 'note'];
     const head = ['st_step_categories', 'st_number', ...person(1), ...person(2), ...shared.map((k) => `rg_${k}`)]
       .map((k) => { const [key, n] = k.split(':'); return key === 'rg_dancer_n' ? tf(key, { n }) : n === '2' ? `${t(key)} 2` : t(key); });
     const rows = state.categories.flatMap((c) => c.dancers.map((d) => {
@@ -490,10 +695,7 @@
       if (!f.get('name').trim()) throw new Error('st_need_name');
       return api('/api/judges', 'POST', { full_name: f.get('name'), role: 'chairman' });
     }),
-    'add-category': () => {
-      const d = formDialog(t('st_new_category'), categoryFields(), (f) => api('/api/studio/categories', 'POST', readCategory(f)));
-      nameItself(d.querySelector('form'), '');
-    },
+    'add-category': addCategories,
     'edit-category': (id) => {
       const c = find.category(id);
       const d = formDialog(c.name, categoryFields(c), (f) => api(`/api/studio/categories/${id}`, 'PUT', readCategory(f)), 'st_save');
@@ -587,6 +789,7 @@
   function route() {
     main.dataset.view = '';
     window.scrollTo(0, 0);
+    if (location.hash !== '#new') question = 0;
     if (location.hash === '#new') showNew();
     else if (location.hash === '#list') showList().catch(fail);
     else refresh();
@@ -597,10 +800,7 @@
     shown = '';
     route();
     if (!typed) return;
-    for (const el of main.querySelector('form').elements) { // keep what was typed
-      if (['checkbox', 'radio'].includes(el.type)) el.checked = typed.getAll(el.name).includes(el.value);
-      else if (el.name) el.value = typed.get(el.name);
-    }
+    putBack(typed);
   });
   document.getElementById('signOut').onclick = async () => { await TMSession.signOut(); location.href = '/'; };
   connect();

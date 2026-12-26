@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/judge.css" />
   <script src="/ui.js"></script>
   <script src="/i18n.js"></script>
+  <script src="/programme.js"></script>
   <script src="/studio-i18n.js"></script>
 <script src="/session.js" data-roles="judge"></script>
 </head>
@@ -397,13 +398,23 @@ function render(){
 
   const help = document.createElement('p');
   help.className = 'help';
-  help.textContent = view.isGrading ? t('st_j_grade') : !view.isFinal ? tf('st_j_choose', { n: view.target })
+  help.textContent = view.battle ? t('st_j_battle') : view.isGrading ? t('st_j_grade') : !view.isFinal ? tf('st_j_choose', { n: view.target })
     : t(view.judgingSystem === 'js3.0' ? 'st_j_points' : 'st_j_place');
   main.appendChild(help);
 
   const flat=Object.entries(view.heats).sort((a,b)=>a[0]-b[0]);
 
-  if (view.isGrading) {
+  if (view.battle) {
+    // the battle for the third place is danced before the final
+    const last = view.kind === 'final';
+    (last ? [...flat].reverse() : flat).forEach(([h, pair]) => {
+      const l = el('div', 'heat-label');
+      l.textContent = last ? t(h === '1' ? 'st_r_final' : 'st_third_place') : tf('st_battle_n', { n: h });
+      const box = el('div', 'versus');
+      pair.forEach((c) => box.appendChild(sideButton(c, pair)));
+      main.append(l, box);
+    });
+  } else if (view.isGrading) {
     // Grading / Festival: each dancer gets a score (1..max), no places/crosses
     flat.forEach(([h,couples])=>{
       if(flat.length>1){const l=document.createElement('div');l.className='heat-label';l.textContent=tf('st_j_group',{n:h});main.appendChild(l);}
@@ -447,7 +458,11 @@ function updateUI() {
   if (!view) return;
   const flat = Object.values(view.heats).flat();
   flat.forEach(c => {
-    if (view.isGrading) {
+    if (view.battle) {
+      const b = document.querySelector(`.side[data-entry-id="${c.entry_id}"]`);
+      b?.classList.toggle('on', c.cross);
+      b?.setAttribute('aria-pressed', c.cross);
+    } else if (view.isGrading) {
       const row = document.querySelector(`.grow[data-entry-id="${c.entry_id}"]`);
       if (row) {
         const max = view.gradingScaleMax || 3;
@@ -504,6 +519,26 @@ function updateUI() {
     }
   });
   updateChecksum();
+}
+
+/** Battle: two numbers, one tap on the winner. */
+function sideButton(c, pair) {
+  const b = el('button', 'side bib-paper');
+  b.dataset.entryId = c.entry_id;
+  b.textContent = c.number;
+  b.disabled = view.confirmed;
+  b.onclick = async () => {
+    if (c.cross) return;
+    const before = pair.map((x) => x.cross);
+    const undo = (msg) => { pair.forEach((x, i) => { x.cross = before[i]; }); updateUI(); flash(msg); };
+    pair.forEach((x) => { x.cross = x === c; });
+    updateUI();
+    try {
+      const r = await POST('/api/judge/' + me.id + '/dance/' + rdid + '/cross', { entryId: c.entry_id, value: true });
+      if (r && !r.ok) undo(r.error || t('st_offline_msg'));
+    } catch (err) { undo(errText(err)); }
+  };
+  return b;
 }
 
 function gradeRow(c){
@@ -669,11 +704,12 @@ function componentCard(c) {
     `<span class="comp-total">${hasScores ? sum.toFixed(2) : '—'}</span>`;
   card.appendChild(header);
   
+  const style = Programme.isStyle([view.dance]); // partnering means nothing for one breaker
   const components = [
     { key: 'tq', name: t('st_tq'), val: c.score_tq },
     { key: 'mm', name: t('st_mm'), val: c.score_mm },
-    { key: 'ps', name: t('st_ps'), val: c.score_ps },
-    { key: 'cp', name: t('st_cp'), val: c.score_cp }
+    { key: 'ps', name: t(style ? 'st_originality' : 'st_ps'), val: c.score_ps },
+    { key: 'cp', name: t(style ? 'st_performance' : 'st_cp'), val: c.score_cp }
   ];
   
   components.forEach(comp => {
@@ -932,8 +968,6 @@ async function submitSignature() {
 function el(t,c){const e=document.createElement(t);if(c)e.className=c;return e;}
 const errText = (err) => err.isPermanent ? err.message : 'კავშირის შეცდომა';
 function flash(msg){const f=document.getElementById('cs');const o=f.textContent;f.textContent=msg;setTimeout(()=>f.textContent=o,1200);}
-function danceName(code){return ({W:'Waltz',T:'Tango',VW:'Viennese Waltz',F:'Foxtrot',Q:'Quickstep',
-  SB:'Samba',CC:'Cha Cha',RU:'Rumba',PD:'Paso Doble',JI:'Jive'}[code])||code;}
 
 let lastActivity = Date.now();
 function resetActivityTimer() {

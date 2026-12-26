@@ -226,6 +226,7 @@ input:focus{outline:none;border-color:var(--accent)}
 .modal h3{font-size:16px;font-weight:700;margin-bottom:14px}
 </style>
 <script src="/i18n.js"></script>
+<script src="/programme.js"></script>
 <script src="/pro-i18n.js"></script>
 <script src="/session.js" data-roles="chairman organizer"></script>
 <link rel="stylesheet" href="/pro.css" />
@@ -798,7 +799,7 @@ async function renderLive(){
     let html='<div class="section-header">Live Monitoring <span class="badge badge-accent">● LIVE</span></div>';
     for(const d of dances){
       html+=`<div class="card" id="live-${d.round_dance_id}">
-        <div class="card-title">${esc(d.category_name)} · ${esc(d.dance_code)}</div>
+        <div class="card-title">${esc(d.category_name)} · ${esc(Programme.danceName(d.dance_code))}</div>
         <div class="empty" style="padding:16px"><span class="spin">◌</span> Loading marks…</div>
       </div>`;
     }

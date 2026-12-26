@@ -1,4 +1,4 @@
-const CACHE_NAME = 'telemark-v14';
+const CACHE_NAME = 'telemark-v15';
 const ASSETS = [
   '/judge.html',
   '/theme.css',
@@ -13,6 +13,7 @@ const ASSETS = [
   '/fonts/firago-cyrillic-400-normal.woff2',
   '/fonts/firago-cyrillic-600-normal.woff2',
   '/fonts/firago-cyrillic-700-normal.woff2',
+  '/programme.js',
   '/studio-i18n.js',
   '/session.js',
   '/ui.js',
