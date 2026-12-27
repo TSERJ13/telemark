@@ -50,7 +50,8 @@ async function generateStartNumbers(db, opts = {}) {
     `SELECT id FROM entry WHERE category_id=? AND status != 'withdrawn'
      ${opts.onlyMissing ? 'AND start_number IS NULL' : ''} ${orderSql}`
   );
-  const setNumber = db.prepare('UPDATE entry SET start_number=? WHERE id=?');
+  const setNumbers = db.prepare(
+    `UPDATE entry e SET start_number=v.n FROM unnest(?::bigint[], ?::int[]) v(id, n) WHERE e.id=v.id`);
 
   const summary = [];
   await db.tx(async () => {
@@ -61,7 +62,7 @@ async function generateStartNumbers(db, opts = {}) {
         continue;
       }
       const from = counter;
-      for (const e of entries) await setNumber.run(counter++, e.id);
+      await setNumbers.run(entries.map((e) => e.id), entries.map(() => counter++));
       summary.push({ name: cat.name, from, to: counter - 1, count: entries.length });
     }
     await audit(db, 'system', 'numbering.generate', {

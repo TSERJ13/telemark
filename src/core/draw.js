@@ -183,25 +183,22 @@ async function createRound(db, categoryId, opts) {
     starCouplesEnabled = 0,
   } = opts;
 
-  await db.prepare(
+  const [round] = await db.prepare(
     `INSERT INTO round (category_id, ordinal, kind, recall_count, draw_mode, star_couples_enabled, status)
      VALUES (?,?,?,?,?,?, 'pending')
      ON CONFLICT(category_id, ordinal) DO UPDATE SET
        kind=excluded.kind, recall_count=excluded.recall_count,
-       draw_mode=excluded.draw_mode, star_couples_enabled=excluded.star_couples_enabled`
-  ).run(categoryId, ordinal, kind, recallCount, drawMode, starCouplesEnabled ? 1 : 0);
-
-  const round = await db
-    .prepare('SELECT * FROM round WHERE category_id=? AND ordinal=?')
-    .get(categoryId, ordinal);
+       draw_mode=excluded.draw_mode, star_couples_enabled=excluded.star_couples_enabled
+     RETURNING *`
+  ).all(categoryId, ordinal, kind, recallCount, drawMode, starCouplesEnabled ? 1 : 0);
 
   // (re)create round_dance rows
   await db.prepare('DELETE FROM round_dance WHERE round_id=?').run(round.id);
-  for (const [i, code] of dances.entries()) {
-    await db.prepare(
-      'INSERT INTO round_dance (round_id, dance_code, dance_order) VALUES (?,?,?)'
-    ).run(round.id, code, i + 1);
-  }
+  round.danceRows = await db.prepare(
+    `INSERT INTO round_dance (round_id, dance_code, dance_order)
+     SELECT ?::bigint, code, n FROM unnest(?::text[]) WITH ORDINALITY AS v(code, n) RETURNING *`
+  ).all(round.id, dances);
+  round.danceRows.sort((a, b) => a.dance_order - b.dance_order);
 
   round._maxPerHeat = maxPerHeat;
   return round;
@@ -209,11 +206,11 @@ async function createRound(db, categoryId, opts) {
 
 /**
  * Generate the draw (heats) for a round.
- * @param opts { numHeats, maxPerHeat, seed }
+ * @param opts { numHeats, maxPerHeat, seed, created }; `created` is a round just made by createRound
  * @returns { numHeats, dances:[{dance, heats:{n:[numbers...]}}] }
  */
 async function drawRound(db, roundId, opts = {}) {
-  const round = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
+  const round = opts.created || await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
   if (!round) throw new UserError('Round not found', 404);
 
   const entries = await entriesForRound(db, round);
@@ -225,18 +222,16 @@ async function drawRound(db, roundId, opts = {}) {
   const seed = opts.seed ?? (Date.now() & 0x7fffffff);
   const rand = rng(seed);
 
-  const dancesRows = await db
+  const dancesRows = round.danceRows || await db
     .prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order')
     .all(roundId);
 
   const setNumHeats = db.prepare('UPDATE round SET num_heats=?, status=? WHERE id=?');
-  const clearHeats = db.prepare(
-    'DELETE FROM heat_entry WHERE round_dance_id=?'
-  );
   const insHeats = db.prepare(
     `INSERT INTO heat_entry (round_dance_id, entry_id, heat_number, order_index)
-     SELECT ?::bigint, * FROM unnest(?::bigint[], ?::int[], ?::int[])`
+     SELECT * FROM unnest(?::bigint[], ?::bigint[], ?::int[], ?::int[])`
   );
+  const rows = { dance: [], entry: [], heat: [], order: [] }; // of all dances, written together
   const numberOf = new Map(entries.map((e) => [e.id, e.start_number]));
 
   const result = { numHeats, mode: round.draw_mode, dances: [] };
@@ -288,9 +283,7 @@ async function drawRound(db, roundId, opts = {}) {
         }
       }
 
-      await clearHeats.run(rd.id);
-      const placed = [...assign.values()];
-      await insHeats.run(rd.id, [...assign.keys()], placed.map((p) => p.heatNo), placed.map((p) => p.orderIdx));
+      for (const [eid, p] of assign) { rows.dance.push(rd.id); rows.entry.push(eid); rows.heat.push(p.heatNo); rows.order.push(p.orderIdx); }
 
       const heats = {};
       // For solo_rotation we want to preserve order_index order!
@@ -304,6 +297,8 @@ async function drawRound(db, roundId, opts = {}) {
       result.dances.push({ dance: rd.dance_code, heats });
     }
 
+    if (!opts.created) await db.prepare('DELETE FROM heat_entry WHERE round_dance_id = ANY(?::bigint[])').run(dancesRows.map((d) => d.id));
+    await insHeats.run(rows.dance, rows.entry, rows.heat, rows.order);
     await setNumHeats.run(numHeats, 'drawn', roundId);
     await audit(db, 'system', 'round.draw', {
       roundId, mode: round.draw_mode, numHeats, entries: entries.length, seed,

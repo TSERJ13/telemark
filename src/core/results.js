@@ -10,7 +10,6 @@
  */
 
 const skating = require('./skating');
-const { audit } = require('../db');
 const { UserError } = require('./errors');
 const battle = require('./battle');
 
@@ -28,22 +27,21 @@ async function judgesOf(db, competitionId) {
 async function roundContext(db, roundId) {
   const round = await db.prepare('SELECT * FROM round WHERE id=?').get(roundId);
   if (!round) throw new Error('round not found');
-  const cat = await db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id);
-  const dances = await db
-    .prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order')
-    .all(roundId);
-  let judges;
-  const assigned = await db.prepare(`
-    SELECT o.id, o.judge_letter FROM category_judge cj
-    JOIN official o ON o.id = cj.official_id
-    WHERE cj.category_id=? AND o.role='judge'
-    ORDER BY o.judge_letter
-  `).all(round.category_id);
-  if (assigned.length > 0) {
-    judges = assigned;
-  } else {
-    judges = await judgesOf(db, cat.competition_id);
-  }
+  const [cat, dances, assigned, everyone] = await db.together(
+    () => db.prepare('SELECT * FROM category WHERE id=?').get(round.category_id),
+    () => db.prepare('SELECT * FROM round_dance WHERE round_id=? ORDER BY dance_order').all(roundId),
+    () => db.prepare(`
+      SELECT o.id, o.judge_letter FROM category_judge cj
+      JOIN official o ON o.id = cj.official_id
+      WHERE cj.category_id=? AND o.role='judge'
+      ORDER BY o.judge_letter
+    `).all(round.category_id),
+    () => db.prepare(`
+      SELECT id, judge_letter FROM official
+      WHERE competition_id=(SELECT competition_id FROM category WHERE id=?) AND role='judge'
+      ORDER BY judge_letter
+    `).all(round.category_id));
+  let judges = assigned.length ? assigned : everyone;
   if (round.active_judges_limit) {
     judges = judges.slice(0, round.active_judges_limit);
   }
@@ -76,35 +74,62 @@ async function loadMarks(db, roundId) {
   return { rows, get: (dance, official, entry) => map.get(`${dance}:${official}:${entry}`) };
 }
 
+/**
+ * The database is a network trip away, so a result is written with one statement:
+ * everything or nothing, and as fast for a hundred dancers as for one.
+ */
+const AUDIT = 'INSERT INTO audit_log (competition_id, actor, action, detail) VALUES (?::bigint, ?, ?, ?::jsonb)';
+
+/** Who goes on; the round is closed. rows: [{ id, crosses, recalled, tie }] */
+function saveRecall(db, roundId, rows, { action, detail }) {
+  const ids = rows.map((r) => r.id);
+  return db.prepare(
+    `WITH gone AS (DELETE FROM recall_result WHERE round_id=?::bigint AND entry_id <> ALL(?::bigint[])),
+       put AS (INSERT INTO recall_result (round_id, entry_id, crosses, recalled, borderline_tie)
+         SELECT ?::bigint, * FROM unnest(?::bigint[], ?::int[], ?::int[], ?::int[])
+         ON CONFLICT (round_id, entry_id) DO UPDATE SET crosses=excluded.crosses, recalled=excluded.recalled, borderline_tie=excluded.borderline_tie),
+       shut AS (UPDATE round SET status='closed' WHERE id=?::bigint)
+     ${AUDIT}`
+  ).run(roundId, ids, roundId, ids, rows.map((r) => r.crosses), rows.map((r) => (r.recalled ? 1 : 0)), rows.map((r) => (r.tie ? 1 : 0)), roundId,
+    db.competitionId, 'system', action, JSON.stringify(detail));
+}
+
+/** Everyone's place; the round is closed and the category finished. rows: [{ id, place, tie }] */
+function savePlaces(db, roundId, categoryId, rows, { action, detail }) {
+  const ids = rows.map((r) => r.id);
+  const places = rows.map((r) => r.place);
+  return db.prepare(
+    `WITH gone AS (DELETE FROM category_placing WHERE category_id=?::bigint AND entry_id <> ALL(?::bigint[])),
+       put AS (INSERT INTO category_placing (category_id, entry_id, place, tie)
+         SELECT ?::bigint, * FROM unnest(?::bigint[], ?::int[], ?::int[])
+         ON CONFLICT (category_id, entry_id) DO UPDATE SET place=excluded.place, tie=excluded.tie, computed_at=now(), pushed_at=NULL),
+       told AS (UPDATE entry e SET final_place=v.place FROM unnest(?::bigint[], ?::int[]) v(id, place) WHERE e.id=v.id),
+       shut AS (UPDATE round SET status='closed' WHERE id=?::bigint),
+       over AS (UPDATE category SET status='finished' WHERE id=?::bigint)
+     ${AUDIT}`
+  ).run(categoryId, ids, categoryId, ids, places, rows.map((r) => (r.tie ? 1 : 0)), ids, places, roundId, categoryId,
+    db.competitionId, 'system', action, JSON.stringify(detail));
+}
+
 /* ---- INTERMEDIATE: recall by total crosses ------------------------ */
 async function computeRecall(db, roundId) {
   const { round, cat, judges } = await roundContext(db, roundId);
-  if (battle.isBattle(cat, round.kind)) return battle.compute(db, round, judges, await loadMarks(db, roundId));
+  if (battle.isBattle(cat, round.kind)) return battle.compute(db, round, judges, await loadMarks(db, roundId), { saveRecall, savePlaces });
   if (!round.recall_count) throw new UserError('This round has no recall: compute it as a final');
-  const entries = await entriesInRound(db, roundId);
+  const [entries, marks] = await db.together(() => entriesInRound(db, roundId), () => loadMarks(db, roundId));
   const counted = new Set(judges.map((j) => j.id));
 
   const crosses = new Map();
-  for (const m of (await loadMarks(db, roundId)).rows) {
+  for (const m of marks.rows) {
     if (m.cross_mark && counted.has(m.official_id)) crosses.set(m.entry_id, (crosses.get(m.entry_id) || 0) + 1);
   }
   const couples = entries.map((e) => ({ id: e.id, crosses: crosses.get(e.id) || 0 }));
 
   const res = skating.recall(couples, round.recall_count);
 
-  await db.tx(async () => {
-    await db.prepare('DELETE FROM recall_result WHERE round_id=?').run(roundId);
-    const ins = db.prepare(
-      `INSERT INTO recall_result (round_id, entry_id, crosses, recalled, borderline_tie)
-       VALUES (?,?,?,?,?)`
-    );
-    for (const r of res.ranked) {
-      await ins.run(roundId, r.id, r.crosses, r.recalled ? 1 : 0, res.tiedAtCut.includes(r.id) ? 1 : 0);
-    }
-    await db.prepare("UPDATE round SET status='closed' WHERE id=?").run(roundId);
-    await audit(db, 'system', 'round.recall', {
-      roundId, recalled: res.recalled.length, borderlineTie: res.borderlineTie,
-    });
+  const tied = new Set(res.tiedAtCut);
+  await saveRecall(db, roundId, res.ranked.map((r) => ({ id: r.id, crosses: r.crosses, recalled: r.recalled, tie: tied.has(r.id) })), {
+    action: 'round.recall', detail: { roundId, recalled: res.recalled.length, borderlineTie: res.borderlineTie },
   });
 
   return {
@@ -118,16 +143,14 @@ async function computeRecall(db, roundId) {
 /* ---- FINAL: rules 1-8, write placing + final_place --------------- */
 async function computeFinal(db, roundId) {
   const { round, cat, dances, judges } = await roundContext(db, roundId);
-  if (battle.isBattle(cat, round.kind)) return battle.compute(db, round, judges, await loadMarks(db, roundId));
-  const entries = await entriesInRound(db, roundId);
+  if (battle.isBattle(cat, round.kind)) return battle.compute(db, round, judges, await loadMarks(db, roundId), { saveRecall, savePlaces });
+  const [entries, marks] = await db.together(() => entriesInRound(db, roundId), () => loadMarks(db, roundId));
 
   if (cat.judging_system === 'grading' || round.kind === 'grading') {
-    return await computeGradingResults(db, roundId, { round, cat, dances, judges, entries });
+    return await computeGradingResults(db, roundId, { round, cat, dances, judges, entries, marks });
   }
 
   if (cat.judging_system === 'js3.0') {
-    const marks = await loadMarks(db, roundId);
-
     const perDance = [];
     const couplesPoints = entries.map((e) => ({ id: e.id, total: 0 }));
 
@@ -173,20 +196,7 @@ async function computeFinal(db, roundId) {
 
     const finalPlacings = skating.placePointsFinal(couplesPoints);
 
-    await db.tx(async () => {
-      await db.prepare('DELETE FROM category_placing WHERE category_id=?').run(cat.id);
-      const ins = db.prepare(
-        'INSERT INTO category_placing (category_id, entry_id, place, tie) VALUES (?,?,?,?)'
-      );
-      const setFinal = db.prepare('UPDATE entry SET final_place=? WHERE id=?');
-      for (const r of finalPlacings) {
-        await ins.run(cat.id, r.id, r.place, r.tie ? 1 : 0);
-        await setFinal.run(r.place, r.id);
-      }
-      await db.prepare("UPDATE round SET status='closed' WHERE id=?").run(roundId);
-      await db.prepare("UPDATE category SET status='finished' WHERE id=?").run(cat.id);
-      await audit(db, 'system', 'round.final', { roundId, placed: finalPlacings.length });
-    });
+    await savePlaces(db, roundId, cat.id, finalPlacings, { action: 'round.final', detail: { roundId, placed: finalPlacings.length } });
 
     const numById = new Map(entries.map((e) => [e.id, e.start_number]));
     return {
@@ -194,8 +204,6 @@ async function computeFinal(db, roundId) {
       perDance,
     };
   }
-
-  const marks = await loadMarks(db, roundId);
 
   // build dances[] for the engine: each couple has a row of judge places
   const enginedances = dances.map((rd) => ({
@@ -211,20 +219,7 @@ async function computeFinal(db, roundId) {
 
   const { final, perDance } = skating.placeMultiDanceFinal(enginedances);
 
-  await db.tx(async () => {
-    await db.prepare('DELETE FROM category_placing WHERE category_id=?').run(cat.id);
-    const ins = db.prepare(
-      'INSERT INTO category_placing (category_id, entry_id, place, tie) VALUES (?,?,?,?)'
-    );
-    const setFinal = db.prepare('UPDATE entry SET final_place=? WHERE id=?');
-    for (const r of final) {
-      await ins.run(cat.id, r.id, r.place, r.tie ? 1 : 0);
-      await setFinal.run(r.place, r.id);
-    }
-    await db.prepare("UPDATE round SET status='closed' WHERE id=?").run(roundId);
-    await db.prepare("UPDATE category SET status='finished' WHERE id=?").run(cat.id);
-    await audit(db, 'system', 'round.final', { roundId, placed: final.length });
-  });
+  await savePlaces(db, roundId, cat.id, final, { action: 'round.final', detail: { roundId, placed: final.length } });
 
   // attach start numbers for display
   const numById = new Map(entries.map((e) => [e.id, e.start_number]));
@@ -237,9 +232,7 @@ async function computeFinal(db, roundId) {
 /* ---- GRADING: average scores -> grades (no ranking) -------------- */
 async function computeGradingResults(db, roundId, ctx) {
   const grading = require('./grading');
-  const { round, dances, judges, entries } = ctx;
-
-  const marks = await loadMarks(db, roundId);
+  const { dances, judges, entries, marks } = ctx;
 
   // Collect every score each dancer received, across all judges and dances.
   const rows = entries.map((e) => {
@@ -255,16 +248,14 @@ async function computeGradingResults(db, roundId, ctx) {
 
   const graded = grading.computeGrades(rows); // sorted by average desc
 
-  const upd = db.prepare('UPDATE entry SET grade=?, grade_average=?, final_place=? WHERE id=?');
-  await db.tx(async () => {
-    for (const [i, g] of graded.entries()) {
-      await upd.run(g.grade, g.average, i + 1, g.entry_id);
-    }
-    await db.prepare("UPDATE round SET status='closed' WHERE id=?").run(roundId);
-    await db.prepare("UPDATE category SET status='finished' WHERE id=(SELECT category_id FROM round WHERE id=?)").run(roundId);
-  });
-
-  await audit(db, 'scrutineer', 'grading.compute', { roundId, count: graded.length });
+  await db.prepare(
+    `WITH told AS (UPDATE entry e SET grade=v.grade, grade_average=v.average, final_place=v.place
+         FROM unnest(?::bigint[], ?::text[], ?::float8[], ?::int[]) v(id, grade, average, place) WHERE e.id=v.id),
+       shut AS (UPDATE round SET status='closed' WHERE id=?::bigint),
+       over AS (UPDATE category SET status='finished' WHERE id=(SELECT category_id FROM round WHERE id=?::bigint))
+     ${AUDIT}`
+  ).run(graded.map((g) => g.entry_id), graded.map((g) => g.grade), graded.map((g) => g.average), graded.map((g, i) => i + 1), roundId, roundId,
+    db.competitionId, 'scrutineer', 'grading.compute', JSON.stringify({ roundId, count: graded.length }));
 
   return {
     kind: 'grading',

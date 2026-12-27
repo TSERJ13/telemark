@@ -51,15 +51,16 @@ async function addDancers(db, catId, value) {
   const { n } = await db.prepare('SELECT COUNT(*) n FROM entry WHERE category_id=?').get(catId);
   if (n + list.length > MAX_DANCERS) throw new UserError(`No more than ${MAX_DANCERS} dancers in a category`);
   const { participants } = await db.prepare('SELECT participants FROM category WHERE id=?').get(catId);
-  for (const line of list) {
+  const people = list.map((line) => {
     const { name1, name2 } = participants === 'group' ? { name1: tournament.text(line, 120), name2: null } : parseDancer(line);
     if (participants === 'couple' && !name2) throw new UserError('error_need_partner');
     if (participants === 'solo' && name2) throw new UserError('error_solo_only');
-    await db.prepare(
-      `INSERT INTO entry (competition_id, category_id, name1, name2, added_manually, status)
-       VALUES (?,?,?,?,1,'active')`
-    ).run(db.competitionId, catId, name1, name2);
-  }
+    return { name1, name2 };
+  });
+  await db.prepare(
+    `INSERT INTO entry (competition_id, category_id, name1, name2, added_manually, status)
+     SELECT ?::bigint, ?::bigint, name1, name2, 1, 'active' FROM unnest(?::text[], ?::text[]) WITH ORDINALITY v(name1, name2, n) ORDER BY n`
+  ).run(db.competitionId, catId, people.map((p) => p.name1), people.map((p) => p.name2));
   const { registration_open } = await db.prepare('SELECT registration_open FROM competition WHERE id=?').get(db.competitionId);
   if (!registration_open) await registration.assignNumbers(db); // otherwise when it closes
 }
@@ -128,18 +129,16 @@ function createTournament(db, organizerId, body) {
 /** All the studio page shows, in one answer. */
 async function state(db, comp, { isOnline, panelOf }) {
   const all = (sql) => db.prepare(sql).all(comp.id);
-  const judges = await all(
-    "SELECT id, full_name, judge_letter, pin FROM official WHERE competition_id=? AND role='judge' ORDER BY judge_letter NULLS LAST, id");
-  const chairmen = await all("SELECT id, full_name, pin FROM official WHERE competition_id=? AND role='chairman' ORDER BY id");
-  const answers = await registration.answersByEntry(db);
-  const categories = await all(
-    `SELECT id, name, dances, judging_system, status, participants, age_group, min_age, max_age, starts_on, session_time, entry_fee FROM category WHERE competition_id=? ORDER BY category_order, id`);
-  const entries = await all(
-    `SELECT id, category_id, start_number, name1, name2, studio_name FROM entry
-     WHERE competition_id=? AND status<>'withdrawn' ORDER BY start_number NULLS LAST, id`);
-  const rounds = await all(
-    `SELECT r.id, r.category_id, r.kind, r.status, r.recall_count, r.active_judges_limit
-     FROM round r JOIN category c ON c.id=r.category_id WHERE c.competition_id=? ORDER BY r.ordinal`);
+  const [judges, chairmen, answers, categories, entries, rounds, deadline] = await db.together(
+    () => all("SELECT id, full_name, judge_letter, pin FROM official WHERE competition_id=? AND role='judge' ORDER BY judge_letter NULLS LAST, id"),
+    () => all("SELECT id, full_name, pin FROM official WHERE competition_id=? AND role='chairman' ORDER BY id"),
+    () => registration.answersByEntry(db),
+    () => all('SELECT id, name, dances, judging_system, status, participants, age_group, min_age, max_age, starts_on, session_time, entry_fee FROM category WHERE competition_id=? ORDER BY category_order, id'),
+    () => all(`SELECT id, category_id, start_number, name1, name2, studio_name FROM entry
+     WHERE competition_id=? AND status<>'withdrawn' ORDER BY start_number NULLS LAST, id`),
+    () => all(`SELECT r.id, r.category_id, r.kind, r.status, r.recall_count, r.active_judges_limit
+     FROM round r JOIN category c ON c.id=r.category_id WHERE c.competition_id=? ORDER BY r.ordinal`),
+    () => registration.deadlineDay(db, comp.id));
 
   for (const c of categories) {
     c.dances = tournament.dancesOf(c);
@@ -147,14 +146,16 @@ async function state(db, comp, { isOnline, panelOf }) {
     c.rounds = rounds.filter((r) => r.category_id === c.id).map((r) => ({ id: r.id, kind: r.kind, label: roundLabel(r.kind), status: r.status }));
     const last = rounds.filter((r) => r.category_id === c.id).at(-1);
     if (!last || last.status === 'closed') continue;
-    if (battle.isBattle(c, last.kind)) c.battles = await battle.battlesOf(db, last.id);
     // who has confirmed which dance of the round being judged
-    const dances = await db.prepare('SELECT id, dance_code FROM round_dance WHERE round_id=? ORDER BY dance_order').all(last.id);
-    const done = await db.prepare(
-      'SELECT c.official_id, c.round_dance_id FROM checksum c JOIN round_dance d ON d.id=c.round_dance_id WHERE d.round_id=?').all(last.id);
+    const [battles, dances, done, panel] = await db.together(
+      () => (battle.isBattle(c, last.kind) ? battle.battlesOf(db, last.id) : null),
+      () => db.prepare('SELECT id, dance_code FROM round_dance WHERE round_id=? ORDER BY dance_order').all(last.id),
+      () => db.prepare('SELECT c.official_id, c.round_dance_id FROM checksum c JOIN round_dance d ON d.id=c.round_dance_id WHERE d.round_id=?').all(last.id),
+      () => panelOf(db, last));
+    if (battles) c.battles = battles;
     c.progress = {
       firstDance: dances[0]?.id ?? null,
-      judges: (await panelOf(db, last)).map((j) => ({
+      judges: panel.map((j) => ({
         id: j.id, name: j.full_name, total: dances.length,
         done: done.filter((x) => x.official_id === j.id).length,
       })),
@@ -167,7 +168,7 @@ async function state(db, comp, { isOnline, panelOf }) {
     },
     registration: {
       open: registration.isOpen(comp), opened: !!comp.registration_opened_at,
-      deadline: await registration.deadlineDay(db, comp.id),
+      deadline: deadline,
       fields: comp.registration_fields, asked: registration.askedFields(comp, categories),
       list_public: comp.registration_list_public,
     },

@@ -19,22 +19,17 @@
 
 const { audit } = require('../db');
 const { isBattle } = require('./battle');
+const { UserError } = require('./errors');
 
 /* ---- read: the marking view for one judge on one dance ------------ */
 async function getMarkingView(db, roundDanceId, officialId) {
-  const rd = await db
+  const [rd, couples, cs] = await db.together(() => db
     .prepare(
-      `SELECT rd.id, rd.dance_code, rd.round_id, r.kind, r.recall_count, r.category_id
-       FROM round_dance rd JOIN round r ON r.id = rd.round_id
+      `SELECT rd.id, rd.dance_code, rd.round_id, r.kind, r.recall_count, r.category_id, c.judging_system
+       FROM round_dance rd JOIN round r ON r.id = rd.round_id JOIN category c ON c.id = r.category_id
        WHERE rd.id=?`
     )
-    .get(roundDanceId);
-  if (!rd) throw new Error('round_dance not found');
-
-  const cat = await db.prepare('SELECT judging_system FROM category WHERE id=?').get(rd.category_id);
-  const judgingSystem = cat ? cat.judging_system : 'relative';
-
-  const couples = await db
+    .get(roundDanceId), () => db
     .prepare(
       `SELECT he.heat_number, e.id AS entry_id, e.start_number, e.name1, e.name2, e.status,
               m.place, m.cross_mark, m.is_helpmark, m.confirmed_at,
@@ -46,7 +41,11 @@ async function getMarkingView(db, roundDanceId, officialId) {
        WHERE he.round_dance_id = ?
        ORDER BY he.heat_number, he.order_index, e.start_number`
     )
-    .all(officialId, roundDanceId);
+    .all(officialId, roundDanceId), () => db
+    .prepare('SELECT value, signed_at FROM checksum WHERE round_dance_id=? AND official_id=?')
+    .get(roundDanceId, officialId));
+  if (!rd) throw new Error('round_dance not found');
+  const judgingSystem = rd.judging_system;
 
   const battle = isBattle({ judging_system: judgingSystem }, rd.kind);
   const heats = {};
@@ -76,10 +75,6 @@ async function getMarkingView(db, roundDanceId, officialId) {
   const isFinal = String(rd.kind).toLowerCase() === 'final' && !battle;
   const isGrading = String(rd.kind).toLowerCase() === 'grading' || judgingSystem === 'grading';
   const target = battle ? pairs : isFinal ? numCouples : rd.recall_count;
-
-  const cs = await db
-    .prepare('SELECT value, signed_at FROM checksum WHERE round_dance_id=? AND official_id=?')
-    .get(roundDanceId, officialId);
 
   return {
     round_dance_id: roundDanceId,
@@ -239,6 +234,52 @@ function setScore(db, roundDanceId, officialId, entryId, value) {
     upsertMark(db, roundDanceId, officialId, entryId, { grade_score: v }));
 }
 
+/* ---- write: every mark of a dance at once ------------------------- *
+ * The tablet keeps the marks and sends them all each time, so one message is
+ * enough however fast a judge taps, and sending it twice changes nothing.
+ * With `confirm` the marks are checked, locked and get their checksum.
+ */
+async function saveMarks(db, view, officialId, marks, { confirm = false } = {}) {
+  const dance = view.round_dance_id;
+  const judged = Object.values(view.heats).flat().map((c) => c.entry_id);
+  const by = new Map(marks.map((m) => [m.entry_id, m]));
+  if (by.size !== marks.length || by.size !== judged.length || judged.some((id) => !by.has(id))) throw new UserError('error_marks_changed', 409);
+
+  const crosses = marks.filter((m) => m.cross_mark).length;
+  const places = marks.map((m) => m.place).filter((p) => p != null);
+  if (!view.isFinal && !view.isGrading && crosses > view.target) return { ok: false, reason: 'limit', target: view.target };
+  if (view.battle && Object.values(view.heats).some((pair) => pair.filter((c) => by.get(c.entry_id).cross_mark).length > 1)) return { ok: false, reason: 'limit', target: 1 };
+  if (new Set(places).size !== places.length || places.some((p) => p > view.numCouples)) throw new UserError('error_marks_changed', 409);
+  const sum = computeChecksum(view, marks);
+  if (confirm && !sum.valid) return { ok: false, reason: 'invalid', checksum: sum };
+
+  const col = (k) => marks.map((m) => m[k] ?? null);
+  const COLS = ['place', 'cross_mark', 'is_helpmark', 'grade_score', 'score_tq', 'score_mm', 'score_ps', 'score_cp'];
+  const saved = await db.lockTx(`marks:${dance}:${officialId}`, () => db.prepare(
+    `WITH put AS (
+       INSERT INTO mark (round_dance_id, official_id, confirmed_at, entry_id, ${COLS.join(', ')})
+       SELECT ?::bigint, ?::bigint, CASE WHEN ?::boolean THEN now() END, v.*
+       FROM unnest(?::bigint[], ?::int[], ?::int[], ?::int[], ?::float8[], ?::float8[], ?::float8[], ?::float8[], ?::float8[]) v
+       WHERE NOT EXISTS (SELECT 1 FROM mark WHERE round_dance_id=?::bigint AND official_id=?::bigint AND confirmed_at IS NOT NULL)
+       ON CONFLICT (round_dance_id, official_id, entry_id)
+       DO UPDATE SET confirmed_at=excluded.confirmed_at, ${COLS.map((c) => `${c}=excluded.${c}`).join(', ')}
+       RETURNING 1)
+     ${confirm ? `, sum AS (
+       INSERT INTO checksum (round_dance_id, official_id, value) SELECT ?::bigint, ?::bigint, ? WHERE EXISTS (SELECT 1 FROM put)
+       ON CONFLICT (round_dance_id, official_id) DO UPDATE SET value=excluded.value)
+     , log AS (
+       INSERT INTO audit_log (competition_id, actor, action, detail) SELECT ?::bigint, ?, 'mark.confirm', ?::jsonb WHERE EXISTS (SELECT 1 FROM put))` : ''}
+     SELECT COUNT(*) AS n FROM put`
+  ).get(dance, officialId, confirm, col('entry_id'), ...COLS.map(col), dance, officialId,
+    ...(confirm ? [dance, officialId, sum.value, db.competitionId, String(officialId), JSON.stringify({ roundDanceId: dance, checksum: sum.value })] : [])));
+  if (!saved.n) {
+    // the answer to an earlier confirmation was lost on the way and the tablet asks again
+    const was = confirm && await db.prepare('SELECT value FROM checksum WHERE round_dance_id=? AND official_id=?').get(dance, officialId);
+    if (was?.value !== sum.value) return { ok: false, reason: 'locked' };
+  }
+  return { ok: true, ...(confirm ? { checksum: sum, confirmedAt: true } : {}) };
+}
+
 /* ---- confirm a dance: validate, store checksum, lock marks -------- */
 function confirmDance(db, roundDanceId, officialId) {
   return db.lockTx(`marks:${roundDanceId}:${officialId}`, async () => {
@@ -290,6 +331,6 @@ async function reopenDance(db, roundDanceId, officialId, actor = 'chairman') {
 }
 
 module.exports = {
-  getMarkingView, setPlace, setCross, setHelp, setComponents, setScore,
+  getMarkingView, setPlace, setCross, setHelp, setComponents, setScore, saveMarks,
   confirmDance, signChecksum, reopenDance, computeChecksum,
 };

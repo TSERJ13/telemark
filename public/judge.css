@@ -99,3 +99,5 @@ footer .grow { flex: 1; }
 .names button:active { background: var(--rose); color: #fff; }
 .names b { font: 800 34px/1 var(--bib); }
 .names small { display: block; font-size: 14px; font-weight: 400; }
+#offlineLine { position: fixed; inset: 0 0 auto; z-index: 10; margin: 0; padding: 10px 20px; background: #fff; color: var(--rose, #d9155a); font-size: 16px; font-weight: 600; text-align: center; }
+#offlineLine[hidden] { display: none; }

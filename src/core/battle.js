@@ -15,7 +15,6 @@
  */
 
 const crypto = require('node:crypto');
-const { audit } = require('../db');
 const { UserError } = require('./errors');
 const { BATTLE_FROM_SELECTION, battleRound } = require('../../public/programme');
 
@@ -111,31 +110,24 @@ async function placings(db, categoryId, finalId) {
 }
 
 /** Count the votes of a round; the final also gives the places. */
-async function compute(db, round, judges, marks) {
-  const [dance] = await db.prepare('SELECT id FROM round_dance WHERE round_id=?').all(round.id);
-  const battles = await battlesOf(db, round.id);
+async function compute(db, round, judges, marks, { saveRecall, savePlaces }) {
+  const [[dance], battles] = await db.together(
+    () => db.prepare('SELECT id FROM round_dance WHERE round_id=?').all(round.id),
+    () => battlesOf(db, round.id));
+  const rows = [];
+  for (const { sides } of battles) {
+    const votes = sides.map((s) => judges.filter((j) => marks.get(dance.id, j.id, s.id)?.cross_mark).length);
+    const first = judges.map((j) => sides.findIndex((s) => marks.get(dance.id, j.id, s.id)?.cross_mark)).find((i) => i >= 0);
+    const winner = sides.length === 1 ? 0 : votes[0] === votes[1] ? first : votes[0] > votes[1] ? 0 : 1;
+    if (winner === undefined) throw new UserError('Some judges have not finished yet', 409);
+    sides.forEach((s, i) => rows.push({ id: s.id, crosses: votes[i], recalled: i === winner, tie: false }));
+  }
+  const note = { action: 'round.battle', detail: { roundId: round.id, battles: battles.length } };
   await db.tx(async () => {
-    await db.prepare('DELETE FROM recall_result WHERE round_id=?').run(round.id);
-    for (const { sides } of battles) {
-      const votes = sides.map((s) => judges.filter((j) => marks.get(dance.id, j.id, s.id)?.cross_mark).length);
-      const first = judges.map((j) => sides.findIndex((s) => marks.get(dance.id, j.id, s.id)?.cross_mark)).find((i) => i >= 0);
-      const winner = sides.length === 1 ? 0 : votes[0] === votes[1] ? first : votes[0] > votes[1] ? 0 : 1;
-      if (winner === undefined) throw new UserError('Some judges have not finished yet', 409);
-      for (const [i, s] of sides.entries()) {
-        await db.prepare('INSERT INTO recall_result (round_id, entry_id, crosses, recalled, borderline_tie) VALUES (?,?,?,?,0)')
-          .run(round.id, s.id, votes[i], i === winner ? 1 : 0);
-      }
-    }
-    await db.prepare("UPDATE round SET status='closed' WHERE id=?").run(round.id);
+    await saveRecall(db, round.id, rows, note);
     if (round.kind === 'final') {
-      await db.prepare('DELETE FROM category_placing WHERE category_id=?').run(round.category_id);
-      for (const p of await placings(db, round.category_id, round.id)) {
-        await db.prepare('INSERT INTO category_placing (category_id, entry_id, place, tie) VALUES (?,?,?,?)').run(round.category_id, p.id, p.place, p.tie ? 1 : 0);
-        await db.prepare('UPDATE entry SET final_place=? WHERE id=?').run(p.place, p.id);
-      }
-      await db.prepare("UPDATE category SET status='finished' WHERE id=?").run(round.category_id);
+      await savePlaces(db, round.id, round.category_id, await placings(db, round.category_id, round.id), { action: 'round.final', detail: { roundId: round.id } });
     }
-    await audit(db, 'system', 'round.battle', { roundId: round.id, battles: battles.length });
   });
   return { battles: await battlesOf(db, round.id) };
 }

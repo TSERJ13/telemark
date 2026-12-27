@@ -945,7 +945,13 @@
     'drop-category': async (id) => { if (await asyncConfirm(tf('st_delete_category', { name: find.category(id).name }))) await api(`/api/categories/${id}`, 'DELETE'); },
     'drop-dancer': async (id) => { if (await asyncConfirm(tf('st_remove_dancer', { name: nameOf(find.dancer(id)) }))) await api(`/api/entries/${id}`, 'DELETE'); },
     start: (id) => { onFloor = id; return api(`/api/studio/categories/${id}/start`, 'POST', {}); },
-    finish: (id) => api(`/api/studio/rounds/${id}/finish`, 'POST', {}),
+    finish: async (id, el) => {
+      el.textContent = t('st_counting');
+      const { results: counted } = await api(`/api/studio/rounds/${id}/finish`, 'POST', {});
+      results.set(id, counted); // comes with the answer, so it is on the screen at once
+      const round = state.categories.flatMap((c) => c.rounds).find((r) => r.id === id);
+      if (round) { round.status = 'closed'; turn++; render(); }
+    },
     next: (id) => api(`/api/studio/rounds/${id}/next`, 'POST', {}),
     public: (_, el) => api('/api/studio/results-public', 'PUT', { on: el.checked }),
     'share-results': () => share(`${state.competition.name}. ${t('st_results')}: ${resultsUrl()}`),
@@ -972,18 +978,28 @@
   // ── Keeping up to date ────────────────────────────────────────────────
   async function load() {
     const next = await api('/api/studio');
-    for (const round of (next?.categories || []).map((c) => c.rounds.at(-1))) {
-      if (round?.status === 'closed' && !results.has(round.id)) results.set(round.id, await api(`/api/scrutineer/round/${round.id}/results`));
-    }
+    await Promise.all((next?.categories || []).map((c) => c.rounds.at(-1)).filter((round) => round?.status === 'closed' && !results.has(round.id))
+      .map(async (round) => { results.set(round.id, await api(`/api/scrutineer/round/${round.id}/results`)); }));
     return next;
   }
   let turn = 0;
-  async function refresh() {
+  let asking = null;
+  let again = null;
+  /**
+   * One question at a time. Whoever needs news while one is on its way waits for
+   * the next: answers are never thrown away because more judges have confirmed.
+   */
+  function refresh() {
+    if (asking) return (again ||= asking.then(() => { again = null; return refresh(); }));
+    asking = update().finally(() => { asking = null; });
+    return asking;
+  }
+  async function update() {
     if (elsewhere()) return;
-    const mine = ++turn;
+    const mine = turn;
     try {
       const next = await load();
-      if (mine !== turn || elsewhere()) return;
+      if (mine !== turn || elsewhere()) return; // the screen has moved on since
       state = next;
       if (state) render(); else location.replace('#list');
     } catch (e) { console.error(e); if (!state) main.innerHTML = `<p class="muted">${h(e.message)}</p>`; }
@@ -1003,7 +1019,7 @@
     };
     ws.onclose = () => { if (socket === ws) setTimeout(() => { if (socket === ws) connect(); }, 3000); };
   }
-  setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+  setInterval(() => { if (!document.hidden && !asking) refresh(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
   function route() {

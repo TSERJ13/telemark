@@ -60,6 +60,7 @@
   </div>
 </div>
 <main id="main"></main>
+<p id="offlineLine" role="status" hidden></p>
 <footer id="footer" style="display:none">
   <span class="cs" id="cs">–</span>
   <span class="grow"></span>
@@ -146,6 +147,67 @@ const POST = (p, b) => {
   apiQueue = currentPromise.catch(() => {});
   return currentPromise;
 };
+
+/**
+ * The marks live on the tablet. Every tap shows at once and is kept in the
+ * tablet's memory; the server gets all marks of the dance in one message, one
+ * message at a time. A lost connection or a closed page loses nothing.
+ */
+const keptKey = () => `tm_marks_${me.id}_${view.round_dance_id}`;
+const marksOf = (v) => Object.values(v.heats).flat().map((c) => ({
+  entryId: c.entry_id, place: c.place, cross: c.cross, help: c.help, score: c.grade_score, tq: c.score_tq, mm: c.score_mm, ps: c.score_ps, cp: c.score_cp,
+}));
+let saving = null;   // the message on its way
+let unsaved = false; // something was tapped after it left
+let retry = null;
+function touched() {
+  updateUI();
+  try { localStorage.setItem(keptKey(), JSON.stringify(marksOf(view))); } catch (_) {}
+  unsaved = true;
+  clearTimeout(retry);
+  retry = setTimeout(save, 400); // a judge taps many in a row
+}
+function save() {
+  if (saving || confirming || !unsaved || !view || view.confirmed || !me) return;
+  clearTimeout(retry);
+  const v = view, key = keptKey(), path = '/api/judge/' + me.id + '/dance/' + v.round_dance_id + '/marks';
+  unsaved = false;
+  let lost = false;
+  saving = api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ marks: marksOf(v) }) }, 0).then((r) => {
+    if (!r.ok) throw Object.assign(new Error(r.reason === 'limit' ? tf('st_j_limit', { n: r.target }) : 'error_marks_changed'), { isPermanent: true });
+    if (!unsaved) localStorage.removeItem(key);
+  }).catch((e) => {
+    if (view !== v || confirming || v.confirmed) return; // the confirmation carries all marks itself
+    if (e.isPermanent) { localStorage.removeItem(key); unsaved = false; flash(errText(e)); if (rdid) loadDance(); return; }
+    unsaved = true; // no connection: the marks stay here and go out when it is back
+    lost = true;
+  }).finally(() => {
+    saving = null;
+    offline(lost);
+    if (lost) retry = setTimeout(save, 2000); else save();
+  });
+}
+/** Says that marks wait on the tablet, so nobody taps them again. */
+function offline(on) {
+  const line = document.getElementById('offlineLine');
+  line.hidden = !on;
+  line.textContent = on ? t('st_j_offline') : '';
+}
+/** Marks left on this tablet when the page was closed or the connection was lost. */
+function restoreMarks() {
+  if (view.confirmed) { localStorage.removeItem(keptKey()); return; }
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(keptKey())); } catch (_) {}
+  if (!Array.isArray(kept)) return;
+  const by = new Map(kept.map((m) => [m.entryId, m]));
+  const all = Object.values(view.heats).flat();
+  if (by.size !== all.length || all.some((c) => !by.has(c.entry_id))) { localStorage.removeItem(keptKey()); return; } // another draw
+  for (const c of all) {
+    const m = by.get(c.entry_id);
+    Object.assign(c, { place: m.place, cross: m.cross, help: m.help, grade_score: m.score, score_tq: m.tq, score_mm: m.mm, score_ps: m.ps, score_cp: m.cp });
+  }
+  unsaved = true;
+}
 window.onSignedOut = () => logout();
 let competitionName='Telemark', studio=false, me=null, view=null, rdid=null, activeRound=null, socket=null;
 
@@ -241,11 +303,19 @@ function startPolling() {
   pollInterval = setInterval(pollActiveRound, 3000);
 }
 
-async function pollActiveRound() {
+let polling = null, pollAgain = false;
+function pollActiveRound() {
+  if (polling) { pollAgain = true; return polling; }
+  polling = askActiveRound().finally(() => { polling = null; if (pollAgain) { pollAgain = false; pollActiveRound(); } });
+  return polling;
+}
+async function askActiveRound() {
   if (!me) return;
   try {
+    const before = confirms;
     const active = await api('/api/judge/' + me.id + '/active-round');
     if (!me) return;
+    if (before !== confirms || confirming) { pollAgain = true; return; } // asked before the last confirmation
     if ('studioMode' in active) studio = !!active.studioMode;
     document.body.classList.toggle('studio', studio);
     
@@ -456,8 +526,14 @@ async function signIn(body){
 async function loadDance(){
   if(!me||!rdid) return;
   try {
-    view=await api('/api/judge/'+me.id+'/dance/'+rdid);
+    const dance = rdid;
+    const fresh = await api('/api/judge/'+me.id+'/dance/'+dance);
+    if (rdid !== dance) return;
+    view = fresh;
+    unsaved = false;
+    restoreMarks();
     render();
+    save();
   } catch(e) {
     alert(e.message || 'Error loading dance');
   }
@@ -606,16 +682,10 @@ function sideButton(c, pair) {
   b.dataset.entryId = c.entry_id;
   b.textContent = c.number;
   b.disabled = view.confirmed;
-  b.onclick = async () => {
+  b.onclick = () => {
     if (c.cross) return;
-    const before = pair.map((x) => x.cross);
-    const undo = (msg) => { pair.forEach((x, i) => { x.cross = before[i]; }); updateUI(); flash(msg); };
     pair.forEach((x) => { x.cross = x === c; });
-    updateUI();
-    try {
-      const r = await POST('/api/judge/' + me.id + '/dance/' + rdid + '/cross', { entryId: c.entry_id, value: true });
-      if (r && !r.ok) undo(r.error || t('st_offline_msg'));
-    } catch (err) { undo(errText(err)); }
+    touched();
   };
   return b;
 }
@@ -631,16 +701,7 @@ function gradeRow(c){
     const b=el('button','pl'+(c.grade_score===s?' on':''));b.textContent=s;
     b.setAttribute('data-score', s);
     b.disabled=view.confirmed;
-    b.onclick=async()=>{
-      if (c.grade_score === s) return;
-      const old = c.grade_score;
-      c.grade_score = s;
-      updateUI();
-      try {
-        const r = await POST('/api/judge/'+me.id+'/dance/'+rdid+'/score',{entryId:c.entry_id,value:s});
-        if (r && !r.ok) { c.grade_score = old; flash(r.error || 'შეცდომა'); updateUI(); }
-      } catch(err) { c.grade_score = old; flash(errText(err)); updateUI(); }
-    };
+    b.onclick=()=>{ if (c.grade_score !== s) { c.grade_score = s; touched(); } };
     wrap.appendChild(b);
   }
   row.appendChild(wrap); return row;
@@ -656,33 +717,12 @@ function finalRow(c){
     const b=el('button','pl'+(c.place===p?' on':''));b.textContent=p;
     b.setAttribute('data-place', p);
     b.disabled=view.confirmed;
-    b.onclick=async()=>{ 
+    b.onclick=()=>{
       if (c.place === p) return;
-      
-      const oldPlace = c.place;
-      const flat = Object.values(view.heats).flat();
-      const conflict = flat.find(x => x.place === p);
-      const oldConflictPlace = conflict ? conflict.place : null;
-      if (conflict) {
-        conflict.place = null;
-      }
+      const other = Object.values(view.heats).flat().find(x => x.place === p); // a place belongs to one
+      if (other) other.place = null;
       c.place = p;
-      updateUI();
-      
-      try {
-        const r = await POST('/api/judge/'+me.id+'/dance/'+rdid+'/place',{entryId:c.entry_id,place:p});
-        if (r && !r.ok) {
-          c.place = oldPlace;
-          if (conflict) conflict.place = oldConflictPlace;
-          flash(r.error || 'შეცდომა');
-          updateUI();
-        }
-      } catch(err) {
-        c.place = oldPlace;
-        if (conflict) conflict.place = oldConflictPlace;
-        flash(errText(err));
-        updateUI();
-      }
+      touched();
     };
     wrap.appendChild(b);
   }
@@ -709,57 +749,22 @@ function interTile(c) {
     const dot = document.createElement('div');
     dot.className = 'pdot' + (c.help >= i ? ' on' : '');
     dot.setAttribute('data-dot-index', i);
-    dot.onclick = async (e) => {
+    dot.onclick = (e) => {
       e.stopPropagation();
       if (view.confirmed) return;
-      
-      const nextVal = c.help >= i ? i - 1 : i;
-      const oldVal = c.help;
-      
-      c.help = nextVal;
-      updateUI();
-      
-      try {
-        const r = await POST('/api/judge/'+me.id+'/dance/'+rdid+'/help', {entryId: c.entry_id, value: nextVal});
-        if (r && !r.ok) {
-          c.help = oldVal;
-          flash(r.error || 'შეცდომა');
-          updateUI();
-        }
-      } catch (err) {
-        c.help = oldVal;
-        flash(errText(err));
-        updateUI();
-      }
+      c.help = c.help >= i ? i - 1 : i;
+      touched();
     };
     dotsWrap.appendChild(dot);
   }
   tile.appendChild(dotsWrap);
 
   // Click tile = toggle cross
-  tile.onclick = async () => {
+  tile.onclick = () => {
     if (view.confirmed) return;
-    
-    const oldCross = c.cross;
+    if (!c.cross && Object.values(view.heats).flat().filter((x) => x.cross).length >= view.target) { flash(tf('st_j_limit', { n: view.target })); return; }
     c.cross = !c.cross;
-    updateUI();
-    
-    try {
-      const r = await POST('/api/judge/'+me.id+'/dance/'+rdid+'/cross', {entryId: c.entry_id, value: c.cross});
-      if (r && !r.ok) {
-        c.cross = oldCross;
-        if (r.reason === 'limit') {
-          flash(tf('st_j_limit', { n: view.target }));
-        } else {
-          flash(r.error || 'შეცდომა');
-        }
-        updateUI();
-      }
-    } catch (err) {
-      c.cross = oldCross;
-      flash(errText(err));
-      updateUI();
-    }
+    touched();
   };
 
   return tile;
@@ -821,12 +826,7 @@ function componentCard(c) {
   return card;
 }
 
-async function adjustComponent(c, key, delta) {
-  const oldTq = c.score_tq;
-  const oldMm = c.score_mm;
-  const oldPs = c.score_ps;
-  const oldCp = c.score_cp;
-  
+function adjustComponent(c, key, delta) {
   let tq = c.score_tq ?? 7.00;
   let mm = c.score_mm ?? 7.00;
   let ps = c.score_ps ?? 7.00;
@@ -841,29 +841,7 @@ async function adjustComponent(c, key, delta) {
   c.score_mm = mm;
   c.score_ps = ps;
   c.score_cp = cp;
-  updateUI();
-  
-  try {
-    const r = await POST('/api/judge/' + me.id + '/dance/' + rdid + '/components', {
-      entryId: c.entry_id,
-      tq, mm, ps, cp
-    });
-    if (r && !r.ok) {
-      c.score_tq = oldTq;
-      c.score_mm = oldMm;
-      c.score_ps = oldPs;
-      c.score_cp = oldCp;
-      flash(r.error || 'შეცდომა');
-      updateUI();
-    }
-  } catch (err) {
-    c.score_tq = oldTq;
-    c.score_mm = oldMm;
-    c.score_ps = oldPs;
-    c.score_cp = oldCp;
-    flash(errText(err));
-    updateUI();
-  }
+  touched();
 }
 
 function updateChecksum(){
@@ -912,17 +890,45 @@ function updateChecksum(){
       btn.disabled=false; btn.textContent=t('sign_btn'); btn.onclick=openSignModal;
     }
   } else { 
-    btn.disabled=!valid; btn.textContent=t('st_j_confirm'); btn.onclick=confirmDance; 
+    if (!confirming) { btn.disabled=!valid; btn.textContent=t('st_j_confirm'); } btn.onclick=confirmDance; 
   }
 }
 
+let confirming = false;
+let confirms = 0;
 async function confirmDance(){
+  if (confirming) return;
+  confirming = true;
+  const btn = document.getElementById('confirm');
+  btn.disabled = true;
+  btn.textContent = t('st_j_sending');
+  document.getElementById('main').inert = true; // what is on the screen is what is confirmed
+  const v = view, dance = rdid, key = keptKey();
   try {
-    const r = await POST('/api/judge/'+me.id+'/dance/'+rdid+'/confirm');
-    if(!r || !r.ok){ flash('Checksum invalid'); return; }
-    if (studio) { rdid = null; await pollActiveRound(); } else loadDance();
+    unsaved = false;
+    clearTimeout(retry);
+    // all marks go with it; an earlier message still on its way can no longer change them
+    const r = await POST('/api/judge/'+me.id+'/dance/'+dance+'/confirm', { marks: marksOf(v) });
+    if(!r || !r.ok){ flash(t('error_marks_changed')); localStorage.removeItem(key); await loadDance(); return; }
+    localStorage.removeItem(key);
+    confirms++;
+    v.confirmed = true;
+    unsaved = false;
+    offline(false);
+    if (studio) { // the next dance at once; the server is asked behind it
+      rdid = null;
+      const done = activeRound?.dances.find((d) => d.id === dance);
+      if (done) { done.confirmed = true; renderRoundDashboard(activeRound); }
+      pollActiveRound();
+    } else await loadDance();
   } catch(err) {
     flash(errText(err));
+    if (err.isPermanent && rdid) await loadDance();
+    else if (view === v) { unsaved = true; retry = setTimeout(save, 2000); }
+  } finally {
+    confirming = false;
+    document.getElementById('main').inert = false;
+    if (view && rdid) updateChecksum();
   }
 }
 
@@ -1045,7 +1051,7 @@ async function submitSignature() {
 }
 
 function el(t,c){const e=document.createElement(t);if(c)e.className=c;return e;}
-const errText = (err) => err.isPermanent ? err.message : 'კავშირის შეცდომა';
+const errText = (err) => t(err.isPermanent ? err.message : 'st_offline_msg');
 function flash(msg){const f=document.getElementById('cs');const o=f.textContent;f.textContent=msg;setTimeout(()=>f.textContent=o,1200);}
 
 let lastActivity = Date.now();

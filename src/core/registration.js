@@ -75,6 +75,7 @@ async function assignNumbers(db) {
      FROM entry e JOIN category c ON c.id=e.category_id
      WHERE e.competition_id=? AND e.status<>'withdrawn' ORDER BY c.category_order, c.id, e.id`
   ).all(db.competitionId);
+  if (rows.every((e) => e.start_number)) return;
   let { last } = await db.prepare('SELECT COALESCE(MAX(start_number),0) AS last FROM entry WHERE competition_id=?').get(db.competitionId);
   const who = (e) => JSON.stringify([e.name1, e.name2, e.studio_name].map((s) => String(s ?? '').toLowerCase())
     .concat((e.people || []).map((p) => p.birth_year ?? '')));
@@ -82,12 +83,14 @@ async function assignNumbers(db) {
   const taken = new Set();
   const keep = (e, n) => { taken.add(`${e.category_id}:${n}`); if (!numbers.has(who(e))) numbers.set(who(e), n); };
   rows.filter((e) => e.start_number).forEach((e) => keep(e, e.start_number));
+  const given = [];
   for (const e of rows.filter((x) => !x.start_number)) {
     const same = numbers.get(who(e));
     const n = same && !taken.has(`${e.category_id}:${same}`) ? same : ++last;
     keep(e, n);
-    await db.prepare('UPDATE entry SET start_number=? WHERE id=?').run(n, e.id);
+    given.push([e.id, n]);
   }
+  await db.prepare(`UPDATE entry e SET start_number=v.n FROM unnest(?::bigint[], ?::int[]) v(id, n) WHERE e.id=v.id`).run(given.map((g) => g[0]), given.map((g) => g[1]));
 }
 
 /** Call inside the `numbers` lock, so nobody registers while numbers are given. */

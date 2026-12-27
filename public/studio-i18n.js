@@ -1,6 +1,10 @@
 /** Texts of the start page, the studio page and the judge's phone. Loaded after i18n.js. */
 Object.assign(translations.en, {
   pr_title: 'Profile',
+  st_counting: 'Counting…',
+  st_j_sending: 'Sending…',
+  st_j_offline: 'No connection. Your marks are kept on this tablet and will be sent when it is back.',
+  error_marks_changed: 'Something changed in this dance. Check the marks and confirm again.',
   nav_organizers: 'For organizers',
   pf_results_none: 'No tournament has published its results yet.',
   pf_by_studio: 'By studio',
@@ -578,6 +582,10 @@ Object.assign(translations.en, {
 });
 Object.assign(translations.ka, {
   pr_title: 'პროფილი',
+  st_counting: 'ითვლება…',
+  st_j_sending: 'იგზავნება…',
+  st_j_offline: 'კავშირი არ არის. შეფასებები ამ პლანშეტში ინახება და კავშირის აღდგენისთანავე გაიგზავნება.',
+  error_marks_changed: 'ამ ცეკვაში რაღაც შეიცვალა. გადაამოწმეთ შეფასებები და თავიდან დაადასტურეთ.',
   nav_organizers: 'ორგანიზატორებს',
   pf_results_none: 'შედეგები ჯერ არც ერთ ტურნირს არ გამოუქვეყნებია.',
   pf_by_studio: 'სტუდიების მიხედვით',
@@ -1155,6 +1163,10 @@ Object.assign(translations.ka, {
 });
 Object.assign(translations.ru, {
   pr_title: 'Профиль',
+  st_counting: 'Подсчёт…',
+  st_j_sending: 'Отправка…',
+  st_j_offline: 'Нет связи. Оценки сохранены на планшете и отправятся, когда связь вернётся.',
+  error_marks_changed: 'В этом танце что-то изменилось. Проверьте оценки и подтвердите ещё раз.',
   nav_organizers: 'Организаторам',
   pf_results_none: 'Пока ни один турнир не опубликовал результаты.',
   pf_by_studio: 'По студиям',

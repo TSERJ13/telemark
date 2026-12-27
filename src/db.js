@@ -62,16 +62,29 @@ class Db {
     };
   }
 
+  /**
+   * Run reads that do not need each other at the same time: the database is a
+   * network trip away. Inside a transaction there is one connection, so in turn.
+   */
+  async together(...reads) {
+    if (!currentTx.getStore()) return Promise.all(reads.map((f) => f()));
+    const out = [];
+    for (const f of reads) out.push(await f());
+    return out;
+  }
+
   /** Run fn in a transaction. Nested calls join the outer one. */
-  async tx(fn) {
+  async tx(fn, lock) {
     if (currentTx.getStore()) return fn();
-    return this.driver.transaction((runner) => currentTx.run(runner, fn));
+    return this.driver.transaction((runner) => currentTx.run(runner, fn), lock);
   }
 
   /** Transaction that also waits for others using the same key. */
   async lockTx(key, fn) {
+    const name = `telemark:${key}`;
+    if (!currentTx.getStore() && this.driver.locksOnBegin && /^[\w:-]+$/.test(name)) return this.tx(fn, name);
     return this.tx(async () => {
-      await this.query('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`telemark:${key}`]);
+      await this.query('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [name]);
       return fn();
     });
   }
@@ -97,11 +110,13 @@ function pgDriver(connectionString) {
 
   return {
     query: async (sql, params) => shape(await pool.query(sql, params)),
-    async transaction(fn) {
+    locksOnBegin: true,
+    async transaction(fn, lock) {
       const client = await pool.connect();
       let broken = null;
       try {
-        await client.query('BEGIN');
+        // the lock goes in the same message; its name is only letters, digits, ':' and '-'
+        await client.query(lock ? `BEGIN; SELECT pg_advisory_xact_lock(hashtextextended('${lock}', 0))` : 'BEGIN');
         const out = await fn({ query: async (sql, params) => shape(await client.query(sql, params)) });
         await client.query('COMMIT');
         return out;

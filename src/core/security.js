@@ -89,6 +89,7 @@ async function resetPassword(db, token, password) {
      WHERE id=? AND is_active RETURNING id, email, display_name`).get(hash, salt, id);
   if (!user) throw new UserError('error_reset_link', 400);
   await db.prepare('DELETE FROM auth_session WHERE organizer_id=?').run(user.id);
+  forgetSessions();
   return user;
 }
 
@@ -99,6 +100,7 @@ async function changePassword(db, session, current, password) {
   const salt = newSalt();
   await db.prepare('UPDATE organizer SET password_hash=?, password_salt=? WHERE id=?').run(await hashSecret(password, salt), salt, session.organizerId);
   await db.prepare('DELETE FROM auth_session WHERE organizer_id=? AND token_hash<>?').run(session.organizerId, session.tokenHash);
+  forgetSessions();
   await db.prepare('DELETE FROM organizer_token WHERE organizer_id=?').run(session.organizerId);
 }
 
@@ -121,6 +123,7 @@ async function syncAdminAccount(db, { email, password } = {}) {
   await db.prepare('UPDATE organizer SET password_hash=?, password_salt=?, is_active=true WHERE id=?')
     .run(await hashSecret(password, salt), salt, existing.id);
   await db.prepare('DELETE FROM auth_session WHERE organizer_id=?').run(existing.id);
+  forgetSessions();
   return true;
 }
 
@@ -136,6 +139,7 @@ async function setChairmanPin(db, pin) {
     .run(await hashSecret(pin, salt), salt, db.competitionId);
   // sessions opened with the previous PIN stop working
   await db.prepare("DELETE FROM auth_session WHERE kind='chairman' AND official_id IS NULL AND competition_id=?").run(db.competitionId);
+  forgetSessions();
   await audit(db, 'system', 'chairman.pin_set', null);
 }
 
@@ -171,6 +175,28 @@ async function issueSession(db, { kind, organizerId = null, competitionId = null
 /** The session behind a token, with `competitionId` = the tournament it may work on. */
 async function findSession(db, token) {
   if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
+  const hash = sha256(token);
+  const known = recent.get(hash);
+  if (known && known.until > Date.now()) return { ...known.session };
+  const asked = changes;
+  const session = await readSession(db, hash);
+  if (session && asked === changes) {
+    if (recent.size > 5000) recent.clear();
+    recent.set(hash, { session, until: Date.now() + REMEMBER });
+  }
+  return session && { ...session };
+}
+
+/**
+ * Tablets ask often, and the same session is behind every question, so it is
+ * remembered for a few seconds. Anything that may change a session forgets all.
+ */
+const REMEMBER = 5000;
+const recent = new Map();
+let changes = 0;
+function forgetSessions() { changes++; recent.clear(); }
+
+async function readSession(db, hash) {
   const s = await db.prepare(
     `SELECT s.kind, s.organizer_id, s.competition_id, s.official_id, s.token_hash, o.email, c.id AS open_id
      FROM auth_session s
@@ -180,7 +206,7 @@ async function findSession(db, token) {
          SELECT 1 FROM competition_member m
          WHERE m.competition_id = c.id AND m.organizer_id = s.organizer_id AND m.role IN ('admin','scrutineer')))
      WHERE s.token_hash=? AND s.expires_at > now() AND (s.organizer_id IS NULL OR o.is_active)`
-  ).get(sha256(token));
+  ).get(hash);
   if (!s) return null;
   return {
     kind: s.kind,
@@ -193,16 +219,17 @@ async function findSession(db, token) {
 }
 
 const openTournament = (db, session, competitionId) =>
-  db.prepare('UPDATE auth_session SET active_competition_id=? WHERE token_hash=?').run(competitionId, session.tokenHash);
+  db.prepare('UPDATE auth_session SET active_competition_id=? WHERE token_hash=?').run(competitionId, session.tokenHash).finally(forgetSessions);
 
 const revokeSession = (db, session) =>
-  db.prepare('DELETE FROM auth_session WHERE token_hash=?').run(session.tokenHash);
+  db.prepare('DELETE FROM auth_session WHERE token_hash=?').run(session.tokenHash).finally(forgetSessions);
 
 const revokeOfficial = (db, officialId) =>
-  db.prepare('DELETE FROM auth_session WHERE official_id=?').run(officialId);
+  db.prepare('DELETE FROM auth_session WHERE official_id=?').run(officialId).finally(forgetSessions);
 
 async function cleanup(db) {
   await db.prepare('DELETE FROM auth_session WHERE expires_at < now()').run();
+  forgetSessions();
   await db.prepare("DELETE FROM login_attempt WHERE attempted_at < now() - interval '1 day'").run();
   await db.prepare("DELETE FROM organizer_token WHERE expires_at < now() - interval '1 day'").run();
 }
@@ -238,6 +265,6 @@ async function countAttempt(db, scope, limits) {
 module.exports = {
   createOrganizer, verifyLogin, requestReset, resetPassword, changePassword, syncAdminAccount,
   isPinSet, setChairmanPin, verifyPin, setLocked, isLocked,
-  issueSession, findSession, openTournament, revokeSession, revokeOfficial, cleanup,
+  issueSession, findSession, forgetSessions, openTournament, revokeSession, revokeOfficial, cleanup,
   countAttempt,
 };
