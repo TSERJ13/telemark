@@ -16,11 +16,11 @@
 <script src="/programme.js"></script>
 <script src="/studio-i18n.js"></script>
 <script src="/session.js" data-roles="organizer"></script>
-<script>if (!TMSession.token()) location.replace('/#login=/club.html');</script>
 </head>
 <body class="site">
 <header class="bar"></header><script src="/bar.js"></script>
 <main id="main" class="club"></main>
+<script src="/sheet.js"></script>
 <script src="/club.js"></script>
 <script>Club.page(document.getElementById('main')).catch((e) => { document.getElementById('main').textContent = e.message; });</script>
 </body>

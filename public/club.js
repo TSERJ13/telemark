@@ -62,81 +62,129 @@ window.Club = (() => {
     host.querySelectorAll('.roster > li').forEach((li) => { li.hidden = q && !li.dataset.name.includes(q); });
   };
   const search = (n) => (n > 8 ? `<input type="search" placeholder="${h(t('cl_find'))}" aria-label="${h(t('cl_find'))}" />` : '');
-  const parsed = (d) => ({ ...d, name: undefined });
 
-  // ── My studio ─────────────────────────────────────────────────────────
+  // ── My studio: #register, #dancers, #details ─────────────────────────
+  const intro = (back) => `<div class="studio-new"><h2>${h(t('cl_intro'))}</h2><p>${h(t('cl_intro_text'))}</p>
+    <div class="actions"><a class="btn main" href="/#register=${encodeURIComponent(back)}">${h(t('cl_home'))}</a><a class="btn" href="/#login=${encodeURIComponent(back)}">${h(t('log_in'))}</a></div></div>`;
   async function page(host) {
-    let club = await call('GET', '');
-    let open = null; // the dancer being changed
-    let tournaments = [];
-    const load = async () => { club = await call('GET', ''); draw(); };
-    function draw() {
-      if (!club) { host.innerHTML = `<h1>${h(t('cl_title'))}</h1>${createForm()}`; return; }
-      const typed = host.querySelector('[type=search]')?.value || '';
-      const more = host.querySelector('details[open]')?.dataset.name;
-      host.innerHTML = `<h1>${h(club.name)}</h1><p class="muted">${h([club.city, club.country].filter(Boolean).join(', '))}</p>
-        <section><div class="headline"><h2>${h(t('cl_dancers'))}: ${club.dancers.length}</h2></div>
-          ${addForm()}
-          <details data-name="paste"><summary>${h(t('cl_paste'))}</summary><form data-act="paste"><label class="field"><span>${h(t('cl_paste_hint'))}</span>
-            <textarea name="list" rows="6" required placeholder="${h(t('cl_paste_example'))}"></textarea></label><p class="error" role="alert"></p>
-            <button type="submit" class="btn" style="margin-top:12px">${h(t('cl_paste_go'))}</button></form></details>
-          ${search(club.dancers.length)}<ul class="roster">${club.dancers.map((d) => `<li data-name="${h(`${d.first} ${d.last}`.toLowerCase())}" class="${open === d.id ? 'open' : ''}">
-            <button type="button" class="row-btn" data-open="${d.id}" aria-expanded="${open === d.id}"><b>${h(nameOf(d))}</b><span>${h(d.birth_year || t('cl_no_year'))}</span></button>
-            ${open === d.id ? `<form class="inner" data-act="change"><div class="fields">${personal(d, { birth_year: false })}${input('licence', d.licence)}${input('class', d.class)}</div>
-              <p class="error" role="alert"></p><div class="row"><button type="submit" class="btn main">${h(t('st_save'))}</button><button type="button" class="btn link danger" data-remove>${h(t('cl_remove'))}</button></div></form>` : ''}</li>`).join('')}</ul></section>
-        <section><h2>${h(t('cl_open_now'))}</h2>${tournaments.length ? `<ul class="list">${tournaments.map((x) => `<li><span><b>${h(x.name)}</b><br><span class="muted">${h([dayText(x.event_date), x.location].filter(Boolean).join(', '))}</span></span>
-          <a class="btn main small" href="/tournament.html?t=${encodeURIComponent(x.slug)}#register">${h(t('rg_submit'))}</a></li>`).join('')}</ul>` : `<p class="muted">${h(t('cl_none_open'))}</p>`}</section>
-        <details data-name="details"><summary>${h(t('cl_details'))}</summary><form data-act="details"><div class="fields">${input('name', club.name, true)}${DETAILS.map((k) => input(k, club[k])).join('')}</div>
-          <p class="error" role="alert"></p><button type="submit" class="btn main" style="margin-top:16px">${h(t('st_save'))}</button></form></details>`;
-      if (host.querySelector('[type=search]')) host.querySelector('[type=search]').value = typed;
-      if (more) host.querySelector(`details[data-name=${more}]`).open = true;
-      words(host);
+    if (!TMSession.token()) {
+      const show = () => { host.innerHTML = `<h1>${h(t('cl_nav'))}</h1>${intro('/club.html')}`; };
+      window.addEventListener('languageChanged', show);
+      show();
+      return;
     }
-    forms(host, {
-      create: async (f) => { await call('PUT', '', f); await load(); host.querySelector('[name=first]').focus(); },
-      details: async (f) => { await call('PUT', '', f); showToast(t('pf_saved'), 'success'); await load(); },
-      add: async (f) => { await call('POST', '/dancers', { dancers: [parsed(f)] }); await load(); host.querySelector('.add-dancer [name=first]').focus(); },
-      change: async (f) => { await call('PUT', `/dancers/${open}`, parsed(f)); open = null; showToast(t('pf_saved'), 'success'); await load(); },
-      paste: async (f, form) => {
-        const dancers = f.list.split('\n').map((x) => x.replace(/^\s*\d{1,3}[.)]\s+/, '').replace(/[,;\t]+/g, ' ').trim()).filter(Boolean).map((x) => {
-          const m = /^(\S+)\s+(.+?)(?:\s+(\d{4}))?$/.exec(x);
-          if (!m) throw new Error(tf('cl_bad_line', { line: x }));
-          return { first: m[1], last: m[2], birth_year: m[3] };
-        });
-        const r = await call('POST', '/dancers', { dancers });
-        form.closest('details').open = false;
-        showToast(tf('cl_added', { n: r.added }), 'success');
-        await load();
+    let club;
+    let cups;
+    [club, cups] = await Promise.all([call('GET', ''), fetch('/api/calendar').then((r) => r.json()).catch(() => [])]);
+    cups = cups.filter((x) => x.phase === 'open');
+    let cup = cups[0]?.slug;
+    let open = null; // the dancer being changed
+    host.innerHTML = '<div class="club-top"></div><div class="club-pane"></div>';
+    const top = host.firstChild;
+    const TABS = ['register', 'dancers', 'details'];
+    const tab = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : club.dancers.length && cups.length ? 'register' : 'dancers');
+    /** A new element for every view, so that what one view listens to ends with it. */
+    const fresh = () => { const el = document.createElement('div'); el.className = 'club-pane'; host.lastChild.replaceWith(el); return el; };
+    const load = async () => { club = await call('GET', ''); };
+
+    const VIEWS = {
+      async register(pane) {
+        if (!cups.length) { pane.innerHTML = `<div class="empty"><p>${h(t('cl_none_open'))}</p></div>`; return; }
+        pane.innerHTML = `<div class="cups" role="radiogroup" aria-label="${h(t('cl_open_now'))}">${cups.map((x) => `<label class="option"><input type="radio" name="cup" value="${h(x.slug)}" ${x.slug === cup ? 'checked' : ''} />
+          <span><b>${h(x.name)}</b><small>${h([dayText(x.event_date), x.location].filter(Boolean).join(', '))}</small></span></label>`).join('')}</div><div id="entry"></div>`;
+        const show = async () => {
+          const box = document.createElement('div');
+          box.id = 'entry';
+          pane.lastChild.replaceWith(box);
+          const slug = cup;
+          try {
+            const res = await fetch(`/api/register/${encodeURIComponent(slug)}`);
+            const data = await res.json();
+            if (!res.ok) throw new Error(t(data.error));
+            if (box.isConnected) await entry(box, { slug, page: data, inside: true, changed: () => {} });
+          } catch (e) { box.innerHTML = `<p class="error" role="alert">${h(e instanceof TypeError ? t('st_offline_msg') : e.message)}</p>`; }
+        };
+        pane.querySelector('.cups').onchange = (e) => { cup = e.target.value; show(); };
+        await show();
       },
-    });
-    host.addEventListener('input', (e) => { if (e.target.type === 'search') words(host); });
-    host.addEventListener('click', async (e) => {
-      const row = e.target.closest('[data-open]');
-      if (row) { open = open === +row.dataset.open ? null : +row.dataset.open; draw(); host.querySelector(`[data-open="${row.dataset.open}"]`).focus(); }
-      if (e.target.closest('[data-remove]')) {
-        const d = club.dancers.find((x) => x.id === open);
-        if (!await asyncConfirm(tf('cl_remove_sure', { name: `${d.first} ${d.last}` }))) return;
-        try { await call('DELETE', `/dancers/${d.id}`); open = null; await load(); } catch (err) { showToast(err.message, 'error'); }
-      }
-    });
+      dancers(pane) {
+        const draw = () => {
+          const typed = pane.querySelector('[type=search]')?.value || '';
+          const pasting = pane.querySelector('details')?.open;
+          pane.innerHTML = `${addForm()}
+            <details><summary>${h(t('cl_paste'))}</summary><form data-act="paste"><label class="field"><span>${h(t('cl_paste_hint'))}</span>
+              <textarea name="list" rows="6" required placeholder="${h(t('cl_paste_example'))}"></textarea></label><p class="error" role="alert"></p>
+              <button type="submit" class="btn" style="margin-top:12px">${h(t('cl_paste_go'))}</button></form></details>
+            ${club.dancers.length ? '' : `<div class="empty"><p>${h(t('cl_first'))}</p></div>`}${search(club.dancers.length)}
+            <ul class="roster">${club.dancers.map((d) => `<li data-name="${h(`${d.first} ${d.last}`.toLowerCase())}" class="${open === d.id ? 'open' : ''}">
+              <button type="button" class="row-btn" data-open="${d.id}" aria-expanded="${open === d.id}"><b>${h(nameOf(d))}</b><span>${h(d.birth_year || t('cl_no_year'))}</span></button>
+              ${open === d.id ? `<form class="inner" data-act="change"><div class="fields">${personal(d, { birth_year: false })}${input('licence', d.licence)}${input('class', d.class)}</div>
+                <p class="error" role="alert"></p><div class="row"><button type="submit" class="btn main">${h(t('st_save'))}</button><button type="button" class="btn link danger" data-remove>${h(t('cl_remove'))}</button></div></form>` : ''}</li>`).join('')}</ul>
+            ${club.dancers.length && cups.length ? `<p style="margin-top:24px"><a class="btn main" href="#register">${h(t('cl_go_register'))}</a></p>` : ''}`;
+          if (pane.querySelector('[type=search]')) pane.querySelector('[type=search]').value = typed;
+          pane.querySelector('details').open = !!pasting;
+          words(pane);
+          header();
+        };
+        const again = async () => { await load(); draw(); };
+        forms(pane, {
+          add: async (f) => { await call('POST', '/dancers', { dancers: [f] }); await again(); pane.querySelector('.add-dancer [name=first]').focus(); },
+          change: async (f) => { await call('PUT', `/dancers/${open}`, f); open = null; showToast(t('pf_saved'), 'success'); await again(); },
+          paste: async (f, form) => {
+            const dancers = f.list.split('\n').map((x) => x.replace(/^\s*\d{1,3}[.)]\s+/, '').replace(/[,;\t]+/g, ' ').trim()).filter(Boolean).map((x) => {
+              const m = /^(\S+)\s+(.+?)(?:\s+(\d{4}))?$/.exec(x);
+              if (!m) throw new Error(tf('cl_bad_line', { line: x }));
+              return { first: m[1], last: m[2], birth_year: m[3] };
+            });
+            const { added } = await call('POST', '/dancers', { dancers });
+            form.closest('details').open = false;
+            showToast(tf('cl_added', { n: added }), 'success');
+            await again();
+          },
+        });
+        pane.addEventListener('input', (e) => { if (e.target.type === 'search') words(pane); });
+        pane.addEventListener('click', async (e) => {
+          const row = e.target.closest('[data-open]');
+          if (row) { open = open === +row.dataset.open ? null : +row.dataset.open; draw(); pane.querySelector(`[data-open="${row.dataset.open}"]`).focus(); }
+          if (e.target.closest('[data-remove]')) {
+            const d = club.dancers.find((x) => x.id === open);
+            if (!await asyncConfirm(tf('cl_remove_sure', { name: `${d.first} ${d.last}` }))) return;
+            try { await call('DELETE', `/dancers/${d.id}`); open = null; await again(); } catch (err) { showToast(err.message, 'error'); }
+          }
+        });
+        draw();
+      },
+      details(pane) {
+        pane.innerHTML = `<form data-act="details"><div class="fields studio-fields">${input('name', club.name, true)}${DETAILS.map((k) => input(k, club[k])).join('')}</div>
+          <p class="error" role="alert"></p><button type="submit" class="btn main" style="margin-top:16px">${h(t('st_save'))}</button></form>`;
+        forms(pane, { details: async (f) => { await call('PUT', '', f); showToast(t('pf_saved'), 'success'); await load(); header(); } });
+      },
+    };
+    function header() {
+      top.innerHTML = club ? `<h1>${h(club.name)}</h1><nav class="tabs">${TABS.map((x) => `<a href="#${x}" ${x === tab() ? 'aria-current="page"' : ''}>${h(t(`cl_tab_${x}`))}${x === 'dancers' && club.dancers.length ? ` ${club.dancers.length}` : ''}</a>`).join('')}</nav>` : `<h1>${h(t('cl_title'))}</h1>`;
+    }
+    function draw() {
+      header();
+      const pane = fresh();
+      if (club) { VIEWS[tab()](pane); return; }
+      pane.innerHTML = createForm();
+      forms(pane, { create: async (f) => { await call('PUT', '', f); await load(); draw(); host.querySelector('.add-dancer [name=first]')?.focus(); } });
+    }
     window.addEventListener('languageChanged', draw);
+    window.addEventListener('hashchange', async () => { await load().catch(() => {}); draw(); });
     draw();
-    try {
-      tournaments = (await (await fetch('/api/calendar')).json()).filter((x) => x.phase === 'open');
-      if (tournaments.length && !host.contains(document.activeElement)) draw();
-    } catch { /* the list of tournaments is an extra */ }
   }
 
   // ── On a tournament's page ────────────────────────────────────────────
-  const memory = { picked: new Map(), partner: {}, open: null, club: undefined, sent: [], done: 0, note: '', consent: false }; // survives a change of tab or language
-  async function entry(host, { slug, page: cup, sheet, changed }) {
-    const m = memory;
+  const memories = {}; // by tournament: what is chosen survives a change of tab or language
+  async function entry(host, { slug, page: cup, changed, inside }) {
+    const m = memories[slug] ||= { picked: new Map(), partner: {}, open: null, club: undefined, sent: [], done: 0, note: '', consent: false };
     const refresh = async () => { [m.club, m.sent] = await Promise.all([call('GET', ''), call('GET', `/entries/${slug}`)]); };
-    if (m.club === undefined) {
+    if (!m.club || inside) { // inside: the list may have changed on another tab
       host.innerHTML = `<p class="muted">${h(t('pf_loading'))}</p>`;
       try { await refresh(); } catch (e) { host.innerHTML = `<p class="error" role="alert">${h(e.message)}</p>`; return; }
       if (!host.isConnected) return;
-      for (const d of m.club?.dancers || []) if (d.partner_id) m.partner[d.id] = d.partner_id;
+      for (const d of m.club?.dancers || []) if (d.partner_id) m.partner[d.id] ??= d.partner_id;
     }
     const free = cup.categories.filter((c) => !c.started && c.participants !== 'group');
     const need = (k) => cup.fields[k] === 'required';
@@ -160,13 +208,20 @@ window.Club = (() => {
       m.sent.filter((e) => e.dancer1_id === id || e.dancer2_id === id).length];
     const status = (d) => {
       const [now, before] = counts(d.id);
+      if (!now && !before && d.birth_year) {
+        const n = fitting(`${d.id}`).list.length;
+        return `<small>${h(n ? tf('cl_fits', { n }) : t(suits(d) ? 'cl_fits_couple' : 'cl_fits_none'))}</small>`;
+      }
       return `${now ? `<em>${h(tf('rg_chosen', { n: now }))}</em>` : ''}${before ? `<i>${h(tf('cl_sent_n', { n: before }))}</i>` : ''}`;
     };
+    const kindOf = (key) => free.filter((c) => !c.participants || c.participants === (idsOf(key).length === 2 ? 'couple' : 'solo'));
+    /** Is there anything for this dancer? Alone, or in a couple with somebody. */
+    const suits = (d) => fitting(`${d.id}`).list.length || (couples && m.club.dancers.some((x) => x.id !== d.id && fitting(keyOf(d.id, x.id)).list.length));
     const block = (key) => {
       const { list, own } = fitting(key);
       const before = sentFor(key);
       return `<div data-key="${key}">${before.length ? `<p class="before">${h(tf('cl_before', { list: before.map((e) => e.category).join(', ') }))}</p>` : ''}
-        ${list.length ? sheet(list, own, new Set([...(m.picked.get(key) || [])].map(String))) : before.length ? '' : `<p class="muted">${h(t('rg_no_categories'))}</p>`}</div>`;
+        ${list.length ? categorySheet(cup, list, own, new Set([...(m.picked.get(key) || [])].map(String))) : before.length ? '' : `<p class="muted">${h(noCategory(kindOf(key), idsOf(key).map((id) => find(id).birth_year), cup.year))}</p>`}</div>`;
     };
     function panel(d) {
       const missing = lacks(d);
@@ -194,13 +249,15 @@ window.Club = (() => {
     function draw() {
       if (!m.club) { host.innerHTML = createForm(); return; }
       const typed = host.querySelector('[type=search]')?.value || '';
+      const can = new Map(m.club.dancers.map((d) => [d.id, !d.birth_year || counts(d.id).some(Boolean) || suits(d)]));
+      const [able, rest] = [true, false].map((x) => m.club.dancers.filter((d) => !!can.get(d.id) === x)); // whoever can dance here comes first
       const lost = DETAILS.filter((k) => need(k) && !m.club[k]);
       const names = [...new Map(m.sent.map((e) => [[e.name1, e.name2].filter(Boolean).join(' & '), []]))].map(([who]) => who);
-      host.innerHTML = `<div class="headline"><h2>${h(m.club.name)}</h2><a class="btn link" href="/club.html">${h(t('cl_manage'))}</a></div>
+      host.innerHTML = `${inside ? '' : `<div class="headline"><h2>${h(m.club.name)}</h2><a class="btn link" href="/club.html#dancers">${h(t('cl_manage'))}</a></div>`}
         ${m.done ? `<div class="notice good" role="status"><p><b>${h(tf('cl_done', { n: m.done }))}</b></p></div>` : ''}
         ${lost.length ? `<form class="notice" data-act="details"><div><p>${h(t('cl_lost'))}</p><div class="fields">${lost.map((k) => input(k, '', true)).join('')}</div><p class="error" role="alert"></p></div><button type="submit" class="btn">${h(t('st_save'))}</button></form>` : ''}
         <p class="muted" style="margin-top:12px">${h(t(m.club.dancers.length ? 'cl_tap' : 'cl_first'))}</p>${search(m.club.dancers.length)}
-        <ul class="roster">${m.club.dancers.map((d) => `<li data-name="${h(`${d.first} ${d.last}`.toLowerCase())}" data-id="${d.id}" class="${m.open === d.id ? 'open' : ''}">
+        <ul class="roster">${[...able, ...rest].map((d) => `<li data-name="${h(`${d.first} ${d.last}`.toLowerCase())}" data-id="${d.id}" class="${m.open === d.id ? 'open' : ''}">
           <button type="button" class="row-btn" data-open="${d.id}" aria-expanded="${m.open === d.id}"><b>${h(nameOf(d))}</b><span>${h(d.birth_year || '')}</span><span class="count">${status(d)}</span></button>${m.open === d.id ? panel(d) : ''}</li>`).join('')}</ul>
         <h3 class="add-title">${h(t('cl_add'))}</h3>${addForm()}
         ${names.length ? `<h2 style="margin-top:36px">${h(t('cl_sent'))}: ${m.sent.length}</h2><table class="grid"><tbody>${m.sent.map((e) => `<tr><td class="wide">${h([e.name1, e.name2].filter(Boolean).join(' & '))}<small>${h(e.category)}</small></td>
@@ -226,7 +283,7 @@ window.Club = (() => {
         create: async (f) => { await call('PUT', '', f); await load(); host.querySelector('.add-dancer [name=first]').focus(); },
         details: async (f) => { await call('PUT', '', f); await load(); },
         add: async (f) => {
-          const { ids: [id] } = await call('POST', '/dancers', { dancers: [parsed(f)] });
+          const { ids: [id] } = await call('POST', '/dancers', { dancers: [f] });
           m.open = id;
           await load();
           host.querySelector(`[data-open="${id}"]`).focus();
@@ -276,5 +333,5 @@ window.Club = (() => {
     }
     draw();
   }
-  return { page, entry };
+  return { page, entry, intro };
 })();

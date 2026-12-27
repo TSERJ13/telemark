@@ -325,3 +325,15 @@ body.site {
 :is(.club, #entry) input[type=search] { display: block; width: 100%; max-width: 420px; min-height: 48px; margin-top: 16px; padding: 8px 14px; font: inherit; color: inherit; background: #fff; border: 1px solid var(--edge); border-radius: 8px; }
 .add-dancer input, .add-dancer .btn { min-height: 50px !important; height: 50px; }
 #entry .ticket #summary b { white-space: normal; }
+
+.club-top h1 { overflow-wrap: anywhere; }
+.club-pane details { margin-top: 8px; }
+.cups { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 20px; }
+.cups .option { margin: 0; }
+.cups .option small { display: block; color: var(--muted); }
+.site .cups .option:has(input:checked) { background: var(--night); border-color: var(--night); }
+.cups .option:has(input:checked) small { color: #fff; }
+.studio-fields { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 20px; }
+.row-btn small { font-size: 14px; color: var(--muted); }
+.pitch .second { margin-left: 8px; }
+@media (max-width: 560px) { .pitch .btn.big { width: 100%; } .pitch .second { margin: 10px 0 0; } .row-btn { flex-wrap: wrap; } .row-btn .count { flex-basis: 100%; margin-left: 20px; justify-content: flex-start; text-align: left; } .row-btn .count:empty { display: none; } }

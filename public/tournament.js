@@ -41,41 +41,9 @@
     <label class="field"><span>${h(t('rg_last'))}</span><input type="text" name="last${n}" maxlength="50" autocomplete="off" required /></label>
     ${field('birth_year', `birth_year${n}`)}${field('licence', `licence${n}`)}</div>`;
 
-  /** "Solo 4-Dance Junior 1" -> "4 dances"; a name the organizer typed stays as it is. */
-  function label(c) {
-    const words = Programme.shortName(c).replace(/^\d+-Dance/, (x) => x.replace('-', '')).split(' ');
-    const known = words.map((w) => {
-      const n = /^(\d+)Dance$/.exec(w);
-      return n ? tf(n[1] === '1' ? 'rg_n_dance' : n[1] < 5 ? 'rg_n_dances' : 'rg_n_many', { n: n[1] })
-        : { Standard: t('st_standard'), Latin: t('st_latin'), Beginners: t('rg_beginners') }[w];
-    });
-    return known.every(Boolean) ? known.join(', ') : Programme.shortName(c);
-  }
   const crew = () => `<div class="who" role="group" aria-label="${h(t('rg_group'))}">
     <label class="field wide"><span>${h(t('rg_team'))}</span><input type="text" name="team" maxlength="100" autocomplete="off" required /></label>
     <label class="field all"><span>${h(t('rg_members'))} <small class="inline">${h(t('rg_optional'))}</small></span><input type="text" name="members" maxlength="500" autocomplete="off" /></label></div>`;
-  const LETTER = { W: 'W', T: 'T', VW: 'V', F: 'F', Q: 'Q', SB: 'S', CC: 'C', RU: 'R', PD: 'P', JI: 'J' };
-  /** Categories as a sheet: a row each, a column for every dance, a dot where it is danced. */
-  function sheet(list, own, ticked) {
-    const dances = Programme.DANCES.filter((d) => list.some((c) => c.dances.includes(d)));
-    const fees = list.some((c) => Number(c.entry_fee));
-    const gap = (d) => (d === 'SB' || (d === dances.find((x) => Programme.DANCES.indexOf(x) > 4) && d !== dances[0]) ? 'latin' : '');
-    const row = (c) => {
-      const more = [Programme.groupName(c.age_group) !== own && Programme.shortName(c) !== c.name ? Programme.groupName(c.age_group)
-        : Programme.isStyle(c.dances) && yearsText(c, page.year) && tf('st_born', { years: yearsText(c, page.year) }),
-        c.session_time && [c.starts_on && c.starts_on !== page.event_date ? c.starts_on.split('-').reverse().slice(0, 2).join('.') : '', c.session_time].filter(Boolean).join(', ')].filter(Boolean).join(', ');
-      return `<label class="line"><input type="checkbox" name="category" value="${c.id}" ${ticked.has(String(c.id)) ? 'checked' : ''}
-          aria-label="${h([c.name, ...categoryFacts(c, page.event_date)].join(', '))}" />
-        <span class="what"><b>${h(label(c))}</b>${more ? `<small>${h(more)}</small>` : ''}</span>
-        ${dances.map((d) => `<i class="${c.dances.includes(d) ? 'on' : ''} ${gap(d)}"></i>`).join('')}
-        ${fees ? `<span class="fee">${Number(c.entry_fee) || ''}</span>` : ''}</label>`;
-    };
-    return `<div class="sheet" style="--n:${dances.length}"><div class="line top ${dances.length || fees ? '' : 'bare'}" aria-hidden="true"><span></span><span class="what"></span>
-        ${dances.map((d) => `<span class="d ${gap(d)}">${LETTER[d]}</span>`).join('')}${fees ? `<span class="fee">${h(t('rg_fee'))}</span>` : ''}</div>
-      ${Programme.arrange(list).flatMap((s) => s.categories).map(row).join('')}</div>
-      <p class="key" ${dances.length ? '' : 'hidden'}>${dances.map((d) => `<span><b>${LETTER[d]}</b> ${h(danceName(d))}</span>`).join(' ')}</p>`;
-  }
-
   // ── The page around the form ──────────────────────────────────────────
   let results = null;
   const timed = () => page.categories.filter((c) => c.session_time);
@@ -159,10 +127,8 @@
     main.querySelector('.ways-in').onchange = (e) => { kept = typedNow() || kept; way = e.target.value; redraw(kept); main.querySelector('[name=way]:checked').focus(); };
     const box = main.querySelector('#entry');
     if (way === 'club') {
-      const back = encodeURIComponent(`/tournament.html?t=${slug}#register`);
-      if (signedIn) Club.entry(box, { slug, page, sheet, changed: async () => { page = await call('GET').catch(() => page); heading(); } });
-      else box.innerHTML = `<div class="studio-new"><h2>${h(t('cl_intro'))}</h2><p>${h(t('cl_intro_text'))}</p>
-        <div class="actions"><a class="btn main" href="/#register=${back}">${h(t('create_account'))}</a><a class="btn" href="/#login=${back}">${h(t('log_in'))}</a></div></div>`;
+      if (signedIn) Club.entry(box, { slug, page, changed: async () => { page = await call('GET').catch(() => page); heading(); } });
+      else box.innerHTML = Club.intro(`/tournament.html?t=${slug}#register`);
       return;
     }
     const free = page.categories.filter((c) => !c.started);
@@ -187,6 +153,7 @@
         ? person(1, tf('rg_dancer_n', { n: 1 })) + person(2, tf('rg_dancer_n', { n: 2 })) : person(1, '');
       fill(typed);
     }
+    let only = null;
     /** Categories of this kind; if ages matter, only after the birth years and only those they fit. */
     function categories() {
       const ticked = new Set([...form.querySelectorAll('[name=category]:checked')].map((x) => x.value));
@@ -195,10 +162,12 @@
       const all = free.filter((c) => (c.participants ? c.participants === kind() : kind() !== 'group'));
       const list = ages ? all.filter((c) => Programme.fits(c, ages)) : all;
       const own = ages && list.some((c) => !Programme.isStyle(c.dances)) ? Programme.groupName(Programme.groupOf(ages)) : '';
+      if (ages && list.length === 1 && only !== list[0].id) ticked.add(String(list[0].id)); // nothing to choose from
+      only = ages && list.length === 1 ? list[0].id : null;
       const wait = born.length > 0 && !ages && all.some(Programme.hasAgeLimit);
       form.querySelector('#categories').innerHTML = `<h2>${h(t('rg_categories'))}${own ? `: ${h(own)}` : ''}</h2>
-        <p class="muted">${h(t(wait ? (born.length > 1 ? 'rg_need_years' : 'rg_need_year') : list.length ? 'rg_tap' : 'rg_no_categories'))}</p>
-        ${wait || !list.length ? '' : sheet(list, own, ticked)}`;
+        <p class="muted">${h(!wait && !list.length ? noCategory(all, born.map(Number), page.year) : t(wait ? (born.length > 1 ? 'rg_need_years' : 'rg_need_year') : 'rg_tap'))}</p>
+        ${wait || !list.length ? '' : categorySheet(page, list, own, ticked)}`;
     }
     /** What is about to be sent, always in sight next to the button. */
     function summary() {
