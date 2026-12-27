@@ -18,7 +18,7 @@
     ${signedIn ? '' : `${link('/#login', 'log_in', 'login')}${link('/#register', 'create_account', 'btn main join')}`}
     <details class="drop me ${signedIn ? '' : 'narrow'}"><summary>${signedIn ? '<span class="face"></span>' : '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'}</summary>
       <div class="panel">${signedIn ? '<p class="who"></p>' : ''}<div class="narrow">${links}</div>
-        ${signedIn ? `${link('/studio.html#list', 'st_tournaments')}${link('/studio.html#new', 'st_create')}${link('/studio.html#account', 'pr_title')}<button type="button" data-out data-i18n="st_sign_out"></button>`
+        ${signedIn ? `${link('/studio.html#list', 'st_tournaments')}${link('/club.html', 'cl_title')}${link('/studio.html#new', 'st_create')}${link('/studio.html#account', 'pr_title')}<button type="button" data-out data-i18n="st_sign_out"></button>`
     : link('/#login', 'log_in') + link('/#register', 'create_account')}</div></details>`;
 
   const drops = [...bar.querySelectorAll('details')];

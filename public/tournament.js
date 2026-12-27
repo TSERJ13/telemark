@@ -22,6 +22,7 @@
   };
   let page = null;
   let problem = null;
+  let way = null; // 'club': from a studio's list, 'one': one form for one dancer or couple
   let done = null; // what was just sent, for the thank-you screen
 
   async function call(method, body) {
@@ -151,11 +152,24 @@
     }
     if (!page.open) { main.innerHTML = `<div class="empty"><b>${h(t('error_rg_closed'))}</b></div>`; return; }
 
+    const signedIn = !!TMSession.token();
+    way ||= signedIn ? 'club' : 'one';
+    main.innerHTML = `<div class="chips two ways-in" role="radiogroup" aria-label="${h(t('rg_kind'))}">${[['club', 'cl_way'], ['one', 'cl_way_one']].map(([k, name]) => `
+      <label class="chip"><input type="radio" name="way" value="${k}" ${k === way ? 'checked' : ''} /><span>${h(t(name))}</span></label>`).join('')}</div><div id="entry"></div>`;
+    main.querySelector('.ways-in').onchange = (e) => { kept = typedNow() || kept; way = e.target.value; redraw(kept); main.querySelector('[name=way]:checked').focus(); };
+    const box = main.querySelector('#entry');
+    if (way === 'club') {
+      const back = encodeURIComponent(`/tournament.html?t=${slug}#register`);
+      if (signedIn) Club.entry(box, { slug, page, sheet, changed: async () => { page = await call('GET').catch(() => page); heading(); } });
+      else box.innerHTML = `<div class="studio-new"><h2>${h(t('cl_intro'))}</h2><p>${h(t('cl_intro_text'))}</p>
+        <div class="actions"><a class="btn main" href="/#register=${back}">${h(t('create_account'))}</a><a class="btn" href="/#login=${back}">${h(t('log_in'))}</a></div></div>`;
+      return;
+    }
     const free = page.categories.filter((c) => !c.started);
     const kinds = [['solo', 'rg_solo'], ['couple', 'rg_couple'], ['group', 'rg_group']]
       .filter(([k]) => free.some((c) => (c.participants ? c.participants === k : k !== 'group')));
-    main.innerHTML = `
-      <form class="entry-form" novalidate>
+    box.innerHTML = `
+      <form class="entry-form one" novalidate>
         <div class="chips two" role="radiogroup" aria-label="${h(t('rg_kind'))}" ${kinds.length > 1 ? '' : 'hidden'}>${kinds.map(([k, name], i) => `
           <label class="chip"><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'} /><span>${h(t(name))}</span></label>`).join('')}</div>
         <div class="fields"><div id="people"></div>${SHARED.map((k) => field(k)).join('')}</div>
@@ -164,7 +178,7 @@
         <div class="ticket"><p class="error" role="alert"></p><div class="row"><p id="summary"></p>
           <button type="submit" class="btn main">${h(t('rg_submit'))}</button></div></div>
       </form>`;
-    const form = main.querySelector('form');
+    const form = main.querySelector('form.one');
     const kind = () => form.elements.kind.value;
 
     function people() {
@@ -204,7 +218,7 @@
 
   /** Put typed values back into the form. */
   function fill(values) {
-    const form = main.querySelector('form');
+    const form = main.querySelector('form.one');
     for (const el of form?.elements || []) {
       if (el.name && el.type === 'text' && values[el.name] !== undefined) el.value = values[el.name];
     }
@@ -243,7 +257,7 @@
   /** Draw again and put back what was typed. */
   function redraw(typed) {
     render();
-    const now = main.querySelector('form');
+    const now = main.querySelector('form.one');
     if (!typed || !now) return;
     const kind = now.querySelector(`[name=kind][value="${typed.get('kind')}"]`);
     if (kind && !kind.checked) { kind.checked = true; kind.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -253,7 +267,7 @@
     now.dispatchEvent(new Event('change'));
   }
   let kept = null; // the form while another tab is open
-  const typedNow = () => { const form = main.querySelector('form'); return form ? new FormData(form) : null; };
+  const typedNow = () => { const form = main.querySelector('form.one'); return form ? new FormData(form) : null; };
   window.addEventListener('languageChanged', () => { kept = typedNow() || kept; redraw(kept); });
   window.addEventListener('hashchange', () => { kept = typedNow() || kept; redraw(kept); });
   call('GET').then((p) => { page = p; }, (e) => { problem = e.message; }).then(render);

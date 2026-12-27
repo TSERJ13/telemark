@@ -35,11 +35,13 @@
     forgot: { title: 'pw_forgot_title', hint: 'pw_forgot_hint', button: 'pw_send', other: ['login', 'log_in'], url: '/api/auth/forgot' },
     reset: { title: 'pw_new_title', hint: 'pw_new_hint', button: 'pw_save', other: ['forgot', 'pw_again'], url: '/api/auth/reset' },
   };
+  /** Where to go afterwards: #login=/club.html. Only a page of this site. */
+  const next = () => { const to = ['login', 'register'].includes(mode) ? decodeURIComponent(location.hash.split('=')[1] || '') : ''; return /^\/[a-z]+\.html(\?t=[\w-]+)?(#[a-z]+)?$/.test(to) ? to : ''; };
   function show() {
     const asked = location.hash.slice(1).split('=')[0];
     mode = Object.hasOwn(MODES, asked) ? asked : null;
     const signedIn = !!TMSession.token();
-    if (signedIn && ['register', 'login'].includes(mode)) { location.replace('/studio.html#list'); return; }
+    if (signedIn && ['register', 'login'].includes(mode)) { location.replace(next() || '/studio.html#list'); return; }
     $('home').hidden = !!mode;
     $('accountForm').hidden = document.querySelector('main').hidden = !mode;
     document.querySelectorAll('[data-create]').forEach((a) => { a.href = signedIn ? '/studio.html#new' : '#register'; });
@@ -47,7 +49,7 @@
     const m = MODES[mode];
     const newPassword = mode === 'register' || mode === 'reset';
     $('formTitle').textContent = t(m.title);
-    $('formHint').textContent = t(m.hint);
+    $('formHint').textContent = t(next() ? 'cl_account_hint' : m.hint);
     $('submitBtn').textContent = t(m.button || m.title);
     $('submitBtn').hidden = false;
     $('submitBtn').disabled = false;
@@ -65,7 +67,7 @@
     $('accountError').textContent = '';
     window.scrollTo(0, 0);
   }
-  $('switchBtn').onclick = () => { location.hash = MODES[mode].other[0]; };
+  $('switchBtn').onclick = () => { location.hash = MODES[mode].other[0] + (next() ? `=${encodeURIComponent(next())}` : ''); };
   $('forgotBtn').onclick = () => { location.hash = 'forgot'; };
   $('backBtn').onclick = () => { location.hash = ''; };
   window.addEventListener('hashchange', show);
@@ -100,7 +102,7 @@
       TMSession.set('organizer', data.token);
       localStorage.setItem('telemark_scrutineer_email', data.email);
       localStorage.setItem('telemark_name', data.name || '');
-      location.href = mode === 'register' ? '/studio.html#new' : '/studio.html#list';
+      location.href = next() || (mode === 'register' ? '/studio.html#new' : '/studio.html#list');
     } catch (error) {
       $('accountError').textContent = error instanceof TypeError ? t('st_offline_msg') : t(ERRORS[error.message] || error.message);
       $('submitBtn').disabled = false;

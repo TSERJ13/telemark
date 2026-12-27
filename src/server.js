@@ -24,6 +24,7 @@ const printouts  = require('./core/printouts');
 const { exportCompetition } = require('./core/backup');
 const studio = require('./core/studio');
 const registration = require('./core/registration');
+const club = require('./core/club');
 const battle = require('./core/battle');
 const { UserError } = require('./core/errors');
 const { createSupabase } = require('./sync/supabaseClient');
@@ -111,7 +112,7 @@ const DB_ERRORS = {
 
 function sendError(res, e) {
   if (res.headersSent) return;
-  if (e instanceof UserError) return res.status(e.status).json({ error: e.message });
+  if (e instanceof UserError) return res.status(e.status).json({ error: e.message, ...(e.who ? { who: e.who } : {}) });
   const known = DB_ERRORS[e.code];
   if (known) return res.status(known[0]).json({ error: known[1] });
   console.error(e);
@@ -317,6 +318,11 @@ async function createServer(rootDb, opts = {}) {
   // ── Helpers ────────────────────────────────────────────────────────────────
   const wrap = (fn) => (req, res) =>
     Promise.resolve().then(() => fn(req, res, req.db)).catch((e) => sendError(res, e));
+  const idOf = (value) => {
+    const id = Number(value);
+    if (!Number.isSafeInteger(id) || id < 1) throw new UserError('Not found', 404);
+    return id;
+  };
   const html = (res, s) => res.type('html').send(s);
   const originOf = (req) => `${req.protocol}://${req.get('host')}`;
 
@@ -2135,6 +2141,46 @@ async function createServer(rootDb, opts = {}) {
     const done = await registration.submit(rootDb, req.params.slug, req.body);
     broadcast(rootDb.forCompetition(done.competitionId), 'entries:updated', {});
     res.status(201).json({ ok: true, categories: done.categories });
+  }));
+
+  // ── A dance studio and its dancers ───────────────────────────────────────
+  app.get('/api/club', organizer, wrap(async (req, res) => {
+    res.json(await club.state(rootDb, req.session.organizerId));
+  }));
+
+  app.put('/api/club', organizer, wrap(async (req, res) => {
+    await club.save(rootDb, req.session.organizerId, req.body);
+    res.json(await club.state(rootDb, req.session.organizerId));
+  }));
+
+  app.post('/api/club/dancers', organizer, wrap(async (req, res) => {
+    res.status(201).json(await club.addDancers(rootDb, req.session.organizerId, req.body.dancers));
+  }));
+
+  app.put('/api/club/dancers/:dancer', organizer, wrap(async (req, res) => {
+    await club.updateDancer(rootDb, req.session.organizerId, idOf(req.params.dancer), req.body);
+    res.json({ ok: true });
+  }));
+
+  app.delete('/api/club/dancers/:dancer', organizer, wrap(async (req, res) => {
+    await club.removeDancer(rootDb, req.session.organizerId, idOf(req.params.dancer));
+    res.json({ ok: true });
+  }));
+
+  app.get('/api/club/entries/:slug', organizer, wrap(async (req, res) => {
+    res.json(await club.sent(rootDb, req.session.organizerId, req.params.slug));
+  }));
+
+  app.post('/api/club/entries/:slug', organizer, wrap(async (req, res) => {
+    const done = await club.enter(rootDb, req.session.organizerId, req.params.slug, req.body);
+    broadcast(rootDb.forCompetition(done.competitionId), 'entries:updated', {});
+    res.status(201).json({ ok: true, categories: done.categories });
+  }));
+
+  app.delete('/api/club/entries/:slug/:entry', organizer, wrap(async (req, res) => {
+    const done = await club.cancel(rootDb, req.session.organizerId, req.params.slug, idOf(req.params.entry));
+    broadcast(rootDb.forCompetition(done.competitionId), 'entries:updated', {});
+    res.json({ ok: true });
   }));
 
   app.post('/api/studio/categories/:catId/dancers', organizer, wrap(async (req, res, db) => {

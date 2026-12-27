@@ -245,8 +245,13 @@ function readPerson(p, fields, year) {
   return out;
 }
 
+const checkEmail = (email) => { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError('st_bad_email'); };
+
 /** One form -> an entry in every chosen category, or nothing at all. */
-function submit(rootDb, slug, body) {
+const submit = (rootDb, slug, body) => submitAll(rootDb, slug, [{ ...body, from: null }]);
+
+/** Several forms from one studio, all or nothing. `from` says which studio and dancers; an error says whose form it was. */
+function submitAll(rootDb, slug, forms) {
   return rootDb.tx(async () => {
     const { id } = await openedBySlug(rootDb, slug);
     const db = rootDb.forCompetition(id);
@@ -254,57 +259,71 @@ function submit(rootDb, slug, body) {
       const comp = await openedBySlug(rootDb, slug); // as it is now that nobody else can change it
       if (!isOpen(comp)) throw new UserError('error_rg_closed', 409);
       const categories = await categoriesOf(db, id);
-      const fields = askedFields(comp, categories);
-      const year = yearOf(comp.event_date);
-
-      const input = Array.isArray(body.people) ? body.people : [];
-      if (body.kind !== 'group' && (input.length < 1 || input.length > 2)) throw new UserError('error_rg_name');
-      const group = body.kind === 'group';
-      const team = group ? { name: line(body.team, 100), members: line(body.members, 500) } : null;
-      if (group && !team.name) throw new UserError('error_rg_team');
-      const people = group ? [] : input.map((p) => readPerson(p, fields, year));
-      const answers = {};
-      for (const [key, spec] of Object.entries(FIELDS)) {
-        if (spec.person || !fields[key]) continue;
-        answers[key] = line(body[key], spec.max);
-        if (!answers[key] && fields[key] === 'required') throw new UserError('error_rg_required');
+      const names = [];
+      for (const form of forms) {
+        try { names.push(...await enterForm(db, comp, categories, form)); } catch (e) {
+          if (e instanceof UserError && form.from) e.who = form.people.map((p) => `${p.first} ${p.last}`).join(' & ');
+          throw e;
+        }
       }
-      if (answers.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(answers.email)) throw new UserError('st_bad_email');
-      if (body.consent !== true) throw new UserError('error_rg_consent');
-
-      const chosen = [...new Set((Array.isArray(body.categoryIds) ? body.categoryIds : []).map(Number))]
-        .map((cid) => categories.find((c) => c.id === cid));
-      if (!chosen.length || chosen.includes(undefined)) throw new UserError('error_rg_category');
-      const type = group ? 'group' : people.length === 2 ? 'couple' : 'solo';
-      const ages = !group && people.every((p) => p.birth_year) ? people.map((p) => year - p.birth_year) : null;
-      const [name1, name2 = null] = group ? [team.name] : people.map((p) => `${p.first} ${p.last}`);
-      for (const c of chosen) {
-        if (c.started) throw new UserError('error_rg_started', 409);
-        if (c.participants ? c.participants !== type : group) throw new UserError('error_rg_type');
-        // a group knows its own ages
-        if (!group && hasAgeLimit(c) && (!ages || !fits(c, ages))) throw new UserError('error_rg_age');
-        const { n, twice } = await db.prepare(
-          `SELECT COUNT(*) n, COUNT(*) FILTER (WHERE lower(e.name1)=lower(?) AND lower(COALESCE(e.name2,''))=lower(?)
-             AND COALESCE(e.studio_name,'')=?) twice
-           FROM entry e WHERE e.category_id=? AND e.status<>'withdrawn'`).get(name1, name2 || '', answers.studio || '', c.id);
-        if (twice) throw new UserError('error_rg_twice', 409);
-        if (n >= MAX_PER_CATEGORY) throw new UserError('error_rg_full', 409);
-      }
-
-      const { studio = null, phone = null, email = null, note = null, ...rest } = answers;
-      for (const c of chosen) {
-        const entry = await db.prepare(
-          `INSERT INTO entry (competition_id, category_id, name1, name2, studio_name, status) VALUES (?,?,?,?,?,'active') RETURNING id`
-        ).run(id, c.id, name1, name2, studio);
-        await db.prepare(
-          `INSERT INTO registration (competition_id, category_id, entry_id, name1, name2, studio_name, contact_phone,
-             contact_email, note, details, status, consent_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?::jsonb,'approved',now())`
-        ).run(id, c.id, entry.id, name1, name2, studio, phone, email, note, JSON.stringify({ people, ...(group ? { members: team.members } : {}), ...rest }));
-      }
-      return { competitionId: id, categories: chosen.map((c) => c.name) };
+      return { competitionId: id, categories: names };
     });
   });
+}
+
+async function enterForm(db, comp, categories, body) {
+  const { id } = comp;
+  const fields = askedFields(comp, categories);
+  const year = yearOf(comp.event_date);
+
+  const input = Array.isArray(body.people) ? body.people : [];
+  if (body.kind !== 'group' && (input.length < 1 || input.length > 2)) throw new UserError('error_rg_name');
+  const group = body.kind === 'group';
+  const team = group ? { name: line(body.team, 100), members: line(body.members, 500) } : null;
+  if (group && !team.name) throw new UserError('error_rg_team');
+  const people = group ? [] : input.map((p) => readPerson(p, fields, year));
+  const answers = {};
+  for (const [key, spec] of Object.entries(FIELDS)) {
+    if (spec.person || !fields[key]) continue;
+    answers[key] = line(body[key], spec.max);
+    if (!answers[key] && fields[key] === 'required') throw new UserError('error_rg_required');
+  }
+  if (body.from) answers.studio = line(body.studio, FIELDS.studio.max); // known even when the form does not ask it
+  if (answers.email) checkEmail(answers.email);
+  if (body.consent !== true) throw new UserError('error_rg_consent');
+
+  const chosen = [...new Set((Array.isArray(body.categoryIds) ? body.categoryIds : []).map(Number))]
+    .map((cid) => categories.find((c) => c.id === cid));
+  if (!chosen.length || chosen.includes(undefined)) throw new UserError('error_rg_category');
+  const type = group ? 'group' : people.length === 2 ? 'couple' : 'solo';
+  const ages = !group && people.every((p) => p.birth_year) ? people.map((p) => year - p.birth_year) : null;
+  const [name1, name2 = null] = group ? [team.name] : people.map((p) => `${p.first} ${p.last}`);
+  for (const c of chosen) {
+    if (c.started) throw new UserError('error_rg_started', 409);
+    if (c.participants ? c.participants !== type : group) throw new UserError('error_rg_type');
+    // a group knows its own ages
+    if (!group && hasAgeLimit(c) && (!ages || !fits(c, ages))) throw new UserError('error_rg_age');
+    const { n, twice } = await db.prepare(
+      `SELECT COUNT(*) n, COUNT(*) FILTER (WHERE (lower(e.name1), lower(COALESCE(e.name2,''))) IN ((lower(x.a), lower(x.b)), (lower(x.b), lower(x.a)))
+         AND COALESCE(e.studio_name,'')=x.studio) twice
+       FROM entry e, (SELECT ?::text AS a, ?::text AS b, ?::text AS studio) x WHERE e.category_id=? AND e.status<>'withdrawn'`).get(name1, name2 || '', answers.studio || '', c.id);
+    if (twice) throw new UserError('error_rg_twice', 409);
+    if (n >= MAX_PER_CATEGORY) throw new UserError('error_rg_full', 409);
+  }
+
+  const { studio = null, phone = null, email = null, note = null, ...rest } = answers;
+  for (const c of chosen) {
+    const entry = await db.prepare(
+      `INSERT INTO entry (competition_id, category_id, name1, name2, studio_name, status) VALUES (?,?,?,?,?,'active') RETURNING id`
+    ).run(id, c.id, name1, name2, studio);
+    await db.prepare(
+      `INSERT INTO registration (competition_id, category_id, entry_id, name1, name2, studio_name, contact_phone,
+         contact_email, note, details, club_id, dancer1_id, dancer2_id, status, consent_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?,'approved',now())`
+    ).run(id, c.id, entry.id, name1, name2, studio, phone, email, note, JSON.stringify({ people, ...(group ? { members: team.members } : {}), ...rest }),
+      body.from?.club ?? null, body.from?.dancers[0] ?? null, body.from?.dancers[1] ?? null);
+  }
+  return chosen.map((c) => c.name);
 }
 
 /** Everything a dancer wrote, by entry; for the organizer only. */
@@ -319,5 +338,6 @@ async function answersByEntry(db) {
 
 module.exports = {
   FIELDS, DEFAULT_FIELDS, cleanFields, askedFields, isOpen, shareCard, deadlineDay, saveSettings,
-  assignNumbers, open, close, publicPage, publicResults, calendar, ofOrganizer, submit, answersByEntry,
+  assignNumbers, open, close, publicPage, publicResults, calendar, ofOrganizer, submit, submitAll, answersByEntry,
+  line, readPerson, checkEmail, openedBySlug,
 };

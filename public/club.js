@@ -1,0 +1,280 @@
+/**
+ * A dance studio and its dancers.
+ *   Club.page(host)          the page "My studio": details, the list, open tournaments
+ *   Club.entry(host, tools)  on a tournament's page: pick dancers from the list and register them
+ */
+window.Club = (() => {
+  'use strict';
+  const h = escapeHtml;
+  const DETAILS = ['city', 'country', 'coach', 'phone', 'email'];
+  const LIMIT = { name: 120, coach: 120, email: 200, phone: 40, licence: 40, class: 40 };
+  const label = (k) => t(k === 'name' ? 'cl_name' : `rg_${k}`);
+
+  async function call(method, path, body) {
+    const res = await fetch(`/api/club${path}`, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) })
+      .catch(() => { throw new Error(t('st_offline_msg')); });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(`${data?.who ? `${data.who}: ` : ''}${t(data?.error || 'st_offline_msg')}`);
+    return data;
+  }
+  const input = (k, value, must) => `<label class="field"><span>${h(label(k))}${must ? '' : ` <small class="inline">${h(t('rg_optional'))}</small>`}</span>
+    <input type="text" name="${k}" value="${h(value ?? '')}" maxlength="${LIMIT[k] || 60}" ${must ? 'required' : ''} ${{ phone: 'inputmode="tel" autocomplete="tel"', email: 'inputmode="email" autocomplete="email" autocapitalize="off"' }[k] || ''} /></label>`;
+  const personal = (d, must = {}) => `
+    <label class="field"><span>${h(t('rg_first'))}</span><input type="text" name="first" maxlength="50" autocomplete="off" required value="${h(d.first || '')}" /></label>
+    <label class="field"><span>${h(t('rg_last'))}</span><input type="text" name="last" maxlength="50" autocomplete="off" required value="${h(d.last || '')}" /></label>
+    <label class="field"><span>${h(t('rg_birth_year'))}</span><input type="text" name="birth_year" inputmode="numeric" maxlength="4" autocomplete="off" ${must.birth_year === false ? '' : 'required'} value="${h(d.birth_year || '')}" /></label>`;
+  const addForm = () => `<form class="add-dancer" data-act="add">${personal({})}<button type="submit" class="btn">${h(t('st_add'))}</button><p class="error" role="alert"></p></form>`;
+  const nameOf = (d) => `${d.last} ${d.first}`;
+  const createForm = () => `<form class="studio-new" data-act="create"><h2>${h(t('cl_create'))}</h2><p class="muted">${h(t('cl_create_hint'))}</p>
+    <div class="fields">${input('name', '', true)}${input('city', '')}${input('phone', '')}</div>
+    <p class="error" role="alert"></p><button type="submit" class="btn main">${h(t('cl_create_go'))}</button></form>`;
+
+  /** Every form here: check, send, show what is wrong next to the button. */
+  function forms(host, acts) {
+    host.addEventListener('submit', async (e) => {
+      const form = e.target.closest('[data-act]');
+      if (!form) return;
+      e.preventDefault();
+      const error = form.querySelector('.error');
+      const button = form.querySelector('[type=submit]');
+      error.textContent = '';
+      button.disabled = true;
+      try { await acts[form.dataset.act](Object.fromEntries(new FormData(form)), form); } catch (err) { error.textContent = err.message; }
+      button.disabled = false;
+    });
+    // the browser's own bubble would speak the browser's language
+    host.addEventListener('invalid', (e) => {
+      e.preventDefault();
+      e.target.setAttribute('aria-invalid', 'true');
+      const form = e.target.closest('form');
+      if (form.querySelector(':invalid') !== e.target) return;
+      form.querySelector('.error').textContent = t('error_rg_required');
+      e.target.focus();
+    }, true);
+    host.addEventListener('input', (e) => {
+      e.target.removeAttribute('aria-invalid');
+      const error = e.target.closest('form')?.querySelector('.error');
+      if (error) error.textContent = '';
+    });
+  }
+  const words = (host) => {
+    const q = (host.querySelector('[type=search]')?.value || '').trim().toLowerCase();
+    host.querySelectorAll('.roster > li').forEach((li) => { li.hidden = q && !li.dataset.name.includes(q); });
+  };
+  const search = (n) => (n > 8 ? `<input type="search" placeholder="${h(t('cl_find'))}" aria-label="${h(t('cl_find'))}" />` : '');
+  const parsed = (d) => ({ ...d, name: undefined });
+
+  // ── My studio ─────────────────────────────────────────────────────────
+  async function page(host) {
+    let club = await call('GET', '');
+    let open = null; // the dancer being changed
+    let tournaments = [];
+    const load = async () => { club = await call('GET', ''); draw(); };
+    function draw() {
+      if (!club) { host.innerHTML = `<h1>${h(t('cl_title'))}</h1>${createForm()}`; return; }
+      const typed = host.querySelector('[type=search]')?.value || '';
+      const more = host.querySelector('details[open]')?.dataset.name;
+      host.innerHTML = `<h1>${h(club.name)}</h1><p class="muted">${h([club.city, club.country].filter(Boolean).join(', '))}</p>
+        <section><div class="headline"><h2>${h(t('cl_dancers'))}: ${club.dancers.length}</h2></div>
+          ${addForm()}
+          <details data-name="paste"><summary>${h(t('cl_paste'))}</summary><form data-act="paste"><label class="field"><span>${h(t('cl_paste_hint'))}</span>
+            <textarea name="list" rows="6" required placeholder="${h(t('cl_paste_example'))}"></textarea></label><p class="error" role="alert"></p>
+            <button type="submit" class="btn" style="margin-top:12px">${h(t('cl_paste_go'))}</button></form></details>
+          ${search(club.dancers.length)}<ul class="roster">${club.dancers.map((d) => `<li data-name="${h(`${d.first} ${d.last}`.toLowerCase())}" class="${open === d.id ? 'open' : ''}">
+            <button type="button" class="row-btn" data-open="${d.id}" aria-expanded="${open === d.id}"><b>${h(nameOf(d))}</b><span>${h(d.birth_year || t('cl_no_year'))}</span></button>
+            ${open === d.id ? `<form class="inner" data-act="change"><div class="fields">${personal(d, { birth_year: false })}${input('licence', d.licence)}${input('class', d.class)}</div>
+              <p class="error" role="alert"></p><div class="row"><button type="submit" class="btn main">${h(t('st_save'))}</button><button type="button" class="btn link danger" data-remove>${h(t('cl_remove'))}</button></div></form>` : ''}</li>`).join('')}</ul></section>
+        <section><h2>${h(t('cl_open_now'))}</h2>${tournaments.length ? `<ul class="list">${tournaments.map((x) => `<li><span><b>${h(x.name)}</b><br><span class="muted">${h([dayText(x.event_date), x.location].filter(Boolean).join(', '))}</span></span>
+          <a class="btn main small" href="/tournament.html?t=${encodeURIComponent(x.slug)}#register">${h(t('rg_submit'))}</a></li>`).join('')}</ul>` : `<p class="muted">${h(t('cl_none_open'))}</p>`}</section>
+        <details data-name="details"><summary>${h(t('cl_details'))}</summary><form data-act="details"><div class="fields">${input('name', club.name, true)}${DETAILS.map((k) => input(k, club[k])).join('')}</div>
+          <p class="error" role="alert"></p><button type="submit" class="btn main" style="margin-top:16px">${h(t('st_save'))}</button></form></details>`;
+      if (host.querySelector('[type=search]')) host.querySelector('[type=search]').value = typed;
+      if (more) host.querySelector(`details[data-name=${more}]`).open = true;
+      words(host);
+    }
+    forms(host, {
+      create: async (f) => { await call('PUT', '', f); await load(); host.querySelector('[name=first]').focus(); },
+      details: async (f) => { await call('PUT', '', f); showToast(t('pf_saved'), 'success'); await load(); },
+      add: async (f) => { await call('POST', '/dancers', { dancers: [parsed(f)] }); await load(); host.querySelector('.add-dancer [name=first]').focus(); },
+      change: async (f) => { await call('PUT', `/dancers/${open}`, parsed(f)); open = null; showToast(t('pf_saved'), 'success'); await load(); },
+      paste: async (f, form) => {
+        const dancers = f.list.split('\n').map((x) => x.replace(/^\s*\d{1,3}[.)]\s+/, '').replace(/[,;\t]+/g, ' ').trim()).filter(Boolean).map((x) => {
+          const m = /^(\S+)\s+(.+?)(?:\s+(\d{4}))?$/.exec(x);
+          if (!m) throw new Error(tf('cl_bad_line', { line: x }));
+          return { first: m[1], last: m[2], birth_year: m[3] };
+        });
+        const r = await call('POST', '/dancers', { dancers });
+        form.closest('details').open = false;
+        showToast(tf('cl_added', { n: r.added }), 'success');
+        await load();
+      },
+    });
+    host.addEventListener('input', (e) => { if (e.target.type === 'search') words(host); });
+    host.addEventListener('click', async (e) => {
+      const row = e.target.closest('[data-open]');
+      if (row) { open = open === +row.dataset.open ? null : +row.dataset.open; draw(); host.querySelector(`[data-open="${row.dataset.open}"]`).focus(); }
+      if (e.target.closest('[data-remove]')) {
+        const d = club.dancers.find((x) => x.id === open);
+        if (!await asyncConfirm(tf('cl_remove_sure', { name: `${d.first} ${d.last}` }))) return;
+        try { await call('DELETE', `/dancers/${d.id}`); open = null; await load(); } catch (err) { showToast(err.message, 'error'); }
+      }
+    });
+    window.addEventListener('languageChanged', draw);
+    draw();
+    try {
+      tournaments = (await (await fetch('/api/calendar')).json()).filter((x) => x.phase === 'open');
+      if (tournaments.length && !host.contains(document.activeElement)) draw();
+    } catch { /* the list of tournaments is an extra */ }
+  }
+
+  // ── On a tournament's page ────────────────────────────────────────────
+  const memory = { picked: new Map(), partner: {}, open: null, club: undefined, sent: [], done: 0, note: '', consent: false }; // survives a change of tab or language
+  async function entry(host, { slug, page: cup, sheet, changed }) {
+    const m = memory;
+    const refresh = async () => { [m.club, m.sent] = await Promise.all([call('GET', ''), call('GET', `/entries/${slug}`)]); };
+    if (m.club === undefined) {
+      host.innerHTML = `<p class="muted">${h(t('pf_loading'))}</p>`;
+      try { await refresh(); } catch (e) { host.innerHTML = `<p class="error" role="alert">${h(e.message)}</p>`; return; }
+      if (!host.isConnected) return;
+      for (const d of m.club?.dancers || []) if (d.partner_id) m.partner[d.id] = d.partner_id;
+    }
+    const free = cup.categories.filter((c) => !c.started && c.participants !== 'group');
+    const need = (k) => cup.fields[k] === 'required';
+    const find = (id) => m.club.dancers.find((d) => d.id === +id);
+    const lacks = (d) => ['birth_year', 'licence', 'class'].filter((k) => need(k) && !d[k]);
+    const keyOf = (a, b) => (b ? [a, b].sort((x, y) => x - y).join('+') : `${a}`);
+    const idsOf = (key) => key.split('+').map(Number);
+    const sentFor = (key) => m.sent.filter((e) => e.dancer1_id && keyOf(e.dancer1_id, e.dancer2_id) === key);
+    const fitting = (key) => {
+      const people = idsOf(key).map(find);
+      const kind = people.length === 2 ? 'couple' : 'solo';
+      const ages = people.every((p) => p.birth_year) ? people.map((p) => cup.year - p.birth_year) : null;
+      const gone = new Set(sentFor(key).map((e) => e.category_id));
+      const list = free.filter((c) => (!c.participants || c.participants === kind) && !gone.has(c.id) && (ages ? Programme.fits(c, ages) : !Programme.hasAgeLimit(c)));
+      return { list, own: ages && list.some((c) => !Programme.isStyle(c.dances)) ? Programme.groupName(Programme.groupOf(ages)) : '' };
+    };
+    const couples = free.some((c) => c.participants === 'couple' || !c.participants);
+    const solos = free.some((c) => c.participants === 'solo' || !c.participants);
+    /** How many categories a dancer has: chosen now, and sent before. */
+    const counts = (id) => [[...m.picked].filter(([k]) => idsOf(k).includes(id)).reduce((n, [, set]) => n + set.size, 0),
+      m.sent.filter((e) => e.dancer1_id === id || e.dancer2_id === id).length];
+    const status = (d) => {
+      const [now, before] = counts(d.id);
+      return `${now ? `<em>${h(tf('rg_chosen', { n: now }))}</em>` : ''}${before ? `<i>${h(tf('cl_sent_n', { n: before }))}</i>` : ''}`;
+    };
+    const block = (key) => {
+      const { list, own } = fitting(key);
+      const before = sentFor(key);
+      return `<div data-key="${key}">${before.length ? `<p class="before">${h(tf('cl_before', { list: before.map((e) => e.category).join(', ') }))}</p>` : ''}
+        ${list.length ? sheet(list, own, new Set([...(m.picked.get(key) || [])].map(String))) : before.length ? '' : `<p class="muted">${h(t('rg_no_categories'))}</p>`}</div>`;
+    };
+    function panel(d) {
+      const missing = lacks(d);
+      if (missing.length) {
+        return `<form class="inner" data-act="complete"><p class="muted">${h(t('cl_complete'))}</p><div class="fields">${missing.map((k) => (k === 'birth_year'
+          ? `<label class="field"><span>${h(t('rg_birth_year'))}</span><input type="text" name="birth_year" inputmode="numeric" maxlength="4" required /></label>` : input(k, '', true))).join('')}</div>
+          <p class="error" role="alert"></p><button type="submit" class="btn">${h(t('st_save'))}</button></form>`;
+      }
+      const mate = find(m.partner[d.id]);
+      const alone = solos && (!couples || fitting(`${d.id}`).list.length || sentFor(`${d.id}`).length || !mate);
+      return `<div class="inner">${alone ? `<h3>${h(t('cl_solo'))}</h3>${block(`${d.id}`)}` : ''}
+        ${couples ? `<label class="field mate"><span>${h(t('cl_partner'))}</span><select data-mate><option value="">${h(t('cl_no_partner'))}</option>
+          ${m.club.dancers.filter((x) => x.id !== d.id).map((x) => `<option value="${x.id}" ${x.id === mate?.id ? 'selected' : ''}>${h(nameOf(x))}${x.birth_year ? `, ${x.birth_year}` : ''}</option>`).join('')}</select></label>
+          ${mate ? (lacks(mate).length ? `<p class="muted">${h(tf('cl_mate_lacks', { name: nameOf(mate) }))}</p>` : block(keyOf(d.id, mate.id))) : ''}` : ''}</div>`;
+    }
+    const totals = () => {
+      const all = [...m.picked].flatMap(([k, set]) => [...set].map((id) => ({ k, c: free.find((c) => c.id === id) })));
+      return { entries: all.length, people: new Set(all.flatMap((x) => idsOf(x.k))).size, fee: all.reduce((sum, x) => sum + Number(x.c?.entry_fee || 0), 0) };
+    };
+    function summary() {
+      const s = totals();
+      host.querySelector('#summary').innerHTML = `<b>${h(s.entries ? tf('cl_total', { people: s.people, n: s.entries }) : t('cl_nobody'))}</b><span>${s.fee ? h(tf('rg_total', { fee: s.fee })) : ''}</span>`;
+      host.querySelector('.ticket [type=submit]').disabled = !s.entries;
+    }
+    function draw() {
+      if (!m.club) { host.innerHTML = createForm(); return; }
+      const typed = host.querySelector('[type=search]')?.value || '';
+      const lost = DETAILS.filter((k) => need(k) && !m.club[k]);
+      const names = [...new Map(m.sent.map((e) => [[e.name1, e.name2].filter(Boolean).join(' & '), []]))].map(([who]) => who);
+      host.innerHTML = `<div class="headline"><h2>${h(m.club.name)}</h2><a class="btn link" href="/club.html">${h(t('cl_manage'))}</a></div>
+        ${m.done ? `<div class="notice good" role="status"><p><b>${h(tf('cl_done', { n: m.done }))}</b></p></div>` : ''}
+        ${lost.length ? `<form class="notice" data-act="details"><div><p>${h(t('cl_lost'))}</p><div class="fields">${lost.map((k) => input(k, '', true)).join('')}</div><p class="error" role="alert"></p></div><button type="submit" class="btn">${h(t('st_save'))}</button></form>` : ''}
+        <p class="muted" style="margin-top:12px">${h(t(m.club.dancers.length ? 'cl_tap' : 'cl_first'))}</p>${search(m.club.dancers.length)}
+        <ul class="roster">${m.club.dancers.map((d) => `<li data-name="${h(`${d.first} ${d.last}`.toLowerCase())}" data-id="${d.id}" class="${m.open === d.id ? 'open' : ''}">
+          <button type="button" class="row-btn" data-open="${d.id}" aria-expanded="${m.open === d.id}"><b>${h(nameOf(d))}</b><span>${h(d.birth_year || '')}</span><span class="count">${status(d)}</span></button>${m.open === d.id ? panel(d) : ''}</li>`).join('')}</ul>
+        <h3 class="add-title">${h(t('cl_add'))}</h3>${addForm()}
+        ${names.length ? `<h2 style="margin-top:36px">${h(t('cl_sent'))}: ${m.sent.length}</h2><table class="grid"><tbody>${m.sent.map((e) => `<tr><td class="wide">${h([e.name1, e.name2].filter(Boolean).join(' & '))}<small>${h(e.category)}</small></td>
+          <td class="end">${e.started ? '' : `<button type="button" class="btn link small danger" data-cancel="${e.id}">${h(t('cl_cancel'))}</button>`}</td></tr>`).join('')}</tbody></table>` : ''}
+        <form class="entry-form" data-act="send">${cup.fields.note ? `<label class="field"><span>${h(t('rg_note'))}</span><input type="text" name="note" maxlength="500" value="${h(m.note)}" ${need('note') ? 'required' : ''} /></label>` : ''}
+          <label class="switch"><input type="checkbox" name="consent" ${m.consent ? 'checked' : ''} /><span>${h(t('cl_consent'))}</span></label>
+          <div class="ticket"><p class="error" role="alert"></p><div class="row"><p id="summary"></p><button type="submit" class="btn main">${h(t('rg_submit'))}</button></div></div></form>`;
+      if (host.querySelector('[type=search]')) host.querySelector('[type=search]').value = typed;
+      words(host);
+      summary();
+    }
+    /** Choices that no longer fit (another birth year, a dancer taken off the list) are dropped. */
+    const tidy = () => { for (const [k, set] of m.picked) {
+      const ok = idsOf(k).every(find) ? new Set(fitting(k).list.map((c) => c.id)) : new Set();
+      for (const id of set) if (!ok.has(id)) set.delete(id);
+      if (!set.size) m.picked.delete(k);
+    } };
+    const load = async () => { await refresh(); if (m.club) tidy(); draw(); };
+
+    if (!host.dataset.ready) {
+      host.dataset.ready = '1';
+      forms(host, {
+        create: async (f) => { await call('PUT', '', f); await load(); host.querySelector('.add-dancer [name=first]').focus(); },
+        details: async (f) => { await call('PUT', '', f); await load(); },
+        add: async (f) => {
+          const { ids: [id] } = await call('POST', '/dancers', { dancers: [parsed(f)] });
+          m.open = id;
+          await load();
+          host.querySelector(`[data-open="${id}"]`).focus();
+        },
+        complete: async (f) => { await call('PUT', `/dancers/${m.open}`, f); await load(); },
+        send: async (f) => {
+          const lost = host.querySelector('[data-act=details] input');
+          if (lost) { lost.focus(); throw new Error(t('cl_lost')); }
+          const items = [...m.picked].map(([k, set]) => ({ dancers: idsOf(k), categoryIds: [...set] }));
+          const n = totals().entries;
+          await call('POST', `/entries/${slug}`, { items, consent: f.consent === 'on', note: f.note });
+          Object.assign(m, { picked: new Map(), open: null, done: n, consent: false, note: '' });
+          await load();
+          changed();
+          host.querySelector('.good').scrollIntoView({ block: 'center' });
+        },
+      });
+      host.addEventListener('input', (e) => { if (e.target.type === 'search') words(host); if (e.target.name === 'note') m.note = e.target.value; });
+      host.addEventListener('change', (e) => {
+        const el = e.target;
+        if (el.name === 'consent') m.consent = el.checked;
+        if (el.dataset.mate !== undefined) {
+          const old = m.partner[m.open];
+          if (old) m.picked.delete(keyOf(m.open, old));
+          m.partner[m.open] = +el.value || null;
+          draw();
+          host.querySelector('[data-mate]').focus();
+        }
+        const key = el.name === 'category' && el.closest('[data-key]')?.dataset.key;
+        if (!key) return;
+        const set = m.picked.get(key) || new Set();
+        el.checked ? set.add(+el.value) : set.delete(+el.value);
+        set.size ? m.picked.set(key, set) : m.picked.delete(key);
+        host.querySelectorAll('.roster > li').forEach((li) => { li.querySelector('.count').innerHTML = status(find(li.dataset.id)); });
+        host.querySelector('.ticket .error').textContent = '';
+        summary();
+      });
+      host.addEventListener('click', async (e) => {
+        const row = e.target.closest('[data-open]');
+        if (row) { m.open = m.open === +row.dataset.open ? null : +row.dataset.open; m.done = 0; draw(); host.querySelector(`[data-open="${row.dataset.open}"]`).focus(); }
+        const off = e.target.closest('[data-cancel]');
+        if (!off) return;
+        const x = m.sent.find((s) => s.id === +off.dataset.cancel);
+        if (!await asyncConfirm(tf('cl_cancel_sure', { name: [x.name1, x.name2].filter(Boolean).join(' & '), category: x.category }))) return;
+        try { await call('DELETE', `/entries/${slug}/${x.id}`); m.done = 0; await load(); changed(); } catch (err) { showToast(err.message, 'error'); }
+      });
+    }
+    draw();
+  }
+  return { page, entry };
+})();

@@ -274,3 +274,54 @@ body.site {
 .deadline .btn { min-height: 52px; }
 .deadline .error { grid-column: 1 / -1; }
 .signup .deadline { margin-top: 20px; max-width: none; padding-top: 20px; border-top: 1px solid var(--line); }
+
+/* A studio and its dancers */
+.site main.club { max-width: 900px; }
+.club section { margin-top: 32px; }
+.club > details { margin-top: 32px; border-top: 1px solid var(--line); }
+.ways-in { margin: 20px 0 4px; }
+.site .ways-in .chip input:checked + span { background: var(--night); border-color: var(--night); color: #fff; }
+.studio-new { margin-top: 20px; padding: 24px; background: var(--surface2); border-radius: 8px; }
+.studio-new p { margin-top: 8px; max-width: 60ch; }
+.studio-new .fields { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top: 16px; }
+.studio-new .btn { margin-top: 16px; }
+.studio-new .actions { flex-wrap: wrap; margin-top: 8px; }
+.studio-new .actions .btn { flex: none; }
+#entry > .headline { margin-top: 24px; }
+.add-dancer { display: grid; grid-template-columns: 1.2fr 1.5fr .9fr auto; gap: 12px; align-items: end; margin-top: 16px; }
+.add-dancer .field { margin: 0; min-width: 0; font-size: 14px; }
+.add-dancer .field span { font-size: 14px; }
+.add-dancer input { margin-top: 4px; min-height: 48px; padding: 8px 12px; }
+.add-dancer .btn { min-height: 48px; }
+.add-dancer .error { grid-column: 1 / -1; margin: 0; }
+.add-title { margin-top: 28px; }
+.roster { list-style: none; margin: 16px 0 0; padding: 0; border-bottom: 1px solid var(--line); }
+.roster > li { border-top: 1px solid var(--line); }
+.roster > li.open { background: var(--surface2); }
+.row-btn { display: flex; align-items: center; gap: 4px 16px; width: 100%; min-height: 56px; padding: 8px 12px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row-btn::before { content: ''; flex: none; width: 8px; height: 8px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.open > .row-btn::before { transform: rotate(45deg); }
+.row-btn:hover { background: var(--surface-hover); }
+.row-btn b { overflow-wrap: anywhere; }
+.row-btn span { color: var(--muted); font-size: 15px; }
+.row-btn .count { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 14px; text-align: right; }
+.row-btn em { font-style: normal; font-weight: 700; color: var(--rose-text); }
+.row-btn i { font-style: normal; color: var(--ok); }
+.roster .inner { padding: 4px 16px 20px 36px; }
+.inner .fields { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 8px; }
+.inner > .btn, .inner .row { margin-top: 16px; }
+.inner h3 { margin-top: 8px; }
+.inner .before { margin-top: 10px; color: var(--ok); }
+.inner .mate { margin-top: 24px; max-width: 420px; }
+.site .btn.danger { color: var(--danger); }
+.notice.good { background: #e6f5ee; color: var(--ok); }
+.site .ticket [type=submit]:disabled { opacity: .45; }
+@media (max-width: 560px) {
+  .add-dancer { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .roster .inner { padding: 4px 8px 20px; }
+  .row-btn { padding: 8px; gap: 2px 12px; }
+  .ways-in .chip { flex: 1 1 100%; } .ways-in .chip span { justify-content: center; text-align: center; }
+}
+:is(.club, #entry) input[type=search] { display: block; width: 100%; max-width: 420px; min-height: 48px; margin-top: 16px; padding: 8px 14px; font: inherit; color: inherit; background: #fff; border: 1px solid var(--edge); border-radius: 8px; }
+.add-dancer input, .add-dancer .btn { min-height: 50px !important; height: 50px; }
+#entry .ticket #summary b { white-space: normal; }
