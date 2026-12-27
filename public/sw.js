@@ -1,4 +1,4 @@
-const CACHE_NAME = 'telemark-v20';
+const CACHE_NAME = 'telemark-v21';
 const ASSETS = [
   '/judge.html',
   '/theme.css',
@@ -20,8 +20,8 @@ const ASSETS = [
   '/session.js',
   '/ui.js',
   '/i18n.js',
-  '/logo_telemark.png',
-  '/logo_telemark_512.png',
+  '/icon-192.png',
+  '/icon-512.png',
   '/manifest.json'
 ];
 

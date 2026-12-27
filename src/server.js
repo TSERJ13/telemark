@@ -9,6 +9,7 @@
  */
 
 const express = require('express');
+const fs      = require('fs');
 const http    = require('http');
 const path    = require('path');
 const { WebSocketServer } = require('ws');
@@ -136,6 +137,14 @@ async function createServer(rootDb, opts = {}) {
     if (req.method === 'OPTIONS') return res.sendStatus(200);
     if (req.path.startsWith('/api/') || req.path.startsWith('/print/')) res.header('Cache-Control', 'no-store');
     next();
+  });
+  // Messengers read only this html, so a shared link shows the tournament's own name, day and place
+  const tournamentHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'tournament.html'), 'utf8');
+  app.get('/tournament.html', async (req, res) => {
+    const card = await registration.shareCard(rootDb, req.query.t, req.query.lang).catch(() => null); // the page itself says what is wrong
+    const text = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const put = (html, name, value) => html.replace(new RegExp(`(<meta property="og:${name}" content=")[^"]*`), (_, start) => start + text(value));
+    res.set('Cache-Control', 'no-cache').type('html').send(card ? put(put(tournamentHtml, 'title', card.title), 'description', card.text) : tournamentHtml);
   });
   app.use(express.static(path.join(__dirname, '..', 'public')));
   app.get('/tournaments', (req, res) => res.redirect('/tournaments.html'));

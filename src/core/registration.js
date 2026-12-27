@@ -128,6 +128,16 @@ async function publicTournament(rootDb, slug) {
   return comp;
 }
 
+const KA_MONTHS = ['იანვარი', 'თებერვალი', 'მარტი', 'აპრილი', 'მაისი', 'ივნისი', 'ივლისი', 'აგვისტო', 'სექტემბერი', 'ოქტომბერი', 'ნოემბერი', 'დეკემბერი'];
+/** What a messenger shows under a shared link. */
+async function shareCard(rootDb, slug, lang) {
+  const comp = await publicTournament(rootDb, slug);
+  const [y, m, d] = (comp.event_date || '').split('-').map(Number);
+  const day = !d ? '' : lang === 'ka' ? `${d} ${KA_MONTHS[m - 1]}, ${y}`
+    : new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return { title: comp.name, text: [day, comp.location].filter(Boolean).join(', ') || 'Telemark Judging' };
+}
+
 const OVER = "EXISTS (SELECT 1 FROM round r WHERE r.category_id=c.id AND r.status='closed' AND r.kind IN ('final','grading'))";
 /** open, live, over or soon. */
 const phaseOf = (comp, { categories, started, over }) => (isOpen(comp) ? 'open'
@@ -308,6 +318,6 @@ async function answersByEntry(db) {
 }
 
 module.exports = {
-  FIELDS, DEFAULT_FIELDS, cleanFields, askedFields, isOpen, deadlineDay, saveSettings,
+  FIELDS, DEFAULT_FIELDS, cleanFields, askedFields, isOpen, shareCard, deadlineDay, saveSettings,
   assignNumbers, open, close, publicPage, publicResults, calendar, ofOrganizer, submit, answersByEntry,
 };

@@ -148,3 +148,16 @@ test('the chairman is added by name and signs in with a code', async () => {
   assert.strictEqual(st.chairmen[0].name, 'Boss');
   assert.strictEqual((await ok(srv.call('POST', '/api/judges/login', { code: st.chairmen[0].passcode }))).role, 'chairman');
 });
+
+test('a shared link shows the tournament to messengers only once it is public', async () => {
+  const s = await setup({}, false);
+  const page = async (path) => (await fetch(srv.base + path)).text(); // redirects are followed, as messengers do
+  assert.doesNotMatch(await page(`/r/${s.slug}`), /Open Cup/);
+  await ok(org.post('/api/studio/registration/open'));
+  assert.match(await page(`/r/${s.slug}`), /og:title" content="Open Cup"[^]*og:description" content="1 May 2027, Tbilisi"[^]*og:image" content="https:\/\/telemark\.one\/share\.png"/);
+  assert.match(await page(`/t/${s.slug}?lang=ka`), /1 მაისი, 2027, Tbilisi/);
+  await db.prepare('UPDATE competition SET name=? WHERE public_slug=?').run('"><script>$1', s.slug);
+  assert.match(await page(`/t/${s.slug}`), /og:title" content="&quot;&gt;&lt;script&gt;\$1"/);
+  assert.match(await page('/tournament.html'), /og:title" content="Telemark Judging"/);
+  for (const f of ['favicon.ico', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'share.png']) assert.strictEqual((await fetch(`${srv.base}/${f}`)).status, 200, f);
+});

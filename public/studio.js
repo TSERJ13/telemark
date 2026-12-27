@@ -270,6 +270,9 @@
     count();
   }
 
+  /** The last day to register, saved by its own button: a date typed by hand is complete only when the person says so. */
+  const deadlineForm = (r) => `<form class="deadline" data-form="deadline"><label class="field"><span>${h(t('st_deadline'))}</span><small>${h(t('st_deadline_hint'))}</small>
+    <input type="date" name="deadline" min="2020-01-01" max="2100-12-31" value="${h(r.deadline || '')}" /></label><button type="submit" class="btn">${h(t('st_save'))}</button><p class="error" role="alert"></p></form>`;
   /** What the registration form asks; `live` saves every change at once. */
   const questions = (fields, asked = {}, live = false) => QUESTIONS.map((q) => {
     const forced = asked[q] === 'required' && fields[q] !== 'required';
@@ -333,13 +336,13 @@
     return `<button type="button" class="poster-top" data-go="0" ${question ? '' : 'aria-current="step"'}><b class="${f.get('name').trim() ? '' : 'blank'}">${h(f.get('name').trim() || t('tournament_name'))}</b>
       <span>${h(list(dayText(f.get('date')), f.get('location').trim()))}</span></button><ol>${lines.map(line).join('')}</ol>`;
   }
-  function showNew() {
+  function showNew(day) {
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     main.innerHTML = `<div class="creator"><form novalidate class="questions one">
       <p class="muted" data-count></p><div class="bar-steps">${QUESTIONS_NEW.map(() => '<i></i>').join('')}</div>
       <section data-q="basics"><h2>${h(t('st_new_basics'))}</h2>
         ${input('name', 'tournament_name', `placeholder="${h(t('st_name_example'))}"`)}
-        <div class="pair" style="margin-top:20px"><label class="field"><span>${h(t('event_date'))}</span><input type="date" name="date" value="${today}" /></label>
+        <div class="pair" style="margin-top:20px"><label class="field"><span>${h(t('event_date'))}</span><input type="date" name="date" value="${day || today}" /></label>
         ${input('location', 'st_location', `placeholder="${h(t('st_location_example'))}"`)}</div></section>
       ${questionsHtml()}
       <p class="error" role="alert"></p>
@@ -355,7 +358,15 @@
       const last = question === QUESTIONS_NEW.length - 1;
       button.textContent = last ? tf('st_create_n', { n: answers?.picked().length || 0 }) : t('st_next_q');
     };
+    const year = Programme.yearOf(form.elements.date.value);
     const show = (n, focus = true) => {
+      if (n && Programme.yearOf(form.elements.date.value) !== year) { // the birth years depend on the year
+        const values = new FormData(form);
+        question = n;
+        showNew(values.get('date'));
+        putBack(values);
+        return;
+      }
       question = n;
       reached = Math.max(reached, n);
       error.textContent = '';
@@ -372,7 +383,7 @@
       title.focus({ preventScroll: true });
     };
     answers = followAnswers(form, [], label);
-    form.addEventListener('input', (e) => { if (['name', 'location'].includes(e.target.name)) label(); });
+    form.addEventListener('input', (e) => { if (['name', 'location', 'date'].includes(e.target.name)) label(); });
     const problemIn = (q) => (q === 'basics' && !form.elements.name.value.trim() ? `${t('tournament_name')}: ${t('st_need_name')}` : answers.check(q));
     poster.onclick = (e) => {
       const go = e.target.closest('[data-go]');
@@ -383,13 +394,6 @@
       show(n);
       if (n < +go.dataset.go) error.textContent = t(problemIn(QUESTIONS_NEW[n]));
     };
-    form.elements.date.addEventListener('change', () => { // the birth years depend on the year
-      const values = new FormData(form);
-      const at = question;
-      showNew();
-      putBack(values);
-      show(at, false);
-    });
     const create = async (categories) => {
       const f = new FormData(form);
       await api('/api/studio/tournaments', 'POST', { name: f.get('name').trim(), event_date: f.get('date'), location: f.get('location'), registration: {}, categories });
@@ -656,10 +660,11 @@
       const r = state.registration;
       if (!state.categories.length) return `${title('pf_participants')}${empty('st_reg_need_category', link('categories', 'st_add_categories', true))}`;
       const n = people();
+      const late = !r.open && r.deadline && new Date(`${r.deadline}T23:59:59`) < new Date();
       const registration = `<div class="signup ${r.open ? 'open' : ''}"><div class="signup-top"><h2>${h(t('st_reg_link'))}</h2><span class="tag ${r.open ? 'open' : ''}">${h(t(r.open ? 'st_reg_is_open' : r.opened ? 'st_reg_is_closed' : 'st_reg_not_yet'))}</span></div>
-        <p>${h(t(r.open ? 'st_reg_send' : 'st_reg_link_off'))}${r.open && r.deadline ? ` ${h(tf('st_reg_last_day', { day: dayText(r.deadline) }))}` : ''}</p>
+        <p>${h(late ? tf('st_reg_late', { day: dayText(r.deadline) }) : t(r.open ? 'st_reg_send' : 'st_reg_link_off'))}${r.open && r.deadline ? ` ${h(tf('st_reg_last_day', { day: dayText(r.deadline) }))}` : ''}</p>
         <div class="signup-link"><span class="link-box">${h(registerUrl())}</span>${r.open ? button('copy-registration', 'st_copy_link', 'main') : button('open-registration', 'st_reg_open', 'main')}</div>
-        <div class="actions">${r.open ? `${button('share-registration', 'st_share')}${button('qr-registration', 'st_qr')}<a class="btn" target="_blank" rel="noopener" href="${h(registerUrl())}">${h(t('st_reg_view'))}</a>` : ''}<a class="btn" href="#settings">${h(t('st_reg_ask'))}</a>${r.open ? button('close-registration', 'st_reg_close') : ''}</div></div>`;
+        <div class="actions">${r.open ? `${button('share-registration', 'st_share')}${button('qr-registration', 'st_qr')}<a class="btn" target="_blank" rel="noopener" href="${h(registerUrl())}">${h(t('st_reg_view'))}</a>` : ''}<a class="btn" href="#settings">${h(t('st_reg_ask'))}</a>${r.open ? button('close-registration', 'st_reg_close') : ''}</div>${deadlineForm(r)}</div>`;
       return `${title('pf_participants', `${button('add-dancers', 'st_add_dancers')}${n ? button('download', 'pf_excel') : ''}`)}
         ${registration}
         ${n ? `<div class="tools"><input type="search" data-filter="words" placeholder="${h(t('pf_search_dancer'))}" aria-label="${h(t('pf_search_dancer'))}" />
@@ -723,13 +728,14 @@
         <section class="card"><label class="switch"><input type="checkbox" data-do="listed" ${c.listed ? 'checked' : ''} /><span><b>${h(t('pf_in_calendar'))}</b><br><span class="muted">${h(t('pf_in_calendar_hint'))}</span></span></label></section>
         <section class="card"><h2>${h(t('pf_form'))}</h2><p class="muted" style="margin:4px 0 16px">${h(t('st_form_hint'))}</p>
           ${questions(r.fields, r.asked, true)}
-          <label class="field" style="margin-top:28px"><span>${h(t('st_deadline'))}</span><small>${h(t('st_deadline_hint'))}</small><input type="date" data-set="deadline" value="${h(r.deadline || '')}" /></label>
+          ${deadlineForm(r)}
           <label class="switch" style="margin-top:28px"><input type="checkbox" data-set="list_public" ${r.list_public ? 'checked' : ''} /><span><b>${h(t('st_list_public'))}</b><br><span class="muted">${h(t('st_list_public_hint'))}</span></span></label></section>
         <section class="card"><h2>${h(t('st_advanced'))}</h2><p class="muted" style="margin-top:4px">${h(t('pf_advanced_hint'))}</p><a class="btn" style="margin-top:12px" href="/scrutineer.html">${h(t('st_open'))}</a></section></div>`;
     },
   };
 
   const FORMS = {
+    deadline: (f) => api('/api/studio/registration', 'PUT', { deadline: f.get('deadline') || null }),
     programme: (f) => api('/api/studio/programme', 'PUT', {
       rows: state.categories.map((c) => ({ id: c.id, day: f.get(`day_${c.id}`) || null, time: f.get(`time_${c.id}`), fee: f.get(`fee_${c.id}`) })),
     }),
@@ -905,7 +911,7 @@
     publish: () => api('/api/studio/tournament', 'PUT', { listed: true }),
     listed: (_, el) => api('/api/studio/tournament', 'PUT', { listed: el.checked }),
     'share-page': () => share(state.competition.name, publicUrl()),
-    'open-registration': () => api('/api/studio/registration/open', 'POST', {}),
+    'open-registration': async () => { await api('/api/studio/registration/open', 'POST', {}); showToast(t('st_reg_is_open'), 'success'); },
     'close-registration': async () => { if (await asyncConfirm(t('st_reg_close_ask'))) await api('/api/studio/registration/close', 'POST', {}); },
     'share-registration': () => share(tf('st_reg_message', { tournament: state.competition.name, link: registerUrl() })),
     'copy-registration': () => copy(registerUrl()),
@@ -933,9 +939,8 @@
     const what = e.target.dataset?.set;
     if (!what) return;
     const value = what === 'fields' ? readQuestions((k) => main.querySelector(`[name="${k}"]:checked:not(:disabled)`)?.value ?? state.registration.fields[k.slice(4)])
-      : what === 'deadline' ? e.target.value || null : e.target.checked;
-    if (what === 'deadline') e.target.blur();
-    try { await api('/api/studio/registration', 'PUT', { [what]: value }); } catch (err) { fail(err); shown = ''; }
+      : e.target.checked;
+    try { await api('/api/studio/registration', 'PUT', { [what]: value }); showToast(t('pf_saved'), 'success'); } catch (err) { fail(err); shown = ''; }
     await refresh();
   });
   main.addEventListener('click', async (e) => {
