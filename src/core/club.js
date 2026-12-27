@@ -26,7 +26,7 @@ const dancersOf = (db, organizerId) => db.prepare(
 async function state(db, organizerId) {
   const club = await clubOf(db, organizerId);
   if (!club) return null;
-  return { name: club.name, ...Object.fromEntries(DETAILS.map((k) => [k, club[k]])), dancers: await dancersOf(db, organizerId) };
+  return { name: club.name, slug: club.slug, listed: club.listed, about: club.about, ...Object.fromEntries(DETAILS.map((k) => [k, club[k]])), dancers: await dancersOf(db, organizerId) };
 }
 
 /** Create the studio or change its details; what is not sent stays. */
@@ -38,9 +38,11 @@ async function save(db, organizerId, body) {
     const rest = DETAILS.map((k) => (body[k] === undefined ? old?.[k] ?? null : line(body[k], registration.FIELDS[k].max)));
     const email = rest[DETAILS.indexOf('email')];
     if (email) registration.checkEmail(email);
+    const about = body.about === undefined ? old?.about ?? null : String(body.about ?? '').trim().slice(0, 1000) || null;
+    const listed = body.listed === undefined ? old?.listed ?? false : body.listed === true;
     await db.prepare(
-      `INSERT INTO club (organizer_id, name, ${DETAILS}) VALUES (?,?,?,?,?,?,?)
-       ON CONFLICT (organizer_id) DO UPDATE SET name=excluded.name, ${DETAILS.map((k) => `${k}=excluded.${k}`)}`).run(organizerId, name, ...rest);
+      `INSERT INTO club (organizer_id, name, ${DETAILS}, about, listed) VALUES (?,?,?,?,?,?,?,?,?)
+       ON CONFLICT (organizer_id) DO UPDATE SET name=excluded.name, ${[...DETAILS, 'about', 'listed'].map((k) => `${k}=excluded.${k}`)}`).run(organizerId, name, ...rest, about, listed);
   });
 }
 
@@ -95,6 +97,47 @@ async function sent(rootDb, organizerId, slug) {
      WHERE r.club_id=? AND t.public_slug=? AND e.status<>'withdrawn' ORDER BY lower(e.name1), c.category_order, e.id`).all(organizerId, String(slug));
 }
 
+/**
+ * Every tournament this studio has entered, the latest first, with who dances
+ * when and, once the organizer shows results, the places.
+ * `open`: only what strangers may see too.
+ */
+async function competitions(rootDb, organizerId, { open = false } = {}) {
+  const rows = await rootDb.prepare(
+    `SELECT t.public_slug AS slug, t.name AS tournament, t.event_date, t.location, t.results_public, t.registration_open, t.registration_deadline,
+       t.event_date < current_date AS past, e.id, e.name1, e.name2, e.start_number AS number, r.dancer1_id, r.dancer2_id,
+       c.name AS category, COALESCE(c.starts_on, t.event_date) AS day, c.session_time AS time, c.entry_fee AS fee, ${registration.OVER} AS over, p.place, e.grade
+     FROM registration r JOIN entry e ON e.id=r.entry_id JOIN category c ON c.id=e.category_id JOIN competition t ON t.id=r.competition_id
+       LEFT JOIN category_placing p ON p.entry_id=e.id AND p.category_id=c.id
+     WHERE r.club_id=? AND e.status<>'withdrawn' ${open ? 'AND t.listed' : ''}
+     ORDER BY t.event_date DESC NULLS LAST, t.id DESC, day, c.session_time NULLS LAST, c.category_order, c.id, lower(e.name1), e.id`).all(organizerId);
+  const list = new Map();
+  for (const x of rows) {
+    const shown = x.results_public && x.over;
+    if (!list.has(x.slug)) list.set(x.slug, { slug: x.slug, name: x.tournament, event_date: x.event_date, location: x.location, past: !!x.past, open: registration.isOpen(x), entries: [], count: 0 });
+    const t = list.get(x.slug);
+    t.count += 1;
+    if (open && !(shown && (x.place || x.grade))) continue; // names of children stay with the studio until the results are public
+    t.entries.push({
+      id: x.id, name1: x.name1, name2: x.name2, category: x.category, number: x.number, place: shown ? x.place : null, grade: shown ? x.grade : null,
+      ...(open ? {} : { dancers: [x.dancer1_id, x.dancer2_id].filter(Boolean), day: x.day, time: x.time, fee: Number(x.fee) || 0 }),
+    });
+  }
+  return [...list.values()];
+}
+
+/** Studios that show themselves. */
+const directory = (rootDb) => rootDb.prepare(
+  `SELECT k.slug, k.name, k.city, k.country,
+     (SELECT COUNT(DISTINCT r.competition_id) FROM registration r JOIN competition t ON t.id=r.competition_id WHERE r.club_id=k.organizer_id AND t.listed) AS tournaments
+   FROM club k JOIN organizer o ON o.id=k.organizer_id WHERE k.listed AND o.is_active ORDER BY lower(k.name), k.organizer_id LIMIT 500`).all();
+
+async function publicPage(rootDb, slug) {
+  const club = await rootDb.prepare('SELECT k.* FROM club k JOIN organizer o ON o.id=k.organizer_id WHERE k.slug=? AND k.listed AND o.is_active').get(String(slug));
+  if (!club) throw new UserError('error_cl_not_found', 404);
+  return { slug: club.slug, name: club.name, city: club.city, country: club.country, about: club.about, tournaments: await competitions(rootDb, club.organizer_id, { open: true }) };
+}
+
 /** Enter several dancers and couples at once, or none of them. */
 async function enter(rootDb, organizerId, slug, body) {
   const items = Array.isArray(body.items) ? body.items : [];
@@ -136,4 +179,4 @@ function cancel(rootDb, organizerId, slug, entryId) {
   });
 }
 
-module.exports = { state, save, addDancers, updateDancer, removeDancer, sent, enter, cancel };
+module.exports = { state, save, addDancers, updateDancer, removeDancer, sent, enter, cancel, competitions, directory, publicPage };

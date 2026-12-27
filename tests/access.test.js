@@ -40,6 +40,7 @@ const PUBLIC = new Set([
   'get /api/competition', 'post /api/auth/register', 'post /api/auth/login', 'post /api/auth/forgot', 'post /api/auth/reset', 'post /api/judges/login', 'post /api/chairman/login',
   'get /r/:slug', 'get /api/register/:slug', 'post /api/register/:slug', // dancers register through a link
   'get /t/:slug', 'get /register.html', 'get /tournament.html', 'get /api/calendar', 'get /api/calendar/:slug/results', // the public site
+  'get /api/studios', 'get /api/studios/:slug', // studios that chose to be public
   'post /api/judges/tournament', // names of the judges, for whoever has the tournament's code
   'get /tournaments', 'get /judge', // only a redirect to the page where the code is entered
 ]);

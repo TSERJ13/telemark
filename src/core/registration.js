@@ -140,7 +140,7 @@ async function shareCard(rootDb, slug, lang) {
 
 const OVER = "EXISTS (SELECT 1 FROM round r WHERE r.category_id=c.id AND r.status='closed' AND r.kind IN ('final','grading'))";
 /** open, live, over or soon. */
-const phaseOf = (comp, { categories, started, over }) => (isOpen(comp) ? 'open'
+const phaseOf = (comp, { categories, started, over }) => (isOpen(comp) && !comp.past ? 'open'
   : comp.past || (categories && over === categories) ? 'over' : started ? 'live' : 'soon');
 
 /** Published tournaments: the coming ones first, then the latest ones that are over. */
@@ -339,5 +339,5 @@ async function answersByEntry(db) {
 module.exports = {
   FIELDS, DEFAULT_FIELDS, cleanFields, askedFields, isOpen, shareCard, deadlineDay, saveSettings,
   assignNumbers, open, close, publicPage, publicResults, calendar, ofOrganizer, submit, submitAll, answersByEntry,
-  line, readPerson, checkEmail, openedBySlug,
+  line, readPerson, checkEmail, openedBySlug, OVER, phaseOf,
 };

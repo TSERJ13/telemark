@@ -89,3 +89,57 @@
 .foot nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .foot a { color: var(--ink); text-decoration: none; padding: 10px 0; } .foot a:hover { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 700px) { .window img { height: 400px; object-fit: cover; object-position: 100% 0; } .wide-only { display: none !important; } .block { padding-top: 64px; padding-bottom: 64px; } .faq { padding-top: 0; } .pocket { padding-top: 60px; } .closing { padding-top: 60px; padding-bottom: 60px; } .hero { padding-top: 28px; padding-bottom: 40px; } .pad { padding: 14px 14px 16px; border-width: 8px; } .sheet-paper { padding: 16px; } }
+
+/* Studios: the coach's list, the categories that fit, the day of the competition */
+.team button { display: grid; grid-template-columns: 1fr auto 26px; gap: 4px 12px; align-items: center; width: 100%; min-height: 64px; margin-top: 8px; padding: 8px 16px; background: #fff; color: #152a5e; border: 0; border-radius: 6px; font: inherit; text-align: left; cursor: pointer; }
+.team button b { font-size: 18px; line-height: 1.2; }
+.team button span { font: 800 24px/1 var(--bib); }
+.team button em { grid-column: 3; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--rose); color: #fff; font: 700 15px/1 var(--font); }
+.team button:hover { background: #e3eafa; }
+.team button[aria-pressed=true] { background: var(--rose); color: #fff; }
+.team button[aria-pressed=true] em { background: #fff; color: var(--rose); }
+.fits ul { list-style: none; margin: 4px 0 0; padding: 0; flex: 1; }
+.fits li button { display: grid; grid-template-columns: 24px minmax(90px, auto) 1fr; gap: 2px 10px; align-items: center; width: 100%; min-height: 50px; padding: 6px 8px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.fits li button:disabled { color: #8b98ba; cursor: default; }
+.fits li b { font-weight: 600; }
+.fits li span { font-size: 14px; color: var(--muted); text-align: right; line-height: 1.25; }
+.fits li button:disabled span { color: #8b98ba; }
+.fits li i { width: 22px; height: 22px; border: 2px solid var(--edge); border-radius: 5px; background: #fff; }
+.fits li button:disabled i { border-color: transparent; background: none; }
+.fits .yes button { background: #fdeef3; }
+.fits [aria-pressed=true] i { border-color: var(--rose); background: var(--rose) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8.5 3.2 3.2L13 5' fill='none' stroke='%23fff' stroke-width='2.4'/%3E%3C/svg%3E"); }
+.sheet-paper .count { min-height: 0; margin-top: 14px; font-weight: 600; }
+
+.match { display: grid; gap: 40px 72px; align-items: center; }
+@media (min-width: 900px) { .match { grid-template-columns: 1fr 1.25fr; } }
+.match ol { list-style: none; margin: 0; padding: 0; }
+.match li { display: grid; grid-template-columns: 64px 84px 1fr auto; gap: 18px; align-items: center; min-height: 96px; padding: 10px 0; border-top: 1px solid var(--line); }
+.match li:last-child { border-bottom: 1px solid var(--line); }
+.match time { font-weight: 600; font-size: 18px; }
+.match .bib-paper { padding: 14px 0; font-size: 40px; }
+.match b { font-size: 20px; } .match small { display: block; font-size: 15px; color: var(--muted); }
+.match strong { font: 800 56px/.9 var(--bib); text-align: center; min-width: 56px; }
+.match strong small { margin-top: 4px; font: 500 14px/1 var(--font); }
+.match .first-place { color: var(--rose); }
+
+.site .pocket.join { padding-bottom: 64px; align-items: start; }
+@media (min-width: 900px) { .site .pocket.join { grid-template-columns: 1fr minmax(0, 520px); } }
+.join > :first-child { padding-bottom: 0; }
+.join form { padding: 28px; background: #fff; color: var(--ink); border-radius: 12px; scroll-margin-top: 24px; }
+.join form p { margin-top: 12px; font-size: 16px; }
+.join form .field:first-child { margin-top: 0; }
+.join form .btn { width: 100%; margin-top: 18px; } .join form .btn.link { margin-top: 6px; text-decoration: none; justify-content: center; }
+.directory ul { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 28px; margin-top: 28px; }
+.directory li a { display: grid; gap: 2px; min-height: 96px; padding: 18px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.directory li b { font: 800 28px/1.05 var(--bib); overflow-wrap: anywhere; }
+.directory li a:hover b { color: var(--accent); }
+.directory li span, .directory li small { color: var(--muted); font-size: 15px; }
+.directory input { width: 100%; max-width: 420px; min-height: 50px; margin-top: 24px; padding: 8px 14px; font: inherit; border: 1px solid var(--edge); border-radius: 8px; }
+.studio-hero h1 { overflow-wrap: anywhere; margin-top: 10px; } .studio-hero > p { font-size: 18px; margin-top: 10px; } .studio-hero a { color: var(--accent); }
+.studio-hero dl { display: flex; flex-wrap: wrap; gap: 20px 28px; margin: 32px 0 0; } .studio-hero dd { margin: 0; min-width: 92px; padding: 14px 12px; font-size: 52px; } .studio-hero dt { margin-top: 8px; text-align: center; font-size: 15px; }
+.studio-body { padding-top: 48px; } .studio-body .about { max-width: 65ch; font-size: 19px; line-height: 1.55; white-space: pre-line; }
+.site .studio-body .meet h2 { font-size: 30px; }
+@media (max-width: 560px) { .match li { grid-template-columns: 50px 64px 1fr auto; gap: 10px; } .match .bib-paper { font-size: 30px; padding: 12px 0; } .match b { font-size: 17px; } .match strong { font-size: 40px; min-width: 40px; } .join form { padding: 20px; } .fits li button { grid-template-columns: 24px 1fr; } .fits li span { grid-column: 2; text-align: left; } }
+.join form .field, .join form .pair { margin-top: 16px; } .join form .pair .field { margin-top: 0; }
+@media (max-width: 560px) { .join form .pair { display: block; } .join form .pair .field + .field { margin-top: 16px; } }
+@media (max-width: 560px) { .studio-hero dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .studio-hero dd { min-width: 0; padding: 12px 4px; font-size: 38px; } .studio-hero dt { font-size: 13px; } }

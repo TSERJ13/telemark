@@ -270,6 +270,21 @@
     count();
   }
 
+  /** What every studio has entered and owes. */
+  function byStudio() {
+    const all = new Map();
+    for (const c of state.categories) for (const d of c.dancers) {
+      const name = d.studio_name || t('pf_no_studio');
+      const x = all.get(name) || { people: new Set(), n: 0, fee: 0 };
+      [d.name1, d.name2].filter(Boolean).forEach((p) => x.people.add(p));
+      x.n += 1;
+      x.fee += Number(c.entry_fee) || 0;
+      all.set(name, x);
+    }
+    const fees = [...all.values()].some((x) => x.fee);
+    return `<h2 class="group-title">${h(t('pf_by_studio'))}</h2><table class="grid studios"><thead><tr><th>${h(t('rg_studio'))}</th><th class="end">${h(t('pf_dancers'))}</th><th class="end">${h(t('pf_entries'))}</th>${fees ? `<th class="end">${h(t('rg_fee'))}</th>` : ''}</tr></thead><tbody>
+      ${[...all].sort((a, b) => b[1].n - a[1].n).map(([name, x]) => `<tr><td class="wide"><b>${h(name)}</b></td><td class="end">${x.people.size}</td><td class="end">${x.n}</td>${fees ? `<td class="end">${x.fee}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+  }
   /** The last day to register, saved by its own button: a date typed by hand is complete only when the person says so. */
   const deadlineForm = (r) => `<form class="deadline" data-form="deadline"><label class="field"><span>${h(t('st_deadline'))}</span><small>${h(t('st_deadline_hint'))}</small>
     <input type="date" name="deadline" min="2020-01-01" max="2100-12-31" value="${h(r.deadline || '')}" /></label><button type="submit" class="btn">${h(t('st_save'))}</button><p class="error" role="alert"></p></form>`;
@@ -670,7 +685,7 @@
         ${n ? `<div class="tools"><input type="search" data-filter="words" placeholder="${h(t('pf_search_dancer'))}" aria-label="${h(t('pf_search_dancer'))}" />
           <select data-filter="category" aria-label="${h(t('pf_category'))}"><option value="">${h(t('pf_all_categories'))} (${n})</option>${inOrder().map((c) => `<option value="${c.id}">${h(c.name)} (${c.dancers.length})</option>`).join('')}</select></div>
         <table class="grid"><thead><tr><th class="n">№</th><th>${h(t('st_name'))}</th><th>${h(t('pf_category'))}</th><th></th></tr></thead><tbody>
-          ${inOrder().map((c) => c.dancers.map((d) => participantRow(c, d)).join('')).join('')}</tbody></table><p class="muted" data-none hidden style="margin-top:16px">${h(t('pf_nothing_found'))}</p>` : empty(r.open ? 'st_reg_nobody' : 'pf_nobody')}`;
+          ${inOrder().map((c) => c.dancers.map((d) => participantRow(c, d)).join('')).join('')}</tbody></table><p class="muted" data-none hidden style="margin-top:16px">${h(t('pf_nothing_found'))}</p>${byStudio()}` : empty(r.open ? 'st_reg_nobody' : 'pf_nobody')}`;
     },
 
     timetable() {

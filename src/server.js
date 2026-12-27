@@ -1063,7 +1063,12 @@ async function createServer(rootDb, opts = {}) {
     if (!registrationOpen) throw new UserError('Registration is closed', 403);
     const { email, password, display_name } = req.body;
     await security.countAttempt(rootDb, 'organizer', [{ key: `register:${req.ip}`, max: 10 }]);
-    const user = await security.createOrganizer(rootDb, { email, password, displayName: display_name });
+    // a studio signs up with its name in the same form: both are made, or neither
+    const user = await rootDb.tx(async () => {
+      const made = await security.createOrganizer(rootDb, { email, password, displayName: display_name });
+      if (req.body.studio) await club.save(rootDb, made.id, { name: String(req.body.studio.name ?? ''), city: req.body.studio.city, email });
+      return made;
+    });
     const token = await security.issueSession(rootDb, { kind: 'organizer', organizerId: user.id });
     setSessionCookie(req, res, 'organizer', token);
     res.status(201).json({ ok: true, token, email: user.email, name: String(display_name ?? '').trim() });
@@ -2146,6 +2151,18 @@ async function createServer(rootDb, opts = {}) {
   // ── A dance studio and its dancers ───────────────────────────────────────
   app.get('/api/club', organizer, wrap(async (req, res) => {
     res.json(await club.state(rootDb, req.session.organizerId));
+  }));
+
+  app.get('/api/club/competitions', organizer, wrap(async (req, res) => {
+    res.json(await club.competitions(rootDb, req.session.organizerId));
+  }));
+
+  app.get('/api/studios', anyone, wrap(async (req, res) => {
+    res.json(await club.directory(rootDb));
+  }));
+
+  app.get('/api/studios/:slug', anyone, wrap(async (req, res) => {
+    res.json(await club.publicPage(rootDb, req.params.slug));
   }));
 
   app.put('/api/club', organizer, wrap(async (req, res) => {

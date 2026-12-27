@@ -4,9 +4,10 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const { emptyDb, startServer, organizer } = require('./helpers');
 
-let srv, org, coach, other;
+let db, srv, org, coach, other;
 before(async () => {
-  srv = await startServer(await emptyDb());
+  db = await emptyDb();
+  srv = await startServer(db);
   [org, coach, other] = [await organizer(srv), await organizer(srv, 'coach@example.com'), await organizer(srv, 'other@example.com')];
 });
 after(() => srv.close());
@@ -78,4 +79,41 @@ test('what the organizer requires is required from a studio too', async () => {
   await ok(other.put(`/api/club/dancers/${eka}`, { licence: '77' }));
   await ok(send());
   assert.strictEqual((await srv.call('GET', '/api/club')).status, 401);
+});
+
+test('a studio signs up in one form, or not at all', async () => {
+  const send = (body) => srv.call('POST', '/api/auth/register', { email: 'new@example.com', password: 'long enough password', display_name: 'Nino', ...body });
+  await refused(send({ studio: { name: ' ' } }), 'error_cl_name');
+  const { token } = await ok(send({ studio: { name: 'Sun', city: 'Batumi' } })); // the first try left no account behind
+  const club = (await srv.call('GET', '/api/club', null, token)).body;
+  assert.deepStrictEqual([club.name, club.city, club.listed, club.dancers], ['Sun', 'Batumi', false, []]);
+});
+
+test('results come to the studio when the organizer shows them, and strangers see only those', async () => {
+  const team = await organizer(srv, 'team@example.com');
+  await ok(team.put('/api/club', { name: 'Comet', city: 'Kutaisi', phone: '555 0000', about: 'Since 1999' }));
+  const { ids: [ana, gio] } = await ok(team.post('/api/club/dancers', { dancers: [{ first: 'Lia', last: 'K', birth_year: 2017 }, { first: 'Beka', last: 'K', birth_year: 2016 }] }));
+  const c = await cup({});
+  await ok(team.post(`/api/club/entries/${c.slug}`, { consent: true, items: [{ dancers: [ana], categoryIds: [c.kids] }, { dancers: [ana, gio], categoryIds: [c.pairs] }] }));
+  const mine = async () => (await ok(team.get('/api/club/competitions')))[0];
+  assert.deepStrictEqual((await mine()).entries.map((e) => [e.name1, e.category, e.place, e.dancers]), [['Lia K', 'Kids', null, [ana]], ['Lia K', 'Pairs', null, [ana, gio]]]);
+
+  const { slug } = await ok(team.get('/api/club'));
+  assert.strictEqual((await srv.call('GET', `/api/studios/${slug}`)).status, 404); // hidden until the studio turns it on
+  assert.deepStrictEqual(await ok(srv.call('GET', '/api/studios')), []);
+  await ok(team.put('/api/club', { listed: true }));
+  assert.deepStrictEqual((await ok(srv.call('GET', '/api/studios'))).map((s) => [s.name, s.city, s.tournaments]), [['Comet', 'Kutaisi', 0]]);
+
+  const { id: comp } = await db.prepare('UPDATE competition SET listed=true WHERE public_slug=? RETURNING id').run(c.slug);
+  const { id: entry } = await db.prepare('SELECT id FROM entry WHERE category_id=?').get(c.kids);
+  await db.prepare("INSERT INTO round (category_id, kind, ordinal, status) VALUES (?,'final',1,'closed')").run(c.kids);
+  await db.prepare('INSERT INTO category_placing (category_id, entry_id, place) VALUES (?,?,1)').run(c.kids, entry);
+  const open = async () => ok(srv.call('GET', `/api/studios/${slug}`));
+  assert.strictEqual((await mine()).entries[0].place, null); // the organizer has not shown results yet
+  assert.deepStrictEqual((await open()).tournaments.map((t) => [t.count, t.entries]), [[2, []]]);
+  await db.prepare('UPDATE competition SET results_public=true WHERE id=?').run(comp);
+  assert.strictEqual((await mine()).entries[0].place, 1);
+  const page = await open();
+  assert.deepStrictEqual(page.tournaments[0].entries.map((e) => [e.name1, e.category, e.place]), [['Lia K', 'Kids', 1]]);
+  assert.ok(!JSON.stringify(page).match(/555 0000|2017|team@example/), 'no contacts or birth years');
 });
